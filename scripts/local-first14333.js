@@ -533,8 +533,9 @@ function ready(){
  if(voucher&&entries.length!==1)throw Error('Use one date when linking a voucher.');
  const editor=document.getElementById('journalEntry98');
  let edited=false;
- const onEdit=()=>{edited=true;};
- if(budgetKey)editor.addEventListener('input',onEdit,true);
+ const onEdit=event=>{if(event.isTrusted)edited=true;};
+ editor.addEventListener('input',onEdit,true);
+ editor.addEventListener('change',onEdit,true);
  try{
   await create(payload,{voucher});assert(c);
   // The queue refresh can recalculate suggested book rates while an unchanged report is saving.
@@ -543,14 +544,18 @@ function ready(){
    const current=payloads(doc);
    if((document.getElementById('journalDocumentRef')?.value||'')===docText){
     same=canonical(current)===saved;
-    if(!same&&budgetKey&&!edited&&window.BudgetUtilizationJournal?.postingKey(current)===budgetKey){
+    if(!same&&!edited&&(!budgetKey||window.BudgetUtilizationJournal?.postingKey(current)===budgetKey)){
+     // A device save changes the carrying balance. Automatic account book rates
+     // may be recalculated before the original editor is cleared; that does not
+     // represent a new transaction. Keep real input edits and all entered FX
+     // rates in the comparison so an altered draft is never discarded.
      const reviewed=e=>e.map(p=>({...p,p_lines:p.p_lines.map(({book_rate_lak,...l})=>l)}));
      same=canonical(reviewed(current))===canonical(reviewed(entries));
     }
    }
   }catch{}
   if(same)clearJournalEntry();
- }finally{if(budgetKey)editor.removeEventListener('input',onEdit,true);}
+ }finally{editor.removeEventListener('input',onEdit,true);editor.removeEventListener('change',onEdit,true);}
  window.JournalUndo143103?.reset();paintJournal();requestSync();
  const numbers=ownRows().find(j=>j.id===payload.p_request_key)?.localNumbers335?.filter(Boolean)||[];
  showCenterStatus('Saved on this device'+(numbers.length?' · '+numbers.join(', '):'')+'. Sync pending.');
