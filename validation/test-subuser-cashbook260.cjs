@@ -19,16 +19,25 @@ assert.deepEqual(usd.map(r=>r.slice(4)),[['—','12.50'],['50.00','—']]);
 assert.deepEqual([...views[0].table.querySelectorAll('tfoot td')].map(n=>n.textContent),['1,060,000.00','600,000.00']);
 assert.deepEqual([...views[1].table.querySelectorAll('tfoot td')].map(n=>n.textContent),['200,000.00','50,000.00']);
 assert(!doc.body.textContent.includes('Voided test'));assert(!doc.body.textContent.includes('Removed test'));
-for(const title of ['Main account summary','Remaining funds reconciliation','Liquidation by account','Liquidation in LAK'])assert([...doc.querySelectorAll('h3')].some(h=>h.textContent===title));
+const headings=[...doc.querySelectorAll('h3')].map(h=>h.textContent);
+assert.deepEqual(headings.slice(0,3),['Main account summary','Remaining funds reconciliation','Liquidation by account']);
+assert.equal(headings.length,6,'three summaries precede the three fund cashbooks');
+assert(views.every(v=>!v.title.endsWith(' · LAK')&&!v.title.endsWith(' · USD')));
+assert(doc.body.textContent.includes('Report ID: PETTY-2026-10'));
 const summary=[...doc.querySelectorAll('h3')].find(h=>h.textContent==='Liquidation by account').nextElementSibling;
-assert(contents(summary).some(r=>r[1]==='501 — Food ingredients'&&r[4]==='275,000.00'));
+assert.deepEqual([...summary.querySelectorAll('thead th')].map(h=>h.textContent),['Main account','Account / category','Received','Spent','Net activity']);
+assert(contents(summary).some(r=>r[1]==='501 — Food ingredients'&&r[3]==='275,000.00'));
+const reconciliation=[...doc.querySelectorAll('h3')].find(h=>h.textContent==='Remaining funds reconciliation').nextElementSibling.nextElementSibling;
+assert.deepEqual([...reconciliation.querySelectorAll('thead th')].map(h=>h.textContent),['Main account','Currency','Recorded remaining','Actual remaining','Difference']);
+const withoutDisplayId=structuredClone(pack);delete withoutDisplayId.journal.seed_key;
+assert(!read(c.savedReports1434.model(withoutDisplayId)).body.textContent.includes('report-fixture260'),'internal UUID is not a report number');
 assert(doc.querySelector('[data-print-signatures]'));assert.equal(model.sourceJournal1434,pack.journal.id);assert.equal(model.settings.orientation,'portrait');
 for(const status of ['draft','submitted','approved','posted'])for(const mode of ['cashbook','double_simple','double_full']){
  const copy=structuredClone(pack);copy.journal.status=status;copy.user.full_name='Another sub-user';copy.user.user_permissions={workspace_entry_mode240:mode};copy.posted=[{lines:[{debit:999999,credit:999999}]}];
  const d=read(c.savedReports1434.model(copy));assert.equal(books(d).length,3);assert.equal(books(d)[0].table.outerHTML,views[0].table.outerHTML,'entry mode/status cannot change report layout');
 }
 const snapshot=structuredClone(pack);snapshot.fund_snapshot14254=[{account_id:'fund-a',currency:'LAK',opening:10,received:20,used:5,handover:0,closing:25}];const snapDoc=read(c.savedReports1434.model(snapshot));const main=[...snapDoc.querySelectorAll('h3')].find(h=>h.textContent==='Main account summary').nextElementSibling;assert.deepEqual(contents(main)[0].slice(2),['10.00','20.00','5.00','0.00','25.00'],'saved posted snapshot remains authoritative');
-const missing=structuredClone(pack);delete missing.journal.lines.find(l=>l.id==='line-6').fx_rate_lak;assert(read(c.savedReports1434.model(missing)).body.textContent.includes('Rate missing'));
+const missing=structuredClone(pack);delete missing.journal.lines.find(l=>l.id==='line-6').fx_rate_lak;assert.equal(books(read(c.savedReports1434.model(missing))).length,3,'missing conversion rates do not remove original-currency details');
 const legacy=structuredClone(pack);legacy.journal.lines=[{...pack.journal.lines[0],direction:undefined,entry_kind:'collection',account_id:'fund-a',fund_account_id:'fund-a'}];const legacyDoc=read(c.savedReports1434.model(legacy));assert.equal(contents(books(legacyDoc)[0].table).length,1);assert.equal(contents(books(legacyDoc)[0].table)[0][4],'125,000.00');
 const transfer=structuredClone(pack);transfer.journal.lines=pack.journal.lines.filter(l=>l.id==='line-4');assert.equal(books(read(c.savedReports1434.model(transfer))).length,2,'submitted reconciliation identifies destination fund even without its own payment');
 const journal=c.reports14254.journalTable([{date:'2026-10-05',id:'MAIN1',group:'g',account:'Main account',currency:'LAK',debit:10,credit:0},{date:'2026-10-05',id:'MAIN1',group:'g',account:'Expense',currency:'LAK',debit:0,credit:10}]);assert(journal.includes('Debit'));assert(journal.includes('Credit'));
