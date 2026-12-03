@@ -1,1 +1,1 @@
-{"version": "143.512", "changes": ["Sub-user reports show the main account summary, reconciliation and liquidation by account before cashbook details, with compact columns and the saved report ID when available."]}
+{"version": "143.513", "changes": ["Bookkeeping journal edits save directly without asking for a written explanation. Audit still records the original and revised values."]}

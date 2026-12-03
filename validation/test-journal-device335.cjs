@@ -26,9 +26,9 @@ const create=require('./phase0-browser-fixture.cjs');
   await page.waitForFunction(()=>JournalModule.editingEntryId==='OJM260378');
   assert.match(await page.locator('#jeNextIdDisplay').textContent(),/OJM260377.*A1102/);
   assert.equal(await page.locator('#jeGeneralMemo').inputValue(),'Fixture event');
-  await page.evaluate(()=>submitJournalEntry());
-  assert.equal(await page.locator('#txtEditReason').inputValue(),'Correct journal ID to OJM260377');
-  await page.evaluate(()=>{closeModal('modalEditReason');clearJournalEntry();});
+  assert.equal(await page.evaluate(()=>journalEditReason()),'Correct journal ID to OJM260377');
+  assert.equal(await page.locator('#modalEditReason').count(),0);
+  await page.evaluate(()=>clearJournalEntry());
   await page.waitForFunction(()=>offline14239.state().shellReady);
   await page.context().setOffline(true);
   const values=await page.evaluate(async({date,accounts})=>{

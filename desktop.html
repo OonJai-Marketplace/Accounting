@@ -48,7 +48,7 @@
 <script src="scripts/system-diagnostics14324.js?v=143.26"></script><script>(()=>{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));if(q.has('password-recovery')||q.get('type')==='recovery'||h.get('type')==='recovery'||q.has('error_description')||h.has('error_description')){window.recoveryRedirect14257=true;const u=new URL('recovery.html',location.href);u.search=location.search;u.hash=location.hash;location.replace(u.href)}})();</script>
 
   <script src="deployment-config.js?v=143.109"></script><script src="scripts/supabase-config.js?v=143.109"></script><script src="scripts/operational-reset143108.js?v=143.184"></script><script src="assets/vendor/noble-gcm14334.js?v=143.34"></script><script src="scripts/device-vault14334.js?v=143.490"></script><script>if(!window.OJM_DEPLOYMENT?.supabase?.url||!window.OJM_DEPLOYMENT?.supabase?.publishableKey)location.replace(new URL("setup.html",location.href).href)</script>
-  <script src="scripts/offline14239.js?v=143.512"></script>
+  <script src="scripts/offline14239.js?v=143.513"></script>
   <link rel="stylesheet" href="styles/desktop14245.css?v=143.492">
   <link rel="stylesheet" href="styles/voucher-layout14299.css?v=143.492">
 
@@ -543,31 +543,6 @@
   </div>
 </div>
 
-<!-- ============================================================================== -->
-<!-- MODAL: TRANSACTION MODIFICATION / OVERRIDE REASON                              -->
-<!-- ============================================================================== -->
-<div id="modalEditReason" class="modal-backdrop">
-<div class="modal-dialog modal-center">
-  <div class="modal-header">
-    <h4 style="color: #064e3b;">Reason for Transaction Modification</h4>
-    <button type="button" class="modal-close-x" onclick="closeModal('modalEditReason')">&times;</button>
-  </div>
-  <div class="modal-body">
-    <p style="font-size: 12.5px; color: #475569; margin-bottom: 12px;">
-      Provide the reason for modifying this posted transaction. The original record and this explanation will be logged to the <strong>Transaction Audit Log</strong>.
-    </p>
-    <div class="je-field-group">
-      <label for="txtEditReason">Explanation / Cause *</label>
-      <textarea id="txtEditReason" class="je-input" rows="4" placeholder="e.g., Reallocating dining receipts from food revenue to bar revenue..." required></textarea>
-    </div>
-  </div>
-  <div class="modal-footer">
-    <button type="button" class="je-btn je-btn-secondary" onclick="closeModal('modalEditReason')">Cancel</button>
-    <button type="button" class="je-btn je-btn-emerald" onclick="confirmEntryOverride()">Apply & Override</button>
-  </div>
-</div>
-</div>
-<!-- ============================================================================== -->
 
 <!-- UNIVERSAL RED VOID CONFIRMATION -->
 <div id="modalVoidTransaction" class="modal-backdrop">
@@ -1312,7 +1287,7 @@
   <script src="assets/vendor/supabase.js?v=142.47"></script>
 
   <!-- Backbone Script Engine -->
-  <script src="scripts/desktop14245-3.js?v=143.510"></script>
+  <script src="scripts/desktop14245-3.js?v=143.513"></script>
 <script src="scripts/optional-tools14335.js?v=143.275"></script>
 
 
@@ -1333,7 +1308,7 @@
 <script src="scripts/field-focus14253.js?v=143.41"></script>
 <link rel="stylesheet" href="styles/final-review14345.css?v=143.301"><script src="scripts/reconciliation14345.js?v=143.376"></script>
 <script src="scripts/workflow14253.js?v=143.488"></script>
-<script src="scripts/reports14254.js?v=143.512"></script>
+<script src="scripts/reports14254.js?v=143.513"></script>
 <link rel="stylesheet" href="styles/layout14256.css?v=142.76">
 <link rel="stylesheet" href="styles/tablet-journal14266.css?v=143.297">
 <link rel="stylesheet" href="styles/workspace-header14266.css?v=143.48">
@@ -1403,7 +1378,7 @@
 <script src="scripts/session-cache14333.js?v=143.33"></script>
 <script src="scripts/year-window14333.js?v=143.391"></script>
 <script src="scripts/payroll-window14334.js?v=143.70"></script>
-<script src="scripts/local-first14333.js?v=143.512"></script>
+<script src="scripts/local-first14333.js?v=143.513"></script>
 <link rel="stylesheet" href="styles/workspace14337.css?v=143.377">
 <script src="scripts/export-center14337.js?v=143.364"></script>
 <script src="scripts/workspace14337.js?v=143.407"></script>
