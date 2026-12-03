@@ -48,9 +48,7 @@ function submitJournalEntry() {
 
   if (JournalModule.editingEntryId) {
     JournalModule.pendingLines = linesToPost.map(l => ({ ...l, date: transDate }));
-    document.getElementById('txtEditReason').value = '';
-    if (typeof openModal === 'function') openModal('modalEditReason');
-    return;
+    return confirmEntryOverride();
   }
 
   const entryId = generateEntryId();
@@ -63,12 +61,12 @@ function submitJournalEntry() {
   finalizePostSuccess();
 }
 
+function journalEditReason() {
+  return window.entryNumber14257?.correctionReason?.(JournalModule.editingEntryId) || 'Journal entry edited';
+}
+
 async function confirmEntryOverride() {
-  const reason = document.getElementById('txtEditReason').value.trim();
-  if (!reason) {
-    showAppNotification("Missing Explanation", "Please enter a reason for modifying this transaction.", true);
-    return;
-  }
+  const reason = journalEditReason();
 
   const owner=liveProfile?.id,db=ojmDb;
   const targetId = JournalModule.editingEntryId;
@@ -101,14 +99,13 @@ async function confirmEntryOverride() {
     });
     if (!current()) return;
     if (error) { showAppNotification('Update Failed', error.code==='PGRST202' ? 'The journal revision function is missing or outdated. Read setup/SETUP-GUIDE-v142.20.txt for the required existing database setup. Your original entry has not been changed.' : error.message, true); return; }
-    closeModal('modalEditReason');
     await loadJournalFromSupabase();
     if (!current()) return;
     showAppNotification('Update Successful', `Entry ${targetId} was revised and the original values were retained in the audit trail.`, false);
     finalizePostSuccess();
     return;
   }
-  const newLines = JournalModule.pendingLines.map(l => ({ ...l, account:typeof l.account==='object'?l.account.name:l.account, id: targetId, editReason: reason }));
+  const newLines = JournalModule.pendingLines.map(l => ({ ...l, account:typeof l.account==='object'?l.account.name:l.account, id: targetId, editReason: '' }));
 
   JournalModule.voidedEntries.unshift({
     id: targetId,
@@ -121,7 +118,6 @@ async function confirmEntryOverride() {
   JournalModule.entries = JournalModule.entries.filter(t => t.id !== targetId);
   newLines.forEach(nl => JournalModule.entries.unshift(nl));
 
-  if (typeof closeModal === 'function') closeModal('modalEditReason');
   showAppNotification("Update Successful", `Entry ${targetId} has been revised. The original data was saved in the Transaction Audit Log.`, false);
   finalizePostSuccess();
 }

@@ -18,7 +18,6 @@ function clearJournalEntry() {
   JournalModule.editingEntryId=null;JournalModule.pendingLines=null;PeriodReview.pendingAdjustment=null;
   pendingWorkspacePostOwnerId=null;pendingWorkspacePostJournalId=null;pendingWorkspacePostIsLocal=false;
   document.getElementById('jeGeneralMemo').value='';
-  document.getElementById('txtEditReason').value='';
   document.getElementById('btnPostJournal').textContent='Post Entry';
   setTransactionDateToToday(true);setJournalDateMode(false);resetJournalLinesForm();
   updateNextEntryIdDisplay();journalContext67();

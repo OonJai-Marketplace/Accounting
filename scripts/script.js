@@ -1487,9 +1487,7 @@ function submitJournalEntry() {
 
   if (JournalModule.editingEntryId) {
     JournalModule.pendingLines = linesToPost.map(l => ({ ...l, date: transDate }));
-    document.getElementById('txtEditReason').value = '';
-    if (typeof openModal === 'function') openModal('modalEditReason');
-    return;
+    return confirmEntryOverride();
   }
 
   const entryId = generateEntryId();
@@ -1502,12 +1500,12 @@ function submitJournalEntry() {
   finalizePostSuccess();
 }
 
+function journalEditReason() {
+  return window.entryNumber14257?.correctionReason?.(JournalModule.editingEntryId) || 'Journal entry edited';
+}
+
 async function confirmEntryOverride() {
-  const reason = document.getElementById('txtEditReason').value.trim();
-  if (!reason) {
-    showAppNotification("Missing Explanation", "Please enter a reason for modifying this transaction.", true);
-    return;
-  }
+  const reason = journalEditReason();
 
   const owner=liveProfile?.id,db=ojmDb;
   const targetId = JournalModule.editingEntryId;
@@ -1540,14 +1538,13 @@ async function confirmEntryOverride() {
     });
     if (!current()) return;
     if (error) { showAppNotification('Update Failed', error.code==='PGRST202' ? 'The journal revision function is missing or outdated. Read setup/SETUP-GUIDE-v142.20.txt for the required existing database setup. Your original entry has not been changed.' : error.message, true); return; }
-    closeModal('modalEditReason');
     await loadJournalFromSupabase();
     if (!current()) return;
     showAppNotification('Update Successful', `Entry ${targetId} was revised and the original values were retained in the audit trail.`, false);
     finalizePostSuccess();
     return;
   }
-  const newLines = JournalModule.pendingLines.map(l => ({ ...l, account:typeof l.account==='object'?l.account.name:l.account, id: targetId, editReason: reason }));
+  const newLines = JournalModule.pendingLines.map(l => ({ ...l, account:typeof l.account==='object'?l.account.name:l.account, id: targetId, editReason: '' }));
 
   JournalModule.voidedEntries.unshift({
     id: targetId,
@@ -1560,7 +1557,6 @@ async function confirmEntryOverride() {
   JournalModule.entries = JournalModule.entries.filter(t => t.id !== targetId);
   newLines.forEach(nl => JournalModule.entries.unshift(nl));
 
-  if (typeof closeModal === 'function') closeModal('modalEditReason');
   showAppNotification("Update Successful", `Entry ${targetId} has been revised. The original data was saved in the Transaction Audit Log.`, false);
   finalizePostSuccess();
 }
@@ -3406,7 +3402,7 @@ submitJournalEntry = async function() {
     const [date,g]=groups[0],oldLines=JournalModule.entries.filter(row=>row.id===JournalModule.editingEntryId);
     if(oldLines.some(row=>row.archived)||PeriodReview.status(String(oldLines[0]?.date||date).slice(0,7))!=='open'){showAppNotification('Archived Period','Only open-period transactions can be edited directly.',true);return}
     JournalModule.pendingLines=g.lines.map(line=>({postingDate:date,date:line.line_date||date,account:line.account,accountId:line.account.id,currency:line.currency,memo:line.memo,debit:line.debit,credit:line.credit,fx_rate_lak:line.fx_rate_lak,book_rate_lak:line.book_rate_lak}));
-    document.getElementById('txtEditReason').value=window.entryNumber14257?.correctionReason?.(JournalModule.editingEntryId)||'';openModal('modalEditReason');return;
+    return confirmEntryOverride();
   }
   if(groups.length>1||window.journalBatch1440?.hasPending())return window.journalBatch1440.post(groups);
   for(const [date,g] of groups){
