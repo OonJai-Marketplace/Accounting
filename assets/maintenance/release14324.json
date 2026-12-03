@@ -1,5 +1,5 @@
 {
-  "release": "143.510",
+  "release": "143.512",
   "comparisonBaseline": "v143.16 / 14d724e15c057bbd4e63324754f89959ea48a784",
   "files": [
     {
@@ -89,12 +89,12 @@
     },
     {
       "path": "desktop-sw14242.js",
-      "sha256": "9415aa50a716dae0da68b679cdbb752b0ac8f6dd95f8322ca15fde21064b4521",
+      "sha256": "6db6916d9373f9712ba399678ce334f08242d4e32473b7a5cdd6a5dafbde6768",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
       "path": "desktop.html",
-      "sha256": "8adcc656960a7fa40814da5221dda07907e04fadb776418a6b71fb8ac0440012",
+      "sha256": "3450515c149f4e4f091fbd8fcc2f528ee19bb79f15a00e18783717cdcba763ce",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -119,12 +119,12 @@
     },
     {
       "path": "phone-sw.js",
-      "sha256": "26fd388c1aa21511587d8ad04a63844c3b74bf5290c3a5ce550457a8a04b9b69",
+      "sha256": "610d6abd1b56aa9f2aea8c401fdffec56e240e9212f137b8afc6443dc13d2e70",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
       "path": "phone.html",
-      "sha256": "a13a45f0a3fa7a5654d9d001661e7cddbae6e2f661a6cc2d92bb37ec4e55e224",
+      "sha256": "cba1417928deae7c5c3f8851f6bf4ff2cf4cdbd2358c2caae14ac3c6d04e324f",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -379,7 +379,7 @@
     },
     {
       "path": "scripts/desktop14245-3.js",
-      "sha256": "7ee4adc343020de04fd4efda262c456a295e7a5ee439f6f1da3c399b730d26b3",
+      "sha256": "2857b6e0201a10ceca98371a83acb41a666f840e571da1a31b7b87f407fff318",
       "effect": "The component may differ from the tested release; reload and investigate this file.",
       "segments": [
         {
@@ -524,7 +524,7 @@
         },
         {
           "source": "scripts/payroll-groups-v96.js",
-          "sha256": "7b8eab37729ae67d562512b1d1eee64b0c79ec25ecc40ab8ae279232391f8717"
+          "sha256": "f6ab8b9a80ffc4b8026f5df1ceb4599beb6a0bf3d5b5e8005627fa9e5e9386dd"
         },
         {
           "source": "scripts/payroll-polish-v97.js",
@@ -1113,7 +1113,7 @@
     },
     {
       "path": "scripts/local-first14333.js",
-      "sha256": "22bea831468a788ab7d72b9a34fbddb638917c57f3ed3d37b0bc66b07a815d97",
+      "sha256": "acd18123a73770f998fe10566b4298719cd8e39c9de54ebff1764e91f99e5688",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1198,7 +1198,7 @@
     },
     {
       "path": "scripts/offline14239.js",
-      "sha256": "2b5f47d63000c3dbed476d6b608663991df51acf6b9b4eca1e0e92c7c321369a",
+      "sha256": "8412d3321dae687f7b408f39d8fe1f91fef3885cb978376100ffb165c9f4fa75",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1248,7 +1248,7 @@
     },
     {
       "path": "scripts/payroll-groups-v96.js",
-      "sha256": "a212014974b5e221ffdab2f2c4030c8816b348e782e09b0c750c64b352ababb1",
+      "sha256": "d77c33936fd1c3251a513e7780461855d61f619c72929ac082fbfc7150232843",
       "effect": "Reload the current release and investigate mixed or changed files."
     },
     {
@@ -1323,7 +1323,7 @@
     },
     {
       "path": "scripts/phone-runtime14242.js",
-      "sha256": "dc5d0bba3f9131f7437aec995429f761043a890628010418ab97bf2be4afc1c5",
+      "sha256": "0d412a10f91d2239875e763fd71c4bf7a1eb309330b38dde4727b47018a9acda",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1493,7 +1493,7 @@
     },
     {
       "path": "scripts/reports14254.js",
-      "sha256": "4d25afd24cbcac021cc2a9c74961aabba7782d2f91a51dcf82438e912665e8f4",
+      "sha256": "873d9b4cf4acb53c7fc808315545a6e16973ea3a70605bdf5b14cc34d1a5944d",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1718,7 +1718,7 @@
     },
     {
       "path": "scripts/update14390.js",
-      "sha256": "b8669b062e9d75b5a90789072c02798e2cd5f6516e5d142682e4053e8b5cfd5a",
+      "sha256": "7d0b5ac6a7c689c34a69cd01a2acfdfd11c263cb823f3eecb6d41e2340a08614",
       "effect": "Reload the current release and investigate mixed or changed files."
     },
     {
@@ -2881,7 +2881,7 @@
     },
     {
       "path": "update.html",
-      "sha256": "a3e6f8e1acdaba2a4fa4452354aaa66b383436a9bda54b9592b07e8d6f18799d",
+      "sha256": "4a19be20f64ec9d7efe04700ba601022c08345ba0a4ef12763811cccbd3f2ee9",
       "effect": "Reload the current release and investigate mixed or changed files."
     }
   ],
