@@ -1,1 +1,1 @@
-{"version": "143.513", "changes": ["Bookkeeping journal edits save directly without asking for a written explanation. Audit still records the original and revised values."]}
+{"version": "143.514", "changes": ["Voided journal deletion now removes the selected journal and eligible linked audit logs. Rejected device edits stop retrying and remain visible for review."]}
