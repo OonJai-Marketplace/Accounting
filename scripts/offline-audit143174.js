@@ -12,7 +12,7 @@ const own=()=>loaded===key(context())?state:{audit:[],ids:{},jobs:[]};
 function idKey(date,prefix,digits){return date.slice(0,4)+':'+String(prefix).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)+':'+digits;}
 async function rememberIds(date,prefix,digits,value){if(!Array.isArray(value?.issued)||value.issued.some(r=>!Number.isSafeInteger(Number(r.number))))throw Error('Incomplete ID availability snapshot.');await update(s=>{s.ids[idKey(date,prefix,digits)]=value;return s;});}
 async function rememberAudit(rows){await update(s=>{s.audit=clone(rows);return s;});}
-function remaining(snapshot){const removed=new Set(own().jobs.filter(j=>j.release).map(j=>j.entry));return snapshot.issued.filter(r=>!removed.has(r.id));}
+function remaining(snapshot){const removed=new Set(own().jobs.filter(j=>j.release&&!['conflict','blocked'].includes(j.status)).map(j=>j.entry));return snapshot.issued.filter(r=>!removed.has(r.id));}
 function latest(entry){for(const snapshot of Object.values(own().ids)){const records=remaining(snapshot),target=records.find(r=>r.id===entry);if(target&&target.source==='manual'&&Number(target.number)===Math.max(...records.map(r=>Number(r.number))))return true;}return false;}
 function snapshot(date,prefix,digits){return own().ids[idKey(date,prefix,digits)];}
 function provisional(date,prefix,digits,jobs=window.journalDurable14385?.pending()||[]){
@@ -21,7 +21,7 @@ function provisional(date,prefix,digits,jobs=window.journalDurable14385?.pending
  const saved=snapshot(date,prefix,digits);
  const snapshots=Object.entries(own().ids).filter(([k])=>k.split(':')[1]===stem).map(([,v])=>v);
  const latest=snapshots.sort((a,b)=>String(b.checked_at||'').localeCompare(a.checked_at||''))[0];
- const removed=new Set(own().jobs.filter(j=>j.release).map(j=>j.entry));
+ const removed=new Set(own().jobs.filter(j=>j.release&&!['conflict','blocked'].includes(j.status)).map(j=>j.entry));
  const occupied=new Set(),outbox=new Set(),released=new Set(),reserved=new Set();
  const serial=label=>{
   if(typeof label!=='string'||!label.startsWith(stem))return 0;
@@ -55,9 +55,9 @@ function provisional(date,prefix,digits,jobs=window.journalDurable14385?.pending
  return next;
 }
 function pending(){return own().jobs.filter(j=>j.status!=='saved');}
-function projectAudit(){const s=own(),deleting=new Set(s.jobs.filter(j=>j.release).map(j=>j.entry)),single=new Set(s.jobs.filter(j=>!j.release).map(j=>j.item.id));let rows=clone(s.audit).filter(r=>['R1','R2','R3','R4','R5','R6','R7','R8','O1','O2','O3','O4','O5','O9'].includes(r.category143324)&&!deleting.has(r.record_id)&&!single.has(r.id));if(offline())for(const row of rows)if(row.voidedJournal143122)row.deletePolicy143124=latest(row.record_id)?'latest':'protected';
- for(const job of window.journalDurable14385?.pending()||[])for(const op of job.changes||[]){if(op.kind!=='void'||op.status==='saved')continue;const ref=job.receipt?.[op.index];if(!ref||deleting.has(ref.entry_id))continue;rows=rows.filter(r=>r.record_id!==ref.entry_id);rows.push({id:'device:'+op.id,category143324:'O4',group143198:'orange',table_name:'journal_entries',record_id:ref.entry_id,action:'VOID_PENDING',reason:op.reason+' · Saved on this device; sync pending',old_data:{...op.expected,entry_no:ref.entry_no},new_data:{entry_no:ref.entry_no,status:'voided'},actor_id:context().actor,created_at:op.created,voidedJournal143122:true,voidRequest143174:op.id,deletePolicy143124:latest(ref.entry_id)?'latest':'protected'});}
- for(const j of pending())rows.push({...j.item,id:'pending-delete:'+j.id,action:'DELETE_PENDING',reason:j.message||'Deleted on this device. Database confirmation pending.',deletePolicy143124:'protected'});
+function projectAudit(){const s=own(),deleting=new Set(s.jobs.filter(j=>j.release&&!['conflict','blocked'].includes(j.status)).map(j=>j.entry)),single=new Set(s.jobs.filter(j=>!j.release&&!['conflict','blocked'].includes(j.status)).map(j=>j.item.id));let rows=clone(s.audit).filter(r=>['R1','R2','R3','R4','R5','R6','R7','R8','O1','O2','O3','O4','O5','O9'].includes(r.category143324)&&!deleting.has(r.record_id)&&!single.has(r.id));if(offline())for(const row of rows)if(row.voidedJournal143122)row.deletePolicy143124=latest(row.record_id)?'latest':'protected';
+ for(const job of window.journalDurable14385?.pending()||[])for(const op of job.changes||[]){if(op.kind!=='void'||op.status==='saved'||['conflict','blocked'].includes(job.status))continue;const ref=job.receipt?.[op.index];if(!ref||deleting.has(ref.entry_id))continue;rows=rows.filter(r=>r.record_id!==ref.entry_id);rows.push({id:'device:'+op.id,category143324:'O4',group143198:'orange',table_name:'journal_entries',record_id:ref.entry_id,action:'VOID_PENDING',reason:op.reason+' · Saved on this device; sync pending',old_data:{...op.expected,entry_no:ref.entry_no},new_data:{entry_no:ref.entry_no,status:'voided'},actor_id:context().actor,created_at:op.created,voidedJournal143122:true,voidRequest143174:op.id,deletePolicy143124:latest(ref.entry_id)?'latest':'protected'});}
+ for(const j of pending())rows.push({...j.item,id:'pending-delete:'+j.id,action:['conflict','blocked'].includes(j.status)?'DELETE_CONFLICT':'DELETE_PENDING',reason:j.message||'Deletion saved on this device. Database confirmation pending.',deletePolicy143124:'protected'});
  return rows;
 }
 async function queueDelete(item){if(!item||!String(item.category143324||'').startsWith('O'))throw Error('Red audit evidence cannot be deleted. Connect to review Orange logs.');await initialize();if(liveProfile?.role!=='admin'||window.workspaceRequest138?.target)throw Error('Administrator access in your own workspace required.');const source=item.auditSource1434==='record_deletions108'?'record_deletions108':'audit_log',release=!!item.voidedJournal143122||!!item.voidRequest143174;
@@ -68,17 +68,34 @@ async function queueDelete(item){if(!item||!String(item.category143324||'').star
  await update(s=>{if(s.jobs.some(j=>j.item.id===item.id))return s;s.jobs.push({id,item:clone(item),entry:item.record_id,release,args,status:'pending',created:new Date().toISOString()});return s;});
  LiveTransactionAudit=projectAudit();window.renderVoidedTransactionsTable?.();window.entryNumber14257?.paint();window.idleSync14341?.request();showCenterStatus('Deletion saved on this device. Database confirmation is pending.');return true;
 }
+async function queuePermanent(entry){
+ await initialize();if(liveProfile?.role!=='admin'||window.workspaceRequest138?.target)throw Error('Administrator access in your own workspace required.');
+ if(!entry?.id||!entry?.entry_no||entry.status!=='voided'||entry.source!=='manual')throw Error('Choose a confirmed voided manual journal.');
+ const c=context(),approved=await ui108.confirm('Permanently delete voided journal',
+  'Permanently delete '+entry.entry_no+' and its linked Orange audit logs? The complete entry will remain in the protected deletion archive. A closed book or linked report will block deletion.');
+ assert(c);if(!approved)return false;
+ const id=crypto.randomUUID(),args={p_entry_id:entry.id,p_entry_no:entry.entry_no,p_request_key:id};
+ await update(s=>{if(s.jobs.some(j=>j.kind==='permanent-journal'&&j.entry===entry.id&&j.status!=='saved'))throw Error('This journal already has a saved deletion request. Review it in Data Check.');
+  // ID availability is refreshed from the server afterward; older deleted
+  // numbers must remain gaps and never become provisional offline numbers.
+  s.jobs.push({id,kind:'permanent-journal',entry:entry.id,release:false,
+   item:{id:entry.id,record_id:entry.id,old_data:{entry_no:entry.entry_no},action:'DELETE_PENDING'},
+   args,status:'pending',created:new Date().toISOString()});return s;});
+ window.idleSync14341?.request();showCenterStatus('Permanent deletion saved on this device. Database confirmation pending.');
+ if(!offline()){await sync(id);const saved=own().jobs.find(j=>j.id===id);if(saved?.status!=='saved')throw Error(saved?.message||'Deletion needs review in Data Check.');}return true;
+}
 async function sync(targetId=null){await initialize();const c=context();if(offline())return;state=await read(c);
- for(const job of pending().filter(j=>!targetId||j.id===targetId)){try{if(job.args.p_void_request){const queued=window.journalDurable14385?.pending().flatMap(j=>j.changes).find(o=>o.id===job.args.p_void_request);if(queued&&queued.status!=='saved')throw Object.assign(Error('Waiting for the original void to be confirmed.'),{code:'DEPENDENCY'});}
- const result=await offline14239.request(c.db.rpc('delete_audit_offline143174',job.args));assert(c);if(result.error)throw result.error;if(result.data?.request_key!==job.id||result.data?.kind!=='audit-delete')throw Error('Deletion receipt is incomplete. The same request will be retried.');
+ for(const job of pending().filter(j=>(!targetId||j.id===targetId)&&(!['conflict','blocked'].includes(j.status)||targetId===j.id))){try{if(job.args.p_void_request){const queued=window.journalDurable14385?.pending().flatMap(j=>j.changes).find(o=>o.id===job.args.p_void_request);if(queued&&queued.status!=='saved')throw Object.assign(Error('Waiting for the original void to be confirmed.'),{code:'DEPENDENCY'});}
+ const permanent=job.kind==='permanent-journal',result=await offline14239.request(c.db.rpc(permanent?'permanent_voided_journal143174':'delete_audit_offline143174',job.args));assert(c);if(result.error)throw result.error;if(result.data?.request_key!==job.id||result.data?.kind!==(permanent?'permanent-voided-journal':'audit-delete')||permanent&&(!result.data.deleted_journal||!result.data.archived||result.data.entry_id!==job.entry))throw Error('Deletion receipt is incomplete. The same request will be retried.');
  await update(s=>{const j=s.jobs.find(j=>j.id===job.id);j.status='saved';j.receipt=result.data;delete j.message;return s;});
+ if(result.data.deleted_journal===true&&job.entry)await window.journalDurable14385?.acknowledgeFinalDeletion(job.entry,result.data);
  }catch(e){assert(c);await update(s=>{const j=s.jobs.find(j=>j.id===job.id);j.status=e.code==='40001'?'conflict':e.code==='DEPENDENCY'?'pending':'uncertain';j.message=e.message;return s;});break;}}
  LiveTransactionAudit=projectAudit();window.renderVoidedTransactionsTable?.();}
 async function beforePost(){await sync();if(pending().length)throw Object.assign(Error('Posting is waiting for the earlier void and audit deletion. Resolve any sync conflict first.'),{code:'DEPENDENCY'});}
 function findings(){return pending().map(j=>({id:j.id,kind:'journal',periods:[],critical:j.status!=='pending',title:'Audit deletion · '+(j.item.new_data?.entry_no||j.item.old_data?.entry_no||j.item.record_id),detail:j.message||'Saved on this device; sync will verify the original record and ID eligibility.',status:j.status,job:j}));}
-function validateRecovery(j){const a=j?.args;if(!j?.id||a?.p_request_key!==j.id||!['audit_log','record_deletions108'].includes(a.p_source)||typeof a.p_id!=='string'||!j.item||(!a.p_void_request&&(!a.p_expected||String(a.p_expected.id)!==a.p_id))||a.p_void_request&&(!a.p_entry_id||a.p_source!=='audit_log'))throw Error('Incomplete audit deletion recovery.');return j;}
-async function verifyRecovery(j){validateRecovery(j);const c=context();assert(c);if(offline())throw Error('Connect to verify deletion recovery.');const r=await c.db.rpc('audit_delete_receipt143174',{p_request_key:j.id});assert(c);if(r.error)throw r.error;const a=j.args,payload={source:a.p_source,id:a.p_id,expected:a.p_expected,void_request:a.p_void_request,entry_id:a.p_entry_id};return !!r.data&&localFirst14333.canonical(r.data.payload)===localFirst14333.canonical(payload)&&r.data.result?.request_key===j.id;}
+function validateRecovery(j){const a=j?.args;if(j?.kind==='permanent-journal'){if(!j.id||a?.p_request_key!==j.id||!a.p_entry_id||!a.p_entry_no||j.entry!==a.p_entry_id||!j.item)throw Error('Incomplete permanent journal deletion recovery.');return j;}if(!j?.id||a?.p_request_key!==j.id||!['audit_log','record_deletions108'].includes(a.p_source)||typeof a.p_id!=='string'||!j.item||(!a.p_void_request&&(!a.p_expected||String(a.p_expected.id)!==a.p_id))||a.p_void_request&&(!a.p_entry_id||a.p_source!=='audit_log'))throw Error('Incomplete audit deletion recovery.');return j;}
+async function verifyRecovery(j){validateRecovery(j);const c=context();assert(c);if(offline())throw Error('Connect to verify deletion recovery.');const r=await c.db.rpc('audit_delete_receipt143174',{p_request_key:j.id});assert(c);if(r.error)throw r.error;const a=j.args,payload=j.kind==='permanent-journal'?{entry_id:a.p_entry_id,entry_no:a.p_entry_no}:{source:a.p_source,id:a.p_id,expected:a.p_expected,void_request:a.p_void_request,entry_id:a.p_entry_id};return !!r.data&&localFirst14333.canonical(r.data.payload)===localFirst14333.canonical(payload)&&r.data.result?.request_key===j.id;}
 async function restoreRecovery(j){validateRecovery(j);await update(s=>{if(!s.jobs.some(x=>x.id===j.id))s.jobs.push({...clone(j),status:'pending',receipt:null});return s;});}
-window.offlineAudit143174={validateRecovery,verifyRecovery,restoreRecovery,initialize,rememberIds,rememberAudit,projectAudit,queueDelete,sync,beforePost,pending,snapshot,provisional,latest,findings,offline};
+window.offlineAudit143174={validateRecovery,verifyRecovery,restoreRecovery,initialize,rememberIds,rememberAudit,projectAudit,queueDelete,queuePermanent,sync,beforePost,pending,snapshot,provisional,latest,findings,offline};
 window.addEventListener('storage',()=>{loaded='';});
 })();

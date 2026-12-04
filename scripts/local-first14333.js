@@ -377,6 +377,18 @@ async function change(lines,kind,value,reason,expected){if(window.workspaceReque
  const now=desired(j,index);if(!now||canonical(now)!==canonical(op.expected))throw Error('This entry changed in another tab or while editing. Your editor is retained; reopen the latest entry.');
  j.changes.push(op);j.status='pending';delete j.message;return list});return op.id}
 async function patch(c,id,fn){return mutate(c,list=>{const j=list.find(j=>j.id===id);if(j)fn(j);return list})}
+async function acknowledgeFinalDeletion(entryId,deleteReceipt){
+ if(!entryId||deleteReceipt?.deleted_journal!==true||deleteReceipt?.entry_id!==entryId)return;
+ const c=context();await initialize();assert(c);
+ await mutate(c,list=>{for(const j of list){
+  // A verified permanent deletion is the final state of this one entry. Keep
+  // every earlier device edit in the retained history without claiming it was posted.
+  if(!j.retired&&j.receipt?.length===1&&j.receipt[0].entry_id===entryId){
+   j.retired=true;j.retirementReason143195='Superseded by confirmed permanent deletion';
+   j.finalDeletionReceipt143174=deleteReceipt;
+  }
+ }return list;});project();
+}
 function receipt(data,count){if(!Array.isArray(data)||data.length!==count||data.some(r=>!r.entry_id||!r.entry_no)||new Set(data.map(r=>r.entry_id)).size!==count)throw Error('Complete database receipt not received. The saved reference will be retried.');return data}
 async function call(c,rpc,args){assert(c);const r=await offline14239.request(c.client.rpc(rpc,args));assert(c);if(r.error)throw r.error;return r.data}
 function sync(options={}){
@@ -396,7 +408,9 @@ function sync(options={}){
 async function send(c,{targetId=null,reconnected=false}){
  assert(c);if(offline14239.offline()||window.workspaceRequest138?.target)return;await window.offlineAudit143174?.initialize();rows=await read(c);
  if(reconnected&&(window.offlineAudit143174?.pending().length||rows.some(j=>active(j)&&j.changes.some(op=>op.status!=='saved'))))return;
- for(const original of rows.filter(j=>active(j)&&(!targetId||j.id===targetId)&&(!reconnected||!j.receipt||j.voucher&&!j.voucherLinked)).sort((a,b)=>Number(!!b.receipt)-Number(!!a.receipt))){
+ // A rejected server version is a review task, not a transport failure. Even a
+ // full manual sync must not resend it until the owner reviews that exact item.
+ for(const original of rows.filter(j=>active(j)&&(!targetId||j.id===targetId)&&(!['conflict','blocked'].includes(j.status)||targetId===j.id)&&(!reconnected||!j.receipt||j.voucher&&!j.voucherLinked)).sort((a,b)=>Number(!!b.receipt)-Number(!!a.receipt))){
  if(!valid(c)||offline14239.offline())break;const id=original.id;
  try{let j=(await read(c)).find(j=>j.id===id);if(!j||j.retired)continue;
  if(reconnected&&(j.changes.length||!['pending','uncertain','saving','saved'].includes(j.status)||j.receipt&&(!j.voucher||j.voucherLinked)||!access113.can('journal','post')))continue;
@@ -451,6 +465,9 @@ function project(){if(typeof JournalModule==='undefined')return;
  const confirmedNumbers=new Set(base.map(line=>line.id));
  for(const job of jobs)for(const receipt of job.receipt||[])confirmedNumbers.add(receipt.entry_no);
  for(const j of jobs)for(let i=0;i<j.entries.length;i++){const r=j.receipt?.[i],value=desired(j,i),dirty=j.changes.some(op=>op.index===i);
+ // Keep the server entry authoritative after a rejected change. The proposed
+ // edit stays in Data Check and the encrypted recovery copy for human review.
+ if(r&&['conflict','blocked'].includes(j.status))continue;
  const original=r&&dirty?base.find(line=>line.dbEntryId===r.entry_id):null;
  if(original)base=base.filter(l=>l.dbEntryId!==r.entry_id);
  if(!value||r&&!dirty&&base.some(l=>l.dbEntryId===r.entry_id))continue;
@@ -583,6 +600,6 @@ async function refreshDevice(onlyChanges=false){
  if(onlyChanges&&JSON.stringify(previous)===JSON.stringify(latest))return;
  rows=latest;loaded=identity(c);paintJournal();
 }
-window.journalDurable14385={creationTimesByReceipt,acceptNextNumber,payloads,validateRecovery,verifyRecovery,restoreRecovery,initialize,create,change,sync,project,reconcile,retirementCheckpoint,findings,pending,content,fromLines,refreshDevice,get running(){return !!flight}};
+window.journalDurable14385={creationTimesByReceipt,acceptNextNumber,payloads,validateRecovery,verifyRecovery,restoreRecovery,acknowledgeFinalDeletion,initialize,create,change,sync,project,reconcile,retirementCheckpoint,findings,pending,content,fromLines,refreshDevice,get running(){return !!flight}};
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();
