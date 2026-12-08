@@ -780,6 +780,34 @@ function closeModal(id) {
 function escapeHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+/* Depth and posting permission are independent. Existing chart IDs remain authoritative. */
+window.AccountHierarchy=(()=>{
+ function path(account,accounts=AccountingStore.accounts){
+  const byCode=new Map(accounts.map(a=>[a.code,a])),seen=new Set(),result=[];
+  while(account){
+   if(seen.has(account.code))throw Error('An account cannot be its own ancestor.');
+   seen.add(account.code);result.unshift(account);
+   if(!account.parentCode)break;
+   account=byCode.get(account.parentCode);
+   if(!account)throw Error('The parent account is unavailable. Refresh the accounts.');
+  }
+  if(result.length>3)throw Error('Accounts support a maximum of three levels.');
+  return result;
+ }
+ function validate(parent,level,existing,accounts=AccountingStore.accounts,currency){
+  if(![2,3].includes(level)||!parent||parent.active===false||parent.is_active===false)throw Error('Choose an active parent account.');
+  const ancestors=path(parent,accounts);
+  if(ancestors.length!==level-1)throw Error('Choose a parent from the preceding account level.');
+  if(existing&&ancestors.some(a=>a.code===existing.code))throw Error('An account cannot be its own ancestor.');
+  if(existing&&existing.parentCode!==parent.code)throw Error('Keep the existing parent. Create a new account for a different location.');
+  if(parent.isPosting!==false&&(level!==3||!parent.subAccountId14285))throw Error('Choose a main grouping account or an existing Level 2 sub-account.');
+  if(parent.isPosting!==false&&currency&&currency!==parent.currency)throw Error('A subdivision must use the same currency as its posting parent.');
+  return ancestors;
+ }
+ function parents(level,existing,accounts=AccountingStore.accounts){return accounts.filter(a=>{try{validate(a,level,existing,accounts);return true}catch{return false}})}
+ return {path,validate,parents};
+})();
+
 // ==============================================================================
 
 
@@ -905,12 +933,15 @@ function openAddAccountModal(systemOnly=false) {
   document.getElementById('accountOrigCode').value = '';
   document.getElementById('formAccount').reset();
   document.getElementById('accPurpose71').value=systemOnly?'':'regular';
+  document.getElementById('accountLevelField').hidden = systemOnly;
+  document.getElementById('accountLevel').value = '1';
   openModal('modalAccount');
   document.getElementById('accCode').focus();
 }
 
 function openEditAccountModal(code) {
   const child=AccountingStore.accounts.find(a=>a.code===code&&a.subAccountId14285);if(child)return openEditSubAccountModal(code);
+  document.getElementById('accountLevelField').hidden = true;
   configureAccountPurpose87(false);
   const acc = AccountingStore.accounts.find(a => a.code === code);
   if (!acc) return;
@@ -995,10 +1026,12 @@ function syncSubAccountParentDropdown() {
   if (!select) return;
   select.innerHTML = '';
   select.add(new Option('Choose parent account…',''));
-  AccountingStore.accounts.filter(acc=>acc.isPosting===false).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).forEach(acc => {
+  const level=Number(document.getElementById('subAccountLevel').value||2);
+  const existing=AccountingStore.subAccounts.find(a=>a.code===document.getElementById('subAccountOrigCode').value);
+  AccountHierarchy.parents(level,existing).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).forEach(acc => {
     const opt = document.createElement('option');
     opt.value = acc.code;
-    opt.textContent = `${acc.code} — ${acc.name}`;
+    opt.textContent = AccountHierarchy.path(acc).map(a=>`${a.code} — ${a.name}`).join(' / ');
     select.appendChild(opt);
   });
 }
@@ -1011,7 +1044,7 @@ function renderSubAccountsTable() {
   const fragment=document.createDocumentFragment(),parents=new Map(AccountingStore.accounts.map(a=>[a.code,a]));
   AccountingStore.subAccounts.forEach(sub => {
     const parent = parents.get(sub.parentCode);
-    const parentLabel = parent ? `${parent.code} — ${parent.name}` : sub.parentCode;
+    const parentLabel = parent ? AccountHierarchy.path(parent).map(a=>`${a.code} — ${a.name}`).join(' / ') : sub.parentCode;
     const currency = sub.currency || parent?.currency || '';
 
     const tr = document.createElement('tr');
@@ -1074,11 +1107,15 @@ function syncSubAccountReportingDropdown(selected = '') {
   window.dropdown1434?.enhance(document.getElementById('formSubAccount'));
 }
 
-function openAddSubAccountModal() {
-  syncSubAccountParentDropdown();
+function openAddSubAccountModal(level=2) {
   document.getElementById('modalSubAccountTitle').innerText = 'Add Sub-Account';
   document.getElementById('subAccountOrigCode').value = '';
   document.getElementById('formSubAccount').reset();
+  document.getElementById('subAccountLevel').value=String(level);
+  document.getElementById('subAccountLevel').disabled=false;
+  document.getElementById('subParentCode').disabled=false;
+  syncSubAccountParentDropdown();
+  document.getElementById('modalSubAccountTitle').innerText=level===3?'Add Sub-sub-account':'Add Sub-account';
   syncSubAccountCurrencyDropdown();
   syncSubAccountReportingDropdown();
   showSubAccountType14380();
@@ -1089,7 +1126,12 @@ function openAddSubAccountModal() {
 function openEditSubAccountModal(code) {
   const sub = AccountingStore.subAccounts.find(s => s.code === code);
   if (!sub) return;
+  const account=AccountingStore.accounts.find(a=>a.id===sub.postingAccountId14285);
+  document.getElementById('subAccountLevel').value=String(AccountHierarchy.path(account).length);
+  document.getElementById('subAccountLevel').disabled=true;
+  document.getElementById('subAccountOrigCode').value=sub.code;
   syncSubAccountParentDropdown();
+  document.getElementById('subParentCode').disabled=true;
   document.getElementById('modalSubAccountTitle').innerText = 'Edit Sub-Account';
   document.getElementById('subAccountOrigCode').value = sub.code;
   document.getElementById('subParentCode').value = sub.parentCode;
@@ -1161,11 +1203,21 @@ document.addEventListener('change',e=>{if(e.target.id==='subParentCode')showSubA
 
 document.addEventListener('change', event => {
   if (!['subParentCode', 'subCurrency'].includes(event.target.id)) return;
+  if(event.target.id==='subParentCode'){const parent=AccountingStore.accounts.find(a=>a.code===event.target.value);if(parent&&parent.isPosting!==false)syncSubAccountCurrencyDropdown(parent.currency);}
   const select = document.getElementById('subReportLak');
   const previous = select.value;
   syncSubAccountReportingDropdown();
   if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
 });
+
+function chooseAccountLevel(value,fromMain){
+ const level=Number(value),source=fromMain?['accCode','accName','accDesc']:['subCode','subName','subDesc'];
+ const values=source.map(id=>document.getElementById(id).value);
+ closeModal('modalAccount');closeModal('modalSubAccount');
+ if(level===1)openAddAccountModal();else openAddSubAccountModal(level);
+ const target=level===1?['accCode','accName','accDesc']:['subCode','subName','subDesc'];
+ target.forEach((id,i)=>document.getElementById(id).value=values[i]);
+}
 // ==============================================================================
 
 
@@ -3248,13 +3300,13 @@ handleAccountFormSubmit = async function(event){
     if(form.accountSave143182===operation){delete form.accountSave143182;if(button)button.disabled=wasDisabled;}
   }
 };
-promptDeleteAccount = function(code){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;const acc=AccountingStore.accounts.find(a=>a.code===code);if(!acc)return;if(acc.subAccountId14285)return promptDeleteSubAccount(code);document.getElementById('confirmDeletePrompt').innerText=`Delete account “${acc.code} — ${acc.name}”? Linked sub-accounts will also be deleted.`;openModal('modalConfirmDelete');document.getElementById('btnDeleteConfirmAction').onclick=async()=>{if(!isCurrent())return;const{error,data}=await db.from('accounts').delete().eq('id',acc.id).select('id');const confirmed=!error&&data?.length===1&&data[0].id===acc.id;if(confirmed)window.AccountSheet143191?.changed({owner:actor,db});if(!isCurrent())return;if(!confirmed){showAppNotification('Account Delete Failed',error?'Posted journal lines may protect this account from deletion. Deactivate it instead.':'Account deletion was not confirmed. Reopen the chart to check its current status.',true);return}closeModal('modalConfirmDelete');await loadReferenceDataFromSupabase({databaseOnly:true})}};
+promptDeleteAccount = function(code){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;const acc=AccountingStore.accounts.find(a=>a.code===code);if(!acc)return;if(acc.subAccountId14285)return promptDeleteSubAccount(code);document.getElementById('confirmDeletePrompt').innerText=`Delete account “${acc.code} — ${acc.name}”? Accounts with children cannot be deleted.`;openModal('modalConfirmDelete');document.getElementById('btnDeleteConfirmAction').onclick=async()=>{if(!isCurrent())return;const{error,data}=await db.from('accounts').delete().eq('id',acc.id).select('id');const confirmed=!error&&data?.length===1&&data[0].id===acc.id;if(confirmed)window.AccountSheet143191?.changed({owner:actor,db});if(!isCurrent())return;if(!confirmed){showAppNotification('Account Delete Failed',error?'Posted journal lines may protect this account from deletion. Deactivate it instead.':'Account deletion was not confirmed. Reopen the chart to check its current status.',true);return}closeModal('modalConfirmDelete');await loadReferenceDataFromSupabase({databaseOnly:true})}};
 handleSubAccountFormSubmit = async function(event){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;
   event.preventDefault();
   const form=document.getElementById('formSubAccount');
   const original=document.getElementById('subAccountOrigCode').value;
   const parent=AccountingStore.accounts.find(a=>a.code===document.getElementById('subParentCode').value);
-  if(!parent||parent.isPosting!==false){showCenterStatus('Choose a parent grouping account from the Chart of Accounts.',true);return}
+  try{AccountHierarchy.validate(parent,Number(document.getElementById('subAccountLevel').value),AccountingStore.subAccounts.find(s=>s.code===original),AccountingStore.accounts,document.getElementById('subCurrency').value)}catch(error){showCenterStatus(error.message,true);return}
   const currency=document.getElementById('subCurrency').value;
   if(!CurrencyStore.currencies.some(c=>c.code===currency&&c.active!==false)){
     showCenterStatus('Choose an active currency from Currency Settings.',true);return;
@@ -3263,7 +3315,7 @@ handleSubAccountFormSubmit = async function(event){const actor=liveProfile?.id,d
   if(!payload.code||!payload.name){showCenterStatus('Enter a sub-account code and name.',true);return}
   const existing=AccountingStore.subAccounts.find(s=>s.code===original);
   if(original&&!existing){showCenterStatus('This sub-account is no longer in the loaded chart. Reopen the chart before editing it.',true);return;}
-  const editorState=()=>JSON.stringify(['subAccountOrigCode','subParentCode','subCurrency','subCode','subName','subDesc','subReportLak'].map(id=>document.getElementById(id)?.value));
+  const editorState=()=>JSON.stringify(['subAccountOrigCode','subAccountLevel','subParentCode','subCurrency','subCode','subName','subDesc','subReportLak'].map(id=>document.getElementById(id)?.value));
   const submittedState=editorState(),sameEditor=()=>form.isConnected&&document.getElementById('formSubAccount')===form&&editorState()===submittedState;
   const button=form.querySelector('[type=submit]');
   if(button.disabled)return;

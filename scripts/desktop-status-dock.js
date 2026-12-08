@@ -45,7 +45,7 @@ function monthlyTrialPopupGroups(model){
   const account=model.rowAccounts?.[i],type=trialCategory(account);
   const ancestors=account?parents(account).slice().reverse():[];
   const parent=account&&monthlyTrialParent(account,account.currency),unit=model.rowCurrencies?.[i]??(parent?'':account?.currency||'');
-  const name=model.rateDates?monthlyTrialReadableName(row[0]).replace(/ · Subtotal · LAK$/,' · Subtotal'):account?monthlyTrialPopupLabel(account)+(parent&&row.slice(1).some(Boolean)?' · Subtotal':''):monthlyTrialReadableName(row[0]);
+  const name=model.rateDates?monthlyTrialReadableName(row[0]).replace(/ · Subtotal · LAK$/,' · Subtotal'):account?monthlyTrialPopupLabel(account)+(/ — direct$/.test(row[0])?' — direct':'')+(parent&&row.slice(1).some(Boolean)?' · Subtotal':''):monthlyTrialReadableName(row[0]);
   const item={row,account,unit,name,parent,depth:ancestors.length,path:[...ancestors,account].filter(Boolean).map(a=>a.code)};
   if(!groups.has(type))groups.set(type,new Map());
   const units=groups.get(type);if(!units.has(unit))units.set(unit,[]);units.get(unit).push(item);
@@ -132,7 +132,7 @@ function monthlyTrialModel(entries,months,options){
  const empty=()=>({debit:0,credit:0,balance:0});
  const byParent=new Map();
  for(const row of ordered.filter(r=>!r.headingOnly&&r.account.isPosting!==false)){
-  for(const parent of parents(row.account)){
+  for(const parent of [...parents(row.account),...(ForeignFunds14386.hasChildren(row.account)?[row.account]:[])]){
    if(!byParent.has(parent.code))byParent.set(parent.code,new Map());
    const units=byParent.get(parent.code),unit=base?'LAK':row.currency;
    if(!units.has(unit))units.set(unit,months.map(empty));
@@ -158,8 +158,12 @@ function monthlyTrialModel(entries,months,options){
    sum.missingTurnover||=t.missingTurnover;sum.missingBalance||=t.missingBalance;
    return cells(t);
   });
+  const combined=byParent.get(row.account.code),extra=[];
+  if(combined?.size&&ForeignFunds14386.hasChildren(row.account)){
+   for(const [combinedUnit,series] of combined){rowAccounts.push({...row.account,isPosting:false});rowCurrencies.push(combinedUnit);extra.push([monthlyTrialLabel(row.account,'Subtotal · '+combinedUnit),...series.flatMap(cells)]);}
+  }
   rowAccounts.push(row.account);rowCurrencies.push(unit);
-  return [[monthlyTrialLabel(row.account,row.currency),...amounts]];
+  return [...extra,[monthlyTrialLabel(row.account,row.currency)+(extra.length?' — direct':''),...amounts]];
  });
  const totalRows=[...totals].map(([unit,list])=>[(selected?'Selected total':'Total')+' · '+unit,...list.flatMap(cells)]);
  return {monthlyTrial:true,months,subheads,headers:['Accounts',...months.flatMap(m=>subheads.map(h=>summaryPeriod14331.monthLabel(m)+' '+h))],
@@ -331,10 +335,11 @@ window.RailTools379=(()=>{
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
  }
+ const scopeIds=a=>window.ForeignFunds14386?.accountIds(a)||new Set([a.id]);
  function localRows(a){
-  const win=yearWindow14333.state();
+  const win=yearWindow14333.state(),ids=scopeIds(a);
   if(!win.revision14341||yearWindow14333.loading)throw Error('The device journal is incomplete. Reconnect to read this ledger.');
-  return {win,rows:JournalModule.entries.filter(l=>l.accountId===a.id&&!l.voided_at&&(!l.status||l.status==='posted'))};
+  return {win,rows:JournalModule.entries.filter(l=>ids.has(l.accountId)&&!l.voided_at&&(!l.status||l.status==='posted')).map(l=>({...l,accountName:AccountingStore.accounts.find(a=>a.id===l.accountId)?.name||l.account}))};
  }
  function journalRows(lines,month,initial=0){
   const opening=l=>l.annualOpening||/^Annual opening balances |^Opening Balances$/.test(l.generalMemo||'');
@@ -358,7 +363,8 @@ window.RailTools379=(()=>{
  }
  const ledgerHeadings=['Date','Entry ID','Description','Debit','Credit','Running balance'];
  function ledgerCells({l,debit,credit,balance,isOpening}){
-  const memo=l.memo||l.generalMemo||(isOpening?'Opening balance':'');
+  const text=l.memo||l.generalMemo||(isOpening?'Opening balance':'');
+  const memo=l.accountName?l.accountName+' · '+text:text;
   return [formatAppDate(l.date),l.id,memo,amt(debit),amt(credit),signed(balance)];
  }
  function ledgerSummary(r){
@@ -421,21 +427,21 @@ window.RailTools379=(()=>{
   picker.onchange=()=>{active.month=picker.value;active.page=0;active.selectedRow=null;remember();draw();};
   refresh.onclick=()=>{for(const view of views)void read(view);};
   async function read(view){
-   const a=view.account,revision=++view.revision;view.busy=true;view.error='';if(active===view)draw();
+   const a=view.account,ids=scopeIds(a),revision=++view.revision;view.busy=true;view.error='';if(active===view)draw();
    const current=()=>scope.current(request)&&views.includes(view)&&revision===view.revision;
    try{
     let coverage=null,rows,source;const offline=window.offline14239?.offline();
     if(offline){
      const all=window.reportWindow143195?.cachedLedger?.();
      const local=localRows(a);
-     rows=[...(all||[]).filter(l=>l.accountId===a.id&&(l.date<local.win.from||l.date>local.win.to)),...local.rows];
+     rows=[...(all||[]).filter(l=>ids.has(l.accountId)&&(l.date<local.win.from||l.date>local.win.to)),...local.rows];
      if(!all)coverage=local.win;
      source=all?'Offline · downloaded history':'Downloaded period only · '+formatAppDate(local.win.from)+' – '+formatAppDate(local.win.to);
     }else{
      rows=await scope.rpc('account_ledger379',{p_account:a.id},request);if(!scope.current(request))return;
      if(!Array.isArray(rows))throw Error('Incomplete ledger response.');
-     source='Posted journal';
-     const pending=window.journalDurable14385?.pending().some(j=>(j.status!=='saved'||j.changes?.some(op=>op.status!=='saved'))&&[...(j.entries||[]),...(j.changes||[]).flatMap(op=>[op.expected,op.value].filter(Boolean))].some(e=>e.lines?.some(l=>l.account_id===a.id)));
+     source=ids.size>1?'Posted journal · includes subdivisions':'Posted journal';
+     const pending=window.journalDurable14385?.pending().some(j=>(j.status!=='saved'||j.changes?.some(op=>op.status!=='saved'))&&[...(j.entries||[]),...(j.changes||[]).flatMap(op=>[op.expected,op.value].filter(Boolean))].some(e=>e.lines?.some(l=>ids.has(l.account_id))));
      if(pending){const local=localRows(a);rows=[...rows.filter(l=>l.date<local.win.from||l.date>local.win.to),...local.rows];source='Includes active journal changes saved on this device';}
     }
     if(!current())return;
@@ -446,7 +452,8 @@ window.RailTools379=(()=>{
    finally{if(current()){view.busy=false;if(active===view)draw();}}
   }
   function amounts(view){
-   const opening=view.coverage?.opening?.find(b=>String(b.accountId)===String(view.account.id)&&b.currency===view.account.currency);
+   const ids=scopeIds(view.account),openings=view.coverage?.opening?.filter(b=>ids.has(b.accountId)&&b.currency===view.account.currency);
+   const opening=openings?.length?{balance:openings.reduce((n,b)=>n+Number(b.balance||0),0)}:null;
    const useOpening=opening&&(!view.month||view.month.slice(0,4)===view.coverage.from.slice(0,4));
    return journalRows(view.lines,view.month,useOpening?cents69(opening.balance):0);
   }

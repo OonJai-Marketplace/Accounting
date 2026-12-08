@@ -11,17 +11,18 @@ function dates(config){
  }else for(let i=0;i<600;i++){const d=step(start,config.frequency,i);if(d>end)return out;out.push({date:d,weight:1,period:month(d)});if(config.frequency==='once')return out;}
  throw Error('Use a schedule with fewer than 600 occurrences.');
 }
-function prepaidAsset(a){
+function prepaidAsset(a,chart=root.AccountingStore?.accounts||[]){
  const parent=a?.parentCode||a?.parent_code;
+ const p=chart.find(x=>String(x.code)===String(parent)),ancestor=p?.parentCode||p?.parent_code;
  return G().type(a)==='ASSET'&&!G().technical(a)&&a.isPosting!==false&&a.is_posting!==false&&
-  (parent?String(parent)==='1300':/^13\d{2}$/.test(String(a.code)));
+  (parent?String(parent)==='1300'||String(ancestor)==='1300':/^13\d{2}$/.test(String(a.code)));
 }
 function prepaidPair(expense,prepaid){
  const g=G(),c=g.currency(expense);
  return g.type(expense)==='EXPENSE'&&prepaidAsset(prepaid)&&c===g.currency(prepaid)&&(!g.technical(expense)||c!=='LAK');
 }
 function checkAmortization(normalized,chart){
-  const prepaid=normalized.filter(l=>l.credit>0&&prepaidAsset(chart.find(a=>a.id===l.account_id)));
+  const prepaid=normalized.filter(l=>l.credit>0&&prepaidAsset(chart.find(a=>a.id===l.account_id),chart));
   if(prepaid.length!==1)throw Error('Use one prepaid asset credit per amortization plan. Prepare the expense release with Generate first.');
   if(normalized.some(l=>G().fund(chart.find(a=>a.id===l.account_id))||String(chart.find(a=>a.id===l.account_id).code)==='5419'))throw Error('Amortization releases a prepaid balance. Remove cash, bank and exchange gain/loss lines.');
   const p=prepaid[0],same=normalized.filter(l=>l.currency_code===p.currency_code),expense=same.find(l=>l.debit>0);
@@ -49,7 +50,7 @@ function prepare(lines,chart,kind){
   if(normalized.length===2){
    const dr=normalized.find(l=>l.debit>0),cr=normalized.find(l=>l.credit>0);
    release=prepaidPair(chart.find(a=>a.id===dr?.account_id),chart.find(a=>a.id===cr?.account_id));
-  }else if(normalized.length===4&&normalized.some(l=>l.currency_code!=='LAK'&&l.credit>0&&prepaidAsset(chart.find(a=>a.id===l.account_id)))&&normalized.every(l=>l.fx_rate_lak===l.book_rate_lak)){
+  }else if(normalized.length===4&&normalized.some(l=>l.currency_code!=='LAK'&&l.credit>0&&prepaidAsset(chart.find(a=>a.id===l.account_id),chart))&&normalized.every(l=>l.fx_rate_lak===l.book_rate_lak)){
    try{checkAmortization(normalized,chart);release=true;}catch{/* Other balanced four-line journals can recur. */}
   }
   if(release)throw Error('Choose Amortization for this prepaid expense release.');

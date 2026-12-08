@@ -96,13 +96,13 @@ handleAccountFormSubmit = async function(event){
     if(form.accountSave143182===operation){delete form.accountSave143182;if(button)button.disabled=wasDisabled;}
   }
 };
-promptDeleteAccount = function(code){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;const acc=AccountingStore.accounts.find(a=>a.code===code);if(!acc)return;if(acc.subAccountId14285)return promptDeleteSubAccount(code);document.getElementById('confirmDeletePrompt').innerText=`Delete account “${acc.code} — ${acc.name}”? Linked sub-accounts will also be deleted.`;openModal('modalConfirmDelete');document.getElementById('btnDeleteConfirmAction').onclick=async()=>{if(!isCurrent())return;const{error,data}=await db.from('accounts').delete().eq('id',acc.id).select('id');const confirmed=!error&&data?.length===1&&data[0].id===acc.id;if(confirmed)window.AccountSheet143191?.changed({owner:actor,db});if(!isCurrent())return;if(!confirmed){showAppNotification('Account Delete Failed',error?'Posted journal lines may protect this account from deletion. Deactivate it instead.':'Account deletion was not confirmed. Reopen the chart to check its current status.',true);return}closeModal('modalConfirmDelete');await loadReferenceDataFromSupabase({databaseOnly:true})}};
+promptDeleteAccount = function(code){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;const acc=AccountingStore.accounts.find(a=>a.code===code);if(!acc)return;if(acc.subAccountId14285)return promptDeleteSubAccount(code);document.getElementById('confirmDeletePrompt').innerText=`Delete account “${acc.code} — ${acc.name}”? Accounts with children cannot be deleted.`;openModal('modalConfirmDelete');document.getElementById('btnDeleteConfirmAction').onclick=async()=>{if(!isCurrent())return;const{error,data}=await db.from('accounts').delete().eq('id',acc.id).select('id');const confirmed=!error&&data?.length===1&&data[0].id===acc.id;if(confirmed)window.AccountSheet143191?.changed({owner:actor,db});if(!isCurrent())return;if(!confirmed){showAppNotification('Account Delete Failed',error?'Posted journal lines may protect this account from deletion. Deactivate it instead.':'Account deletion was not confirmed. Reopen the chart to check its current status.',true);return}closeModal('modalConfirmDelete');await loadReferenceDataFromSupabase({databaseOnly:true})}};
 handleSubAccountFormSubmit = async function(event){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;
   event.preventDefault();
   const form=document.getElementById('formSubAccount');
   const original=document.getElementById('subAccountOrigCode').value;
   const parent=AccountingStore.accounts.find(a=>a.code===document.getElementById('subParentCode').value);
-  if(!parent||parent.isPosting!==false){showCenterStatus('Choose a parent grouping account from the Chart of Accounts.',true);return}
+  try{AccountHierarchy.validate(parent,Number(document.getElementById('subAccountLevel').value),AccountingStore.subAccounts.find(s=>s.code===original),AccountingStore.accounts,document.getElementById('subCurrency').value)}catch(error){showCenterStatus(error.message,true);return}
   const currency=document.getElementById('subCurrency').value;
   if(!CurrencyStore.currencies.some(c=>c.code===currency&&c.active!==false)){
     showCenterStatus('Choose an active currency from Currency Settings.',true);return;
@@ -111,7 +111,7 @@ handleSubAccountFormSubmit = async function(event){const actor=liveProfile?.id,d
   if(!payload.code||!payload.name){showCenterStatus('Enter a sub-account code and name.',true);return}
   const existing=AccountingStore.subAccounts.find(s=>s.code===original);
   if(original&&!existing){showCenterStatus('This sub-account is no longer in the loaded chart. Reopen the chart before editing it.',true);return;}
-  const editorState=()=>JSON.stringify(['subAccountOrigCode','subParentCode','subCurrency','subCode','subName','subDesc','subReportLak'].map(id=>document.getElementById(id)?.value));
+  const editorState=()=>JSON.stringify(['subAccountOrigCode','subAccountLevel','subParentCode','subCurrency','subCode','subName','subDesc','subReportLak'].map(id=>document.getElementById(id)?.value));
   const submittedState=editorState(),sameEditor=()=>form.isConnected&&document.getElementById('formSubAccount')===form&&editorState()===submittedState;
   const button=form.querySelector('[type=submit]');
   if(button.disabled)return;

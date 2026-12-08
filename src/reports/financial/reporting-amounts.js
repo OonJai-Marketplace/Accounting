@@ -77,7 +77,7 @@ const reportingAmounts = (() => {
  function parentGroups(items,selected){
   const parents=ForeignFunds14386.parentIndex(),grouped=new Map();
   for(const part of items){
-   for(const parent of parents(part.row.account)){
+   for(const parent of [...parents(part.row.account),...(ForeignFunds14386.hasChildren(part.row.account)?[part.row.account]:[])]){
     if(selected&&!selected.has(accountKey69(parent)))continue;
     if(!grouped.has(parent.code))grouped.set(parent.code,{account:parent,parts:[]});
     grouped.get(parent.code).parts.push(part);
@@ -102,7 +102,7 @@ const reportingAmounts = (() => {
    const types=kind==='expense'?['EXPENSE']:kind==='pl'?['REVENUE','EXPENSE']:['ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE'];
    if(!types.includes(type(row.account)))return false;
   }
-  if(kind==='cf'||kind==='payroll')return Reports79[kind==='cf'?'cash':'payroll'].includes(row.key);
+  if(kind==='cf'||kind==='payroll')return ForeignFunds14386.selectMany([row],Reports79[kind==='cf'?'cash':'payroll']).length>0;
   if(!['gl','activity'].includes(kind)||!Reports79.account)return true;
   if(Reports79.account.startsWith('report:'))return 'report:'+(targets.get(row.account.id)||row.account).id===Reports79.account;
   return ledgerKeys.has(row.key);
@@ -144,7 +144,7 @@ const reportingAmounts = (() => {
   result.push({currency:'Currency contributions · LAK',headers:['Reporting account','Source account','Currency','Original '+(performance?'net':'balance'),'Average book rate','Rate date','LAK contribution'],values:grouped.flatMap(g=>g.parts.map(p=>[groupLabel(g.account),label(p.row.account),p.row.currency,amount(net(p.row.account,p.row)),p.rate.rate?p.rate.rate.toLocaleString(appNumberLocale(),{maximumFractionDigits:10})+' LAK/'+p.row.currency:p.rate.issue,to,amount(net(p.row.account,p))])),metrics:[],note:'These rows explain the reporting-account totals above. Each source is counted once.'});
   if(kind==='gl'||kind==='activity')result.push(ledger(items,to));
   const parents=parentGroups(items).filter(g=>kind!=='bs'||!['REVENUE','EXPENSE'].includes(type(g.account)));
-  if(parents.length)result.push({currency:'Parent subtotals · LAK',headers:['Parent account','Opening balance','Period debit','Period credit','Closing balance'],values:parents.map(g=>[label(g.account),...fields.map(f=>amount(g[f]))]),metrics:[],note:'Each parent includes all selected posting accounts below it. Grand totals count each posting account once.'});
+  if(parents.length)result.push({currency:'Parent subtotals · LAK',headers:['Parent account','Opening balance','Period debit','Period credit','Closing balance'],values:parents.map(g=>[label(g.account)+' — subtotal',...fields.map(f=>amount(g[f]))]),metrics:[],note:'Each parent subtotal includes its own selected postings and selected descendants. Subtotals are explanatory; grand totals count each posting account once.'});
   return result;
  }
  function ledger(items,to){
@@ -199,7 +199,7 @@ const reportingAmounts = (() => {
   const values=[...groupedRows.values()].sort(order).map(r=>[groupLabel(r.account),...cellsByMonth(r)]);
   const parentValues=[...parentRows.values()].sort(order).map(r=>[label(r.account)+' · Subtotal · LAK',...cellsByMonth(r)]);
   const detail=[...contributions.values()].sort(order).map(r=>[groupLabel(r.target)+' / '+label(r.account),...cellsByMonth(r)]);
-  return {monthlyTrial:true,months,subheads,rowCurrencies:Array(values.length+parentValues.length+detail.length).fill('LAK'),rowAccounts:[...[...groupedRows.values()].sort(order),...[...parentRows.values()].sort(order),...[...contributions.values()].sort(order)].map(r=>r.account),headers:['Accounts',...ends.flatMap(end=>subheads.map(h=>end+' '+h))],values:[...values,...parentValues,...detail,[options.accounts?'Selected total · LAK':'Total · LAK',...monthlyTotals.flat()]],totalCount:1,currency:'Reporting Amount · LAK',metrics:[],rateDates:ends,note:'Each column uses the book rate at its closing date. Currency contributions are included in the reporting-account totals.'};
+  return {monthlyTrial:true,months,subheads,rowCurrencies:Array(values.length+parentValues.length+detail.length).fill('LAK'),rowAccounts:[...[...groupedRows.values()].sort(order),...[...parentRows.values()].sort(order).map(r=>({...r,account:{...r.account,isPosting:false}})),...[...contributions.values()].sort(order)].map(r=>r.account),headers:['Accounts',...ends.flatMap(end=>subheads.map(h=>end+' '+h))],values:[...values,...parentValues,...detail,[options.accounts?'Selected total · LAK':'Total · LAK',...monthlyTotals.flat()]],totalCount:1,currency:'Reporting Amount · LAK',metrics:[],rateDates:ends,note:'Each column uses the book rate at its closing date. Currency contributions are included in the reporting-account totals.'};
  }
  return {model,comparison,links,evidence,open};
 })();

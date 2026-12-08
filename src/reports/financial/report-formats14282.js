@@ -5,7 +5,7 @@ const names={'sec-chart-accounts':'Chart of Accounts','sec-sub-accounts':'Sub-ac
 const head=(s)=>`<h3 style="font-family:Arial;font-size:10pt;font-weight:bold;color:white;background-color:#176249;padding:1mm 1.5mm;margin:2mm 0 1mm;break-after:avoid">${esc(s)}</h3>`;
 const title=(s,p)=>`<h1 style="font-family:Arial;font-size:15pt;font-weight:bold;color:#176249;margin:0 0 1.5mm">${esc(s)}</h1><p style="font-family:Arial;font-size:10pt;margin:0 0 2mm">${esc(p)}</p>`;
 const table=(headers,rows,widths,numeric=[])=>{
- const html=reports14254.table(headers,rows,widths,{numeric}),index=headers.findIndex(h=>/^Account(?: \/ (?:parent|Description))?$/.test(h));
+ const html=reports14254.table(headers,rows,widths,{numeric}),index=headers.findIndex(h=>/^(?:Account(?: \/ (?:parent|Description))?|Parent account|Reporting account)$/.test(h));
  if(index<0||!window.ForeignFunds14386)return html;
  const root=document.createElement('div');root.innerHTML=html;
  root.querySelectorAll('tbody tr').forEach((tr,i)=>{const value=rows[i]?.[index];if(value==null||!tr.cells[index])return;const p=ForeignFunds14386.presentation(value);tr.cells[index].innerHTML=ForeignFunds14386.label(value);if(p.subtotal){tr.classList.add('report-subtotal143185');for(const cell of tr.cells){const strong=document.createElement('strong');strong.append(...cell.childNodes);cell.append(strong);cell.style.fontWeight='700';}}});

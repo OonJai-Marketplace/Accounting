@@ -123,12 +123,15 @@ function openAddAccountModal(systemOnly=false) {
   document.getElementById('accountOrigCode').value = '';
   document.getElementById('formAccount').reset();
   document.getElementById('accPurpose71').value=systemOnly?'':'regular';
+  document.getElementById('accountLevelField').hidden = systemOnly;
+  document.getElementById('accountLevel').value = '1';
   openModal('modalAccount');
   document.getElementById('accCode').focus();
 }
 
 function openEditAccountModal(code) {
   const child=AccountingStore.accounts.find(a=>a.code===code&&a.subAccountId14285);if(child)return openEditSubAccountModal(code);
+  document.getElementById('accountLevelField').hidden = true;
   configureAccountPurpose87(false);
   const acc = AccountingStore.accounts.find(a => a.code === code);
   if (!acc) return;

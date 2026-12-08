@@ -143,6 +143,10 @@
         "source": "src/shared/ui/table-search-and-modals.js"
       },
       {
+        "source": "src/accounts/chart/account-hierarchy.js",
+        "suffix": "\n"
+      },
+      {
         "source": "src/accounts/chart/chart-controller.js"
       },
       {
@@ -840,6 +844,10 @@
       },
       {
         "source": "src/shared/ui/table-search-and-modals.js"
+      },
+      {
+        "source": "src/accounts/chart/account-hierarchy.js",
+        "suffix": "\n"
       },
       {
         "source": "src/accounts/chart/chart-controller.js"

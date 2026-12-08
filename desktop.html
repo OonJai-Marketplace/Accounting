@@ -1090,6 +1090,7 @@
       </div>
       <form id="formAccount" onsubmit="handleAccountFormSubmit(event)">
         <input type="hidden" id="accountOrigCode" value="">
+<div class="settings-field" id="accountLevelField"><label for="accountLevel">Account level</label><select id="accountLevel" class="je-select" onchange="chooseAccountLevel(this.value, true)"><option value="1">Main account — Level 1</option><option value="2">Sub-account — Level 2</option><option value="3">Sub-sub-account — Level 3</option></select></div>
         <div class="modal-body">
           <div class="settings-form-grid user-identity-grid">
             <div class="settings-field">
@@ -1140,6 +1141,7 @@
       </div>
       <form id="formSubAccount" onsubmit="handleSubAccountFormSubmit(event)">
         <input type="hidden" id="subAccountOrigCode" value="">
+<div class="settings-field" id="subAccountLevelField"><label for="subAccountLevel">Account level</label><select id="subAccountLevel" class="je-select" onchange="chooseAccountLevel(this.value, false)"><option value="1">Main account — Level 1</option><option value="2">Sub-account — Level 2</option><option value="3">Sub-sub-account — Level 3</option></select></div>
         <div class="modal-body">
           <div class="sub-parent-currency1436">
           <div class="settings-field">

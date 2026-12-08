@@ -52,17 +52,19 @@ async function readAccounts(){
  }
 }
 async function syncAccounts(c:any,accounts:any[]){
- const head=['account_id','account_code','name','currency','category','posting','purpose','refreshed_at'];
- const cells=accounts.map(a=>[a.id,a.code,a.name,a.currency_code,a.account_type,a.is_posting,a.account_purpose||'regular']);
- const previous=await sheetRequest(c,'/values/Accounts!A1:H10002?valueRenderOption=UNFORMATTED_VALUE');
+ const head=['account_id','account_code','name','currency','category','posting','purpose','refreshed_at','parent_code','account_level','account_path'];
+ const byCode=new Map(accounts.map(a=>[a.code,a]));
+ const cells=accounts.map(a=>{const path:any[]=[],seen=new Set();let node=a;while(node){if(seen.has(node.code)||path.length>=3)throw Error('Invalid account hierarchy.');seen.add(node.code);path.unshift(node);if(!node.parent_code)break;node=byCode.get(node.parent_code);if(!node)throw Error('Account parent is missing.');}return [a.id,a.code,a.name,a.currency_code,a.account_type,a.is_posting,a.account_purpose||'regular',a.parent_code||'',path.length,path.map(p=>p.code+' — '+p.name).join(' / ')];});
+ const previous=await sheetRequest(c,'/values/Accounts!A1:K10002?valueRenderOption=UNFORMATTED_VALUE');
  const old=previous.values||[];
- if(JSON.stringify(old[0])===JSON.stringify(head)&&JSON.stringify(old.slice(1).map((r:any[])=>r.slice(0,7)))===JSON.stringify(cells))return {count:accounts.length,changed:false};
+ if(JSON.stringify(old[0])===JSON.stringify(head)&&JSON.stringify(old.slice(1).map((r:any[])=>[...r.slice(0,7),...r.slice(8,11)]))===JSON.stringify(cells))return {count:accounts.length,changed:false};
  const meta=await sheetRequest(c,'?fields=sheets.properties'),tab=meta.sheets?.find((s:any)=>s.properties.title==='Accounts')?.properties;
  if(!tab)throw Error('Accounts tab is missing.');
- const stamp=new Date().toISOString(),values=[head,...cells.map(row=>[...row,stamp])],count=Math.max(values.length,old.length),requests:any[]=[];
+ const stamp=new Date().toISOString(),values=[head,...cells.map(row=>[...row.slice(0,7),stamp,...row.slice(7)])],count=Math.max(values.length,old.length),requests:any[]=[];
  if(count>10001)throw Error('Accounts sheet exceeds its row limit.');
+ if(tab.gridProperties.columnCount<11)requests.push({updateSheetProperties:{properties:{sheetId:tab.sheetId,gridProperties:{columnCount:11}},fields:'gridProperties.columnCount'}});
  if(count>tab.gridProperties.rowCount)requests.push({updateSheetProperties:{properties:{sheetId:tab.sheetId,gridProperties:{rowCount:count}},fields:'gridProperties.rowCount'}});
- requests.push({updateCells:{range:{sheetId:tab.sheetId,startRowIndex:0,endRowIndex:count,startColumnIndex:0,endColumnIndex:8},rows:values.map(row=>({values:row.map(v=>({userEnteredValue:typeof v==='boolean'?{boolValue:v}:typeof v==='number'?{numberValue:v}:{stringValue:String(v??'')}}))})),fields:'userEnteredValue'}});
+ requests.push({updateCells:{range:{sheetId:tab.sheetId,startRowIndex:0,endRowIndex:count,startColumnIndex:0,endColumnIndex:11},rows:values.map(row=>({values:row.map(v=>({userEnteredValue:typeof v==='boolean'?{boolValue:v}:typeof v==='number'?{numberValue:v}:{stringValue:String(v??'')}}))})),fields:'userEnteredValue'}});
  await sheetRequest(c,':batchUpdate','POST',{requests});return {count:accounts.length,changed:true};
 }
 // Publish only the configured workbook, from one database snapshot; never accept client rates.
@@ -76,6 +78,7 @@ async function syncAccountRates(c:any){
  const values=[headers,...snapshot.accounts.map((a:any)=>[a.account_id,a.account_code,a.account_name,a.currency,a.foreign_balance,a.lak_carrying_value,a.average_rate,a.rate_status,snapshot.as_of,snapshot.calculated_at,a.last_transaction_date,'Posted database records; current year with explicit opening entries','Unsynced device transactions are excluded. Recheck before posting.'])];
  const rows=values.map((row:any[])=>({values:row.map(v=>v==null?{}:{userEnteredValue:typeof v==='number'?{numberValue:v}:{stringValue:String(v)}})}));
  const count=Math.max(tab.gridProperties.rowCount,rows.length),requests:any[]=[];
+ if(tab.gridProperties.columnCount<11)requests.push({updateSheetProperties:{properties:{sheetId:tab.sheetId,gridProperties:{columnCount:11}},fields:'gridProperties.columnCount'}});
  if(count>tab.gridProperties.rowCount)requests.push({updateSheetProperties:{properties:{sheetId:tab.sheetId,gridProperties:{rowCount:count}},fields:'gridProperties.rowCount'}});
  requests.push({updateCells:{range:{sheetId:tab.sheetId,startRowIndex:0,endRowIndex:count,startColumnIndex:0,endColumnIndex:13},rows,fields:'userEnteredValue'}});
  await sheetRequest(c,':batchUpdate','POST',{requests});

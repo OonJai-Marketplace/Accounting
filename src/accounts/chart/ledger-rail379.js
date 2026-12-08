@@ -11,10 +11,11 @@ window.RailTools379=(()=>{
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
  }
+ const scopeIds=a=>window.ForeignFunds14386?.accountIds(a)||new Set([a.id]);
  function localRows(a){
-  const win=yearWindow14333.state();
+  const win=yearWindow14333.state(),ids=scopeIds(a);
   if(!win.revision14341||yearWindow14333.loading)throw Error('The device journal is incomplete. Reconnect to read this ledger.');
-  return {win,rows:JournalModule.entries.filter(l=>l.accountId===a.id&&!l.voided_at&&(!l.status||l.status==='posted'))};
+  return {win,rows:JournalModule.entries.filter(l=>ids.has(l.accountId)&&!l.voided_at&&(!l.status||l.status==='posted')).map(l=>({...l,accountName:AccountingStore.accounts.find(a=>a.id===l.accountId)?.name||l.account}))};
  }
  function journalRows(lines,month,initial=0){
   const opening=l=>l.annualOpening||/^Annual opening balances |^Opening Balances$/.test(l.generalMemo||'');
@@ -38,7 +39,8 @@ window.RailTools379=(()=>{
  }
  const ledgerHeadings=['Date','Entry ID','Description','Debit','Credit','Running balance'];
  function ledgerCells({l,debit,credit,balance,isOpening}){
-  const memo=l.memo||l.generalMemo||(isOpening?'Opening balance':'');
+  const text=l.memo||l.generalMemo||(isOpening?'Opening balance':'');
+  const memo=l.accountName?l.accountName+' · '+text:text;
   return [formatAppDate(l.date),l.id,memo,amt(debit),amt(credit),signed(balance)];
  }
  function ledgerSummary(r){
@@ -101,21 +103,21 @@ window.RailTools379=(()=>{
   picker.onchange=()=>{active.month=picker.value;active.page=0;active.selectedRow=null;remember();draw();};
   refresh.onclick=()=>{for(const view of views)void read(view);};
   async function read(view){
-   const a=view.account,revision=++view.revision;view.busy=true;view.error='';if(active===view)draw();
+   const a=view.account,ids=scopeIds(a),revision=++view.revision;view.busy=true;view.error='';if(active===view)draw();
    const current=()=>scope.current(request)&&views.includes(view)&&revision===view.revision;
    try{
     let coverage=null,rows,source;const offline=window.offline14239?.offline();
     if(offline){
      const all=window.reportWindow143195?.cachedLedger?.();
      const local=localRows(a);
-     rows=[...(all||[]).filter(l=>l.accountId===a.id&&(l.date<local.win.from||l.date>local.win.to)),...local.rows];
+     rows=[...(all||[]).filter(l=>ids.has(l.accountId)&&(l.date<local.win.from||l.date>local.win.to)),...local.rows];
      if(!all)coverage=local.win;
      source=all?'Offline · downloaded history':'Downloaded period only · '+formatAppDate(local.win.from)+' – '+formatAppDate(local.win.to);
     }else{
      rows=await scope.rpc('account_ledger379',{p_account:a.id},request);if(!scope.current(request))return;
      if(!Array.isArray(rows))throw Error('Incomplete ledger response.');
-     source='Posted journal';
-     const pending=window.journalDurable14385?.pending().some(j=>(j.status!=='saved'||j.changes?.some(op=>op.status!=='saved'))&&[...(j.entries||[]),...(j.changes||[]).flatMap(op=>[op.expected,op.value].filter(Boolean))].some(e=>e.lines?.some(l=>l.account_id===a.id)));
+     source=ids.size>1?'Posted journal · includes subdivisions':'Posted journal';
+     const pending=window.journalDurable14385?.pending().some(j=>(j.status!=='saved'||j.changes?.some(op=>op.status!=='saved'))&&[...(j.entries||[]),...(j.changes||[]).flatMap(op=>[op.expected,op.value].filter(Boolean))].some(e=>e.lines?.some(l=>ids.has(l.account_id))));
      if(pending){const local=localRows(a);rows=[...rows.filter(l=>l.date<local.win.from||l.date>local.win.to),...local.rows];source='Includes active journal changes saved on this device';}
     }
     if(!current())return;
@@ -126,7 +128,8 @@ window.RailTools379=(()=>{
    finally{if(current()){view.busy=false;if(active===view)draw();}}
   }
   function amounts(view){
-   const opening=view.coverage?.opening?.find(b=>String(b.accountId)===String(view.account.id)&&b.currency===view.account.currency);
+   const ids=scopeIds(view.account),openings=view.coverage?.opening?.filter(b=>ids.has(b.accountId)&&b.currency===view.account.currency);
+   const opening=openings?.length?{balance:openings.reduce((n,b)=>n+Number(b.balance||0),0)}:null;
    const useOpening=opening&&(!view.month||view.month.slice(0,4)===view.coverage.from.slice(0,4));
    return journalRows(view.lines,view.month,useOpening?cents69(opening.balance):0);
   }

@@ -9,10 +9,12 @@ function syncSubAccountParentDropdown() {
   if (!select) return;
   select.innerHTML = '';
   select.add(new Option('Choose parent account…',''));
-  AccountingStore.accounts.filter(acc=>acc.isPosting===false).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).forEach(acc => {
+  const level=Number(document.getElementById('subAccountLevel').value||2);
+  const existing=AccountingStore.subAccounts.find(a=>a.code===document.getElementById('subAccountOrigCode').value);
+  AccountHierarchy.parents(level,existing).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).forEach(acc => {
     const opt = document.createElement('option');
     opt.value = acc.code;
-    opt.textContent = `${acc.code} — ${acc.name}`;
+    opt.textContent = AccountHierarchy.path(acc).map(a=>`${a.code} — ${a.name}`).join(' / ');
     select.appendChild(opt);
   });
 }
@@ -25,7 +27,7 @@ function renderSubAccountsTable() {
   const fragment=document.createDocumentFragment(),parents=new Map(AccountingStore.accounts.map(a=>[a.code,a]));
   AccountingStore.subAccounts.forEach(sub => {
     const parent = parents.get(sub.parentCode);
-    const parentLabel = parent ? `${parent.code} — ${parent.name}` : sub.parentCode;
+    const parentLabel = parent ? AccountHierarchy.path(parent).map(a=>`${a.code} — ${a.name}`).join(' / ') : sub.parentCode;
     const currency = sub.currency || parent?.currency || '';
 
     const tr = document.createElement('tr');
@@ -88,11 +90,15 @@ function syncSubAccountReportingDropdown(selected = '') {
   window.dropdown1434?.enhance(document.getElementById('formSubAccount'));
 }
 
-function openAddSubAccountModal() {
-  syncSubAccountParentDropdown();
+function openAddSubAccountModal(level=2) {
   document.getElementById('modalSubAccountTitle').innerText = 'Add Sub-Account';
   document.getElementById('subAccountOrigCode').value = '';
   document.getElementById('formSubAccount').reset();
+  document.getElementById('subAccountLevel').value=String(level);
+  document.getElementById('subAccountLevel').disabled=false;
+  document.getElementById('subParentCode').disabled=false;
+  syncSubAccountParentDropdown();
+  document.getElementById('modalSubAccountTitle').innerText=level===3?'Add Sub-sub-account':'Add Sub-account';
   syncSubAccountCurrencyDropdown();
   syncSubAccountReportingDropdown();
   showSubAccountType14380();
@@ -103,7 +109,12 @@ function openAddSubAccountModal() {
 function openEditSubAccountModal(code) {
   const sub = AccountingStore.subAccounts.find(s => s.code === code);
   if (!sub) return;
+  const account=AccountingStore.accounts.find(a=>a.id===sub.postingAccountId14285);
+  document.getElementById('subAccountLevel').value=String(AccountHierarchy.path(account).length);
+  document.getElementById('subAccountLevel').disabled=true;
+  document.getElementById('subAccountOrigCode').value=sub.code;
   syncSubAccountParentDropdown();
+  document.getElementById('subParentCode').disabled=true;
   document.getElementById('modalSubAccountTitle').innerText = 'Edit Sub-Account';
   document.getElementById('subAccountOrigCode').value = sub.code;
   document.getElementById('subParentCode').value = sub.parentCode;
@@ -175,8 +186,18 @@ document.addEventListener('change',e=>{if(e.target.id==='subParentCode')showSubA
 
 document.addEventListener('change', event => {
   if (!['subParentCode', 'subCurrency'].includes(event.target.id)) return;
+  if(event.target.id==='subParentCode'){const parent=AccountingStore.accounts.find(a=>a.code===event.target.value);if(parent&&parent.isPosting!==false)syncSubAccountCurrencyDropdown(parent.currency);}
   const select = document.getElementById('subReportLak');
   const previous = select.value;
   syncSubAccountReportingDropdown();
   if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
 });
+
+function chooseAccountLevel(value,fromMain){
+ const level=Number(value),source=fromMain?['accCode','accName','accDesc']:['subCode','subName','subDesc'];
+ const values=source.map(id=>document.getElementById(id).value);
+ closeModal('modalAccount');closeModal('modalSubAccount');
+ if(level===1)openAddAccountModal();else openAddSubAccountModal(level);
+ const target=level===1?['accCode','accName','accDesc']:['subCode','subName','subDesc'];
+ target.forEach((id,i)=>document.getElementById(id).value=values[i]);
+}

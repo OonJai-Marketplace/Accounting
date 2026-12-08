@@ -807,6 +807,34 @@ function closeModal(id) {
 function escapeHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+/* Depth and posting permission are independent. Existing chart IDs remain authoritative. */
+window.AccountHierarchy=(()=>{
+ function path(account,accounts=AccountingStore.accounts){
+  const byCode=new Map(accounts.map(a=>[a.code,a])),seen=new Set(),result=[];
+  while(account){
+   if(seen.has(account.code))throw Error('An account cannot be its own ancestor.');
+   seen.add(account.code);result.unshift(account);
+   if(!account.parentCode)break;
+   account=byCode.get(account.parentCode);
+   if(!account)throw Error('The parent account is unavailable. Refresh the accounts.');
+  }
+  if(result.length>3)throw Error('Accounts support a maximum of three levels.');
+  return result;
+ }
+ function validate(parent,level,existing,accounts=AccountingStore.accounts,currency){
+  if(![2,3].includes(level)||!parent||parent.active===false||parent.is_active===false)throw Error('Choose an active parent account.');
+  const ancestors=path(parent,accounts);
+  if(ancestors.length!==level-1)throw Error('Choose a parent from the preceding account level.');
+  if(existing&&ancestors.some(a=>a.code===existing.code))throw Error('An account cannot be its own ancestor.');
+  if(existing&&existing.parentCode!==parent.code)throw Error('Keep the existing parent. Create a new account for a different location.');
+  if(parent.isPosting!==false&&(level!==3||!parent.subAccountId14285))throw Error('Choose a main grouping account or an existing Level 2 sub-account.');
+  if(parent.isPosting!==false&&currency&&currency!==parent.currency)throw Error('A subdivision must use the same currency as its posting parent.');
+  return ancestors;
+ }
+ function parents(level,existing,accounts=AccountingStore.accounts){return accounts.filter(a=>{try{validate(a,level,existing,accounts);return true}catch{return false}})}
+ return {path,validate,parents};
+})();
+
 // ==============================================================================
 
 
@@ -932,12 +960,15 @@ function openAddAccountModal(systemOnly=false) {
   document.getElementById('accountOrigCode').value = '';
   document.getElementById('formAccount').reset();
   document.getElementById('accPurpose71').value=systemOnly?'':'regular';
+  document.getElementById('accountLevelField').hidden = systemOnly;
+  document.getElementById('accountLevel').value = '1';
   openModal('modalAccount');
   document.getElementById('accCode').focus();
 }
 
 function openEditAccountModal(code) {
   const child=AccountingStore.accounts.find(a=>a.code===code&&a.subAccountId14285);if(child)return openEditSubAccountModal(code);
+  document.getElementById('accountLevelField').hidden = true;
   configureAccountPurpose87(false);
   const acc = AccountingStore.accounts.find(a => a.code === code);
   if (!acc) return;
@@ -1022,10 +1053,12 @@ function syncSubAccountParentDropdown() {
   if (!select) return;
   select.innerHTML = '';
   select.add(new Option('Choose parent account…',''));
-  AccountingStore.accounts.filter(acc=>acc.isPosting===false).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).forEach(acc => {
+  const level=Number(document.getElementById('subAccountLevel').value||2);
+  const existing=AccountingStore.subAccounts.find(a=>a.code===document.getElementById('subAccountOrigCode').value);
+  AccountHierarchy.parents(level,existing).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true})).forEach(acc => {
     const opt = document.createElement('option');
     opt.value = acc.code;
-    opt.textContent = `${acc.code} — ${acc.name}`;
+    opt.textContent = AccountHierarchy.path(acc).map(a=>`${a.code} — ${a.name}`).join(' / ');
     select.appendChild(opt);
   });
 }
@@ -1038,7 +1071,7 @@ function renderSubAccountsTable() {
   const fragment=document.createDocumentFragment(),parents=new Map(AccountingStore.accounts.map(a=>[a.code,a]));
   AccountingStore.subAccounts.forEach(sub => {
     const parent = parents.get(sub.parentCode);
-    const parentLabel = parent ? `${parent.code} — ${parent.name}` : sub.parentCode;
+    const parentLabel = parent ? AccountHierarchy.path(parent).map(a=>`${a.code} — ${a.name}`).join(' / ') : sub.parentCode;
     const currency = sub.currency || parent?.currency || '';
 
     const tr = document.createElement('tr');
@@ -1101,11 +1134,15 @@ function syncSubAccountReportingDropdown(selected = '') {
   window.dropdown1434?.enhance(document.getElementById('formSubAccount'));
 }
 
-function openAddSubAccountModal() {
-  syncSubAccountParentDropdown();
+function openAddSubAccountModal(level=2) {
   document.getElementById('modalSubAccountTitle').innerText = 'Add Sub-Account';
   document.getElementById('subAccountOrigCode').value = '';
   document.getElementById('formSubAccount').reset();
+  document.getElementById('subAccountLevel').value=String(level);
+  document.getElementById('subAccountLevel').disabled=false;
+  document.getElementById('subParentCode').disabled=false;
+  syncSubAccountParentDropdown();
+  document.getElementById('modalSubAccountTitle').innerText=level===3?'Add Sub-sub-account':'Add Sub-account';
   syncSubAccountCurrencyDropdown();
   syncSubAccountReportingDropdown();
   showSubAccountType14380();
@@ -1116,7 +1153,12 @@ function openAddSubAccountModal() {
 function openEditSubAccountModal(code) {
   const sub = AccountingStore.subAccounts.find(s => s.code === code);
   if (!sub) return;
+  const account=AccountingStore.accounts.find(a=>a.id===sub.postingAccountId14285);
+  document.getElementById('subAccountLevel').value=String(AccountHierarchy.path(account).length);
+  document.getElementById('subAccountLevel').disabled=true;
+  document.getElementById('subAccountOrigCode').value=sub.code;
   syncSubAccountParentDropdown();
+  document.getElementById('subParentCode').disabled=true;
   document.getElementById('modalSubAccountTitle').innerText = 'Edit Sub-Account';
   document.getElementById('subAccountOrigCode').value = sub.code;
   document.getElementById('subParentCode').value = sub.parentCode;
@@ -1188,11 +1230,21 @@ document.addEventListener('change',e=>{if(e.target.id==='subParentCode')showSubA
 
 document.addEventListener('change', event => {
   if (!['subParentCode', 'subCurrency'].includes(event.target.id)) return;
+  if(event.target.id==='subParentCode'){const parent=AccountingStore.accounts.find(a=>a.code===event.target.value);if(parent&&parent.isPosting!==false)syncSubAccountCurrencyDropdown(parent.currency);}
   const select = document.getElementById('subReportLak');
   const previous = select.value;
   syncSubAccountReportingDropdown();
   if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
 });
+
+function chooseAccountLevel(value,fromMain){
+ const level=Number(value),source=fromMain?['accCode','accName','accDesc']:['subCode','subName','subDesc'];
+ const values=source.map(id=>document.getElementById(id).value);
+ closeModal('modalAccount');closeModal('modalSubAccount');
+ if(level===1)openAddAccountModal();else openAddSubAccountModal(level);
+ const target=level===1?['accCode','accName','accDesc']:['subCode','subName','subDesc'];
+ target.forEach((id,i)=>document.getElementById(id).value=values[i]);
+}
 // ==============================================================================
 
 
@@ -3275,13 +3327,13 @@ handleAccountFormSubmit = async function(event){
     if(form.accountSave143182===operation){delete form.accountSave143182;if(button)button.disabled=wasDisabled;}
   }
 };
-promptDeleteAccount = function(code){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;const acc=AccountingStore.accounts.find(a=>a.code===code);if(!acc)return;if(acc.subAccountId14285)return promptDeleteSubAccount(code);document.getElementById('confirmDeletePrompt').innerText=`Delete account “${acc.code} — ${acc.name}”? Linked sub-accounts will also be deleted.`;openModal('modalConfirmDelete');document.getElementById('btnDeleteConfirmAction').onclick=async()=>{if(!isCurrent())return;const{error,data}=await db.from('accounts').delete().eq('id',acc.id).select('id');const confirmed=!error&&data?.length===1&&data[0].id===acc.id;if(confirmed)window.AccountSheet143191?.changed({owner:actor,db});if(!isCurrent())return;if(!confirmed){showAppNotification('Account Delete Failed',error?'Posted journal lines may protect this account from deletion. Deactivate it instead.':'Account deletion was not confirmed. Reopen the chart to check its current status.',true);return}closeModal('modalConfirmDelete');await loadReferenceDataFromSupabase({databaseOnly:true})}};
+promptDeleteAccount = function(code){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;const acc=AccountingStore.accounts.find(a=>a.code===code);if(!acc)return;if(acc.subAccountId14285)return promptDeleteSubAccount(code);document.getElementById('confirmDeletePrompt').innerText=`Delete account “${acc.code} — ${acc.name}”? Accounts with children cannot be deleted.`;openModal('modalConfirmDelete');document.getElementById('btnDeleteConfirmAction').onclick=async()=>{if(!isCurrent())return;const{error,data}=await db.from('accounts').delete().eq('id',acc.id).select('id');const confirmed=!error&&data?.length===1&&data[0].id===acc.id;if(confirmed)window.AccountSheet143191?.changed({owner:actor,db});if(!isCurrent())return;if(!confirmed){showAppNotification('Account Delete Failed',error?'Posted journal lines may protect this account from deletion. Deactivate it instead.':'Account deletion was not confirmed. Reopen the chart to check its current status.',true);return}closeModal('modalConfirmDelete');await loadReferenceDataFromSupabase({databaseOnly:true})}};
 handleSubAccountFormSubmit = async function(event){const actor=liveProfile?.id,db=ojmDb,isCurrent=()=>liveProfile?.id===actor&&ojmDb===db;
   event.preventDefault();
   const form=document.getElementById('formSubAccount');
   const original=document.getElementById('subAccountOrigCode').value;
   const parent=AccountingStore.accounts.find(a=>a.code===document.getElementById('subParentCode').value);
-  if(!parent||parent.isPosting!==false){showCenterStatus('Choose a parent grouping account from the Chart of Accounts.',true);return}
+  try{AccountHierarchy.validate(parent,Number(document.getElementById('subAccountLevel').value),AccountingStore.subAccounts.find(s=>s.code===original),AccountingStore.accounts,document.getElementById('subCurrency').value)}catch(error){showCenterStatus(error.message,true);return}
   const currency=document.getElementById('subCurrency').value;
   if(!CurrencyStore.currencies.some(c=>c.code===currency&&c.active!==false)){
     showCenterStatus('Choose an active currency from Currency Settings.',true);return;
@@ -3290,7 +3342,7 @@ handleSubAccountFormSubmit = async function(event){const actor=liveProfile?.id,d
   if(!payload.code||!payload.name){showCenterStatus('Enter a sub-account code and name.',true);return}
   const existing=AccountingStore.subAccounts.find(s=>s.code===original);
   if(original&&!existing){showCenterStatus('This sub-account is no longer in the loaded chart. Reopen the chart before editing it.',true);return;}
-  const editorState=()=>JSON.stringify(['subAccountOrigCode','subParentCode','subCurrency','subCode','subName','subDesc','subReportLak'].map(id=>document.getElementById(id)?.value));
+  const editorState=()=>JSON.stringify(['subAccountOrigCode','subAccountLevel','subParentCode','subCurrency','subCode','subName','subDesc','subReportLak'].map(id=>document.getElementById(id)?.value));
   const submittedState=editorState(),sameEditor=()=>form.isConnected&&document.getElementById('formSubAccount')===form&&editorState()===submittedState;
   const button=form.querySelector('[type=submit]');
   if(button.disabled)return;
@@ -5945,7 +5997,7 @@ function setReport69(key,value){
 }
 function header69(title,subtitle,kind){return `<div class="je-card-header main-heading87"><div><h3>${title}</h3><p>${subtitle}</p></div>${kind?`<div class="module-actions71"><button class="je-btn je-btn-secondary" onclick="exportAccounts69('${kind}')">Export CSV</button></div>`:''}</div>`}
 function totals69(rows){
- const map=Object.create(null);rows.forEach(r=>{const t=map[r.currency]||(map[r.currency]={dr:0,cr:0,activityDr:0,activityCr:0});t.dr+=Math.max(r.closing,0);t.cr+=Math.max(-r.closing,0);t.activityDr+=r.debit;t.activityCr+=r.credit});return map;
+ const map=Object.create(null);rows.filter(r=>!r.isSubtotal14386).forEach(r=>{const t=map[r.currency]||(map[r.currency]={dr:0,cr:0,activityDr:0,activityCr:0});t.dr+=Math.max(r.closing,0);t.cr+=Math.max(-r.closing,0);t.activityDr+=r.debit;t.activityCr+=r.credit});return map;
 }
 function currencySummary69(rows){return `<div class="report-summary69">${Object.entries(totals69(rows)).map(([c,t])=>`<div><strong>${escapeHtml(c)}</strong><span>Closing DR ${money69(t.dr)} · CR ${money69(t.cr)}</span><b class="${t.dr===t.cr?'green':'negative-amount'}">${t.dr===t.cr?'Balanced':'Difference '+money69(Math.abs(t.dr-t.cr))}</b></div>`).join('')}</div>`}
 function ledgerSummary88(r){
@@ -5973,7 +6025,7 @@ function trialHtml69(rows){
  return codes.map(c=>{const group=rows.filter(r=>r.currency===c&&(r.opening||r.debit||r.credit)),t=totals69(group)[c]||{dr:0,cr:0};return `<section class="report-group69"><h4>${escapeHtml(c)} · Trial Balance · ${trialRangeLabel87()}</h4><div class="table-container"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Opening Balance</th><th>Period DR</th><th>Period CR</th><th>Closing DR</th><th>Closing CR</th><th>Closing LAK</th></tr></thead><tbody>${group.map(r=>`<tr><td>${escapeHtml(r.account.code)}</td><td><span class="account-indent143185" style="display:block;margin-left:${(window.ForeignFunds14386?.presentation(r.account.code+' — '+r.account.name).depth||0)*24}px"><button class="account-link69" onclick="openIndividualLedger69(${escapeHtml(JSON.stringify(encodeURIComponent(r.key)))})">${escapeHtml(r.account.name.trim())}</button></span></td><td>${escapeHtml(r.account.type||'Unclassified')}</td><td>${balanceText69(r.opening)}</td><td>${money69(r.debit)}</td><td>${money69(r.credit)}</td><td>${money69(Math.max(0,r.closing))}</td><td>${money69(Math.min(0,r.closing))}</td><td>${r.missingRates?'Rate missing':balanceText69(r.baseClosing)}</td></tr>`).join('')||'<tr><td colspan="9">No activity.</td></tr>'}<tr class="report-total69"><td colspan="6">Closing totals</td><td>${money69(t.dr)}</td><td>${money69(t.cr)}</td><td>${group.some(r=>r.missingRates)?'Rate missing':balanceText69(group.reduce((n,r)=>n+r.baseClosing,0))}</td></tr></tbody></table></div></section>`}).join('');
 }
 function balanceBadge105(value){const side=value>0?'DR':value<0?'CR':'—';return `<span class="balance-value105"><span class="balance-badge105 ${side.toLowerCase()}" aria-label="${side==='DR'?'Debit balance':side==='CR'?'Credit balance':'Zero balance'}">${side}</span><span>${money69(value)}</span></span>`}
-function balancesHtml69(rows){rows=rows.filter(r=>r.account.isPosting!==false);return `<div class="table-container"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Currency</th><th>Opening</th><th>Period DR</th><th>Period CR</th><th>Closing</th><th>Closing LAK</th><th>Last Activity</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(r.account.code)}</td><td><span class="account-indent143185" style="display:block;margin-left:${(window.ForeignFunds14386?.presentation(r.account.code+' — '+r.account.name).depth||0)*24}px"><button class="account-link69" onclick="openIndividualLedger69(${escapeHtml(JSON.stringify(encodeURIComponent(r.key)))})">${escapeHtml(r.account.name.trim())}</button></span></td><td>${escapeHtml(r.account.type||'Unclassified')}</td><td>${escapeHtml(r.currency)}</td><td>${balanceText69(r.opening)}</td><td>${money69(r.debit)}</td><td>${money69(r.credit)}</td><td>${balanceBadge105(r.closing)}</td><td>${r.missingRates?'Rate missing':balanceText69(r.baseClosing)}</td><td>${r.lines.length?formatAppDate(r.lines.at(-1).date):'—'}</td></tr>`).join('')||'<tr><td colspan="10">No accounts.</td></tr>'}</tbody></table></div>`}
+function balancesHtml69(rows){rows=window.ForeignFunds14386?ForeignFunds14386.hierarchy(rows):rows.filter(r=>r.account.isPosting!==false);return `<div class="table-container"><table><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Currency</th><th>Opening</th><th>Period DR</th><th>Period CR</th><th>Closing</th><th>Closing LAK</th><th>Last Activity</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHtml(r.account.code)}</td><td><span class="account-indent143185" style="display:block;margin-left:${(window.ForeignFunds14386?.presentation(r.account.code+' — '+r.account.name).depth||0)*24}px"><button class="account-link69" onclick="openIndividualLedger69(${escapeHtml(JSON.stringify(encodeURIComponent(r.key)))})">${escapeHtml(r.account.name.trim())}</button></span></td><td>${escapeHtml(r.account.type||'Unclassified')}</td><td>${escapeHtml(r.currency)}</td><td>${balanceText69(r.opening)}</td><td>${money69(r.debit)}</td><td>${money69(r.credit)}</td><td>${balanceBadge105(r.closing)}</td><td>${r.missingRates?'Rate missing':balanceText69(r.baseClosing)}</td><td>${r.lines.length?formatAppDate(r.lines.at(-1).date):'—'}</td></tr>`).join('')||'<tr><td colspan="10">No accounts.</td></tr>'}</tbody></table></div>`}
 function renderAccounts69(){
  const allRows=accountData69(),rows=reportRows69(Accounts69.to,false,allRows),ledger=document.getElementById('ledger69'),trial=document.getElementById('trial69'),balances=document.getElementById('balances69');
  if(!ledger)return;
@@ -6821,7 +6873,7 @@ const reportingAmounts = (() => {
  function parentGroups(items,selected){
   const parents=ForeignFunds14386.parentIndex(),grouped=new Map();
   for(const part of items){
-   for(const parent of parents(part.row.account)){
+   for(const parent of [...parents(part.row.account),...(ForeignFunds14386.hasChildren(part.row.account)?[part.row.account]:[])]){
     if(selected&&!selected.has(accountKey69(parent)))continue;
     if(!grouped.has(parent.code))grouped.set(parent.code,{account:parent,parts:[]});
     grouped.get(parent.code).parts.push(part);
@@ -6846,7 +6898,7 @@ const reportingAmounts = (() => {
    const types=kind==='expense'?['EXPENSE']:kind==='pl'?['REVENUE','EXPENSE']:['ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE'];
    if(!types.includes(type(row.account)))return false;
   }
-  if(kind==='cf'||kind==='payroll')return Reports79[kind==='cf'?'cash':'payroll'].includes(row.key);
+  if(kind==='cf'||kind==='payroll')return ForeignFunds14386.selectMany([row],Reports79[kind==='cf'?'cash':'payroll']).length>0;
   if(!['gl','activity'].includes(kind)||!Reports79.account)return true;
   if(Reports79.account.startsWith('report:'))return 'report:'+(targets.get(row.account.id)||row.account).id===Reports79.account;
   return ledgerKeys.has(row.key);
@@ -6888,7 +6940,7 @@ const reportingAmounts = (() => {
   result.push({currency:'Currency contributions · LAK',headers:['Reporting account','Source account','Currency','Original '+(performance?'net':'balance'),'Average book rate','Rate date','LAK contribution'],values:grouped.flatMap(g=>g.parts.map(p=>[groupLabel(g.account),label(p.row.account),p.row.currency,amount(net(p.row.account,p.row)),p.rate.rate?p.rate.rate.toLocaleString(appNumberLocale(),{maximumFractionDigits:10})+' LAK/'+p.row.currency:p.rate.issue,to,amount(net(p.row.account,p))])),metrics:[],note:'These rows explain the reporting-account totals above. Each source is counted once.'});
   if(kind==='gl'||kind==='activity')result.push(ledger(items,to));
   const parents=parentGroups(items).filter(g=>kind!=='bs'||!['REVENUE','EXPENSE'].includes(type(g.account)));
-  if(parents.length)result.push({currency:'Parent subtotals · LAK',headers:['Parent account','Opening balance','Period debit','Period credit','Closing balance'],values:parents.map(g=>[label(g.account),...fields.map(f=>amount(g[f]))]),metrics:[],note:'Each parent includes all selected posting accounts below it. Grand totals count each posting account once.'});
+  if(parents.length)result.push({currency:'Parent subtotals · LAK',headers:['Parent account','Opening balance','Period debit','Period credit','Closing balance'],values:parents.map(g=>[label(g.account)+' — subtotal',...fields.map(f=>amount(g[f]))]),metrics:[],note:'Each parent subtotal includes its own selected postings and selected descendants. Subtotals are explanatory; grand totals count each posting account once.'});
   return result;
  }
  function ledger(items,to){
@@ -6943,7 +6995,7 @@ const reportingAmounts = (() => {
   const values=[...groupedRows.values()].sort(order).map(r=>[groupLabel(r.account),...cellsByMonth(r)]);
   const parentValues=[...parentRows.values()].sort(order).map(r=>[label(r.account)+' · Subtotal · LAK',...cellsByMonth(r)]);
   const detail=[...contributions.values()].sort(order).map(r=>[groupLabel(r.target)+' / '+label(r.account),...cellsByMonth(r)]);
-  return {monthlyTrial:true,months,subheads,rowCurrencies:Array(values.length+parentValues.length+detail.length).fill('LAK'),rowAccounts:[...[...groupedRows.values()].sort(order),...[...parentRows.values()].sort(order),...[...contributions.values()].sort(order)].map(r=>r.account),headers:['Accounts',...ends.flatMap(end=>subheads.map(h=>end+' '+h))],values:[...values,...parentValues,...detail,[options.accounts?'Selected total · LAK':'Total · LAK',...monthlyTotals.flat()]],totalCount:1,currency:'Reporting Amount · LAK',metrics:[],rateDates:ends,note:'Each column uses the book rate at its closing date. Currency contributions are included in the reporting-account totals.'};
+  return {monthlyTrial:true,months,subheads,rowCurrencies:Array(values.length+parentValues.length+detail.length).fill('LAK'),rowAccounts:[...[...groupedRows.values()].sort(order),...[...parentRows.values()].sort(order).map(r=>({...r,account:{...r.account,isPosting:false}})),...[...contributions.values()].sort(order)].map(r=>r.account),headers:['Accounts',...ends.flatMap(end=>subheads.map(h=>end+' '+h))],values:[...values,...parentValues,...detail,[options.accounts?'Selected total · LAK':'Total · LAK',...monthlyTotals.flat()]],totalCount:1,currency:'Reporting Amount · LAK',metrics:[],rateDates:ends,note:'Each column uses the book rate at its closing date. Currency contributions are included in the reporting-account totals.'};
  }
  return {model,comparison,links,evidence,open};
 })();
@@ -7257,7 +7309,7 @@ function reportModel79(kind,oldest=false){
   }
  }
  }else if(kind==='cf'||kind==='payroll'){
- const selected=all.filter(r=>Reports79[kind==='cf'?'cash':'payroll'].includes(r.key));
+ const selected=ForeignFunds14386.selectMany(all,Reports79[kind==='cf'?'cash':'payroll']);
  headers=['Account','Opening (DR − CR)','Period debit','Period credit','Closing DR / CR'];values=reportHierarchy14383(selected).map(r=>[r.account.name,balanceText69(r.opening),money69(r.debit),money69(r.credit),balanceText69(r.closing)]);
  if(kind==='cf'){const opening=sum(selected,r=>r.opening),closing=sum(selected,r=>r.closing);metrics=[['Opening cash / bank',opening],['Net movement',closing-opening],['Closing cash / bank',closing]];note='Cash and bank movement for the accounts selected above. Transfers between selected accounts cancel in net movement but appear in account debits and credits. Operating, investing and financing classifications are not configured; this is not a classified cash-flow statement.'}
  else{note='Posted activity for the payroll accounts selected above. Payroll processing is not yet configured, so this report does not claim employee-level gross pay, deductions or net pay.'}
@@ -7297,10 +7349,10 @@ function renderReports79(){
  }finally{reportRenderCache14336=previousCache}
 }
 function accountDataCurrencies79(){return [...(AccountingStore.accounts||[]).map(a=>a.currency),...JournalModule.entries.map(l=>l.currency)]}
-function reportAccount79(name,currency){const parent=AccountingStore.accounts.find(a=>a.isPosting===false&&a.name===name.trim());
+function reportAccount79(name,currency){const direct=/ — direct$/.test(name.trim());name=name.trim().replace(/ — (?:direct|subtotal)$/,'');const parent=AccountingStore.accounts.find(a=>(a.isPosting===false||window.ForeignFunds14386?.hasChildren(a))&&a.name===name);
  const row=parent?null:reportData79().find(r=>r.account.name===name.trim()&&r.currency===currency);
  if(!parent&&!row)return;reportBooks.carryToActivity();if(parent&&Reports79.basis==='original')Reports79.currency=currency;
- Reports79.account=parent?accountKey69(parent):row.key;Reports79.query='';switchTab('report-activity')}
+ Reports79.account=(direct?'direct:':'')+(parent?accountKey69(parent):row.key);Reports79.query='';switchTab('report-activity')}
 async function exportReport79(kind){
  const rows=[[reportNames79[kind]],[Reports79.from,Reports79.to],['Source','Posted journal; active and archived']];reportModel79(kind,true).forEach(g=>{rows.push([],['Currency',g.currency],...(g.periodLabel?[['Period',g.periodLabel]]:[]),...g.metrics.map(([k,v])=>[k,v/100]),g.headers,...g.values,['Report basis',g.note])});if(Reports79.notes[kind])rows.push([],['Notes',Reports79.notes[kind]]);
  const safe=v=>{let s=String(v??'');if(/^[\s\u0000-\u001f]*[=+@]/.test(s)||(/^\-/.test(s)&&!/^-[\d,.]+$/.test(s)))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};const csv=rows.map(r=>r.map(safe).join(',')).join('\r\n'),url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`${kind}-${Reports79.from}-${Reports79.to}.csv`;await (window.exportCenter14337?exportCenter14337.fromLink(a):a.click());setTimeout(()=>URL.revokeObjectURL(url),1000);

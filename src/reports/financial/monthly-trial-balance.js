@@ -45,7 +45,7 @@ function monthlyTrialPopupGroups(model){
   const account=model.rowAccounts?.[i],type=trialCategory(account);
   const ancestors=account?parents(account).slice().reverse():[];
   const parent=account&&monthlyTrialParent(account,account.currency),unit=model.rowCurrencies?.[i]??(parent?'':account?.currency||'');
-  const name=model.rateDates?monthlyTrialReadableName(row[0]).replace(/ · Subtotal · LAK$/,' · Subtotal'):account?monthlyTrialPopupLabel(account)+(parent&&row.slice(1).some(Boolean)?' · Subtotal':''):monthlyTrialReadableName(row[0]);
+  const name=model.rateDates?monthlyTrialReadableName(row[0]).replace(/ · Subtotal · LAK$/,' · Subtotal'):account?monthlyTrialPopupLabel(account)+(/ — direct$/.test(row[0])?' — direct':'')+(parent&&row.slice(1).some(Boolean)?' · Subtotal':''):monthlyTrialReadableName(row[0]);
   const item={row,account,unit,name,parent,depth:ancestors.length,path:[...ancestors,account].filter(Boolean).map(a=>a.code)};
   if(!groups.has(type))groups.set(type,new Map());
   const units=groups.get(type);if(!units.has(unit))units.set(unit,[]);units.get(unit).push(item);
@@ -132,7 +132,7 @@ function monthlyTrialModel(entries,months,options){
  const empty=()=>({debit:0,credit:0,balance:0});
  const byParent=new Map();
  for(const row of ordered.filter(r=>!r.headingOnly&&r.account.isPosting!==false)){
-  for(const parent of parents(row.account)){
+  for(const parent of [...parents(row.account),...(ForeignFunds14386.hasChildren(row.account)?[row.account]:[])]){
    if(!byParent.has(parent.code))byParent.set(parent.code,new Map());
    const units=byParent.get(parent.code),unit=base?'LAK':row.currency;
    if(!units.has(unit))units.set(unit,months.map(empty));
@@ -158,8 +158,12 @@ function monthlyTrialModel(entries,months,options){
    sum.missingTurnover||=t.missingTurnover;sum.missingBalance||=t.missingBalance;
    return cells(t);
   });
+  const combined=byParent.get(row.account.code),extra=[];
+  if(combined?.size&&ForeignFunds14386.hasChildren(row.account)){
+   for(const [combinedUnit,series] of combined){rowAccounts.push({...row.account,isPosting:false});rowCurrencies.push(combinedUnit);extra.push([monthlyTrialLabel(row.account,'Subtotal · '+combinedUnit),...series.flatMap(cells)]);}
+  }
   rowAccounts.push(row.account);rowCurrencies.push(unit);
-  return [[monthlyTrialLabel(row.account,row.currency),...amounts]];
+  return [...extra,[monthlyTrialLabel(row.account,row.currency)+(extra.length?' — direct':''),...amounts]];
  });
  const totalRows=[...totals].map(([unit,list])=>[(selected?'Selected total':'Total')+' · '+unit,...list.flatMap(cells)]);
  return {monthlyTrial:true,months,subheads,headers:['Accounts',...months.flatMap(m=>subheads.map(h=>summaryPeriod14331.monthLabel(m)+' '+h))],
