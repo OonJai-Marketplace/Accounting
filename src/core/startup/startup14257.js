@@ -187,8 +187,7 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
   if(!available()||!window.startup14257.interactive||sessionFlight)return sessionFlight;
   sessionFlight=(async()=>{
    await offline14239.confirmConnection();guard();
-   await journalDurable14385.initialize();guard();
-   if(journalDurable14385.pending().some(j=>['pending','saving','uncertain'].includes(j.status)))await journalDurable14385.sync({reconnected:true});
+   await window.bookkeepingDelivery516?.resume('startup');guard();
    guard();await offline14239.resumeStaff();guard();await localFirst14333.resumeDrafts();
   })().catch(()=>{}).finally(()=>{sessionFlight=null;});
   return sessionFlight;
@@ -210,7 +209,7 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
    retryTimer=null;if(!available())return;retrying=true;
    try{
     await offline14239.confirmConnection();guard();
-    if(journalDurable14385.pending().some(j=>j.status==='uncertain'))await journalDurable14385.sync({reconnected:true});
+    // Bookkeeping has its own bounded, event-driven delivery owner.
     guard();await offline14239.resumeStaff();guard();await localFirst14333.resumeDrafts();
    }catch(e){notice('journal',e);}finally{retrying=false;}
   },8000+Math.random()*2000);

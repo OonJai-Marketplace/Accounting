@@ -10,7 +10,7 @@ function context(){const owner=actor(),client=ojmDb;return {owner,client,check()
 function allowed(action='edit'){if(!admin()||!window.access113?.can('transactions-recurring',action))throw Error('Administrator access to Upcoming is required.');if(window.personalJournal1437?.active||window.workspaceRequest138?.target)throw Error('Open the main company journal first.');}
 function pending(){if(!actor())return null;return JSON.parse(localStorage.getItem(key())||'null');}
 function remember(value){if(!actor())throw Error('Sign in again.');if(value===null)localStorage.removeItem(key());else{const raw=JSON.stringify(value);localStorage.setItem(key(),raw);if(localStorage.getItem(key())!==raw)throw Error('The preparation could not be retained.');}}
-async function rpc(name,args,c=context()){c.check();if(navigator.onLine===false||window.offline14239?.offline())throw Error('Reconnect to save or post this plan. Your draft remains.');const r=await c.client.rpc(name,args);c.check();if(r.error)throw r.error;return r.data;}
+async function rpc(name,args,c=context()){c.check();if(navigator.onLine===false||window.offline14239?.canRefresh?.()===false)throw Object.assign(Error('Pending connection. Your saved request will resume when connected.'),{code:'OFFLINE'});const q=c.client.rpc(name,args);const r=await offline14239.request(q.setHeader?q.setHeader('x-ojm-database-only','1'):q);c.check();if(r.error)throw r.error;return r.data;}
 function fail(e){showCenterStatus(e.message||String(e),true);}
 function capture(){return {memo:$('jeGeneralMemo')?.value.trim()||'',date:$('jeTransDate')?.value||day(),lines:[...document.querySelectorAll('#jeLinesBody tr')].map(r=>{const text=r.querySelector('.je-line-acc')?.value||'',a=getSelectedAccountInfo(text),c=a&&G.currency(a);return {account_id:a?.id||'',account_text:text,description:r.querySelector('.je-line-memo')?.value||'',currency_code:c||'',debit:number(r.querySelector('.je-line-dr')?.value),credit:number(r.querySelector('.je-line-cr')?.value),fx_rate_lak:c==='LAK'?1:number(r.dataset.fxRate14383||window.JournalFX14383?.lineRate(r,c)),book_rate_lak:c==='LAK'?1:number(r.dataset.bookRate14383||r.dataset.fxRate14383||window.JournalFX14383?.lineRate(r,c))};}).filter(l=>l.account_id||l.account_text||l.debit||l.credit||l.description)};}
 function lineTable(lines){return '<div class="plan-scroll280"><table><thead><tr><th>Account</th><th>Line memo</th><th>Currency</th><th>Debit</th><th>Credit</th><th>Book rate</th></tr></thead><tbody>'+lines.map(l=>{const a=chart().find(a=>a.id===l.account_id);return '<tr><td>'+esc(a?a.code+' — '+a.name:'Missing account')+'</td><td>'+esc(l.description||l.line_memo)+'</td><td>'+esc(l.currency_code||G.currency(a))+'</td><td>'+esc(l.debit?money(l.debit):'—')+'</td><td>'+esc(l.credit?money(l.credit):'—')+'</td><td>'+esc(l.currency_code==='LAK'?'—':money(l.book_rate_lak))+'</td></tr>';}).join('')+'</tbody></table></div>';}
@@ -59,7 +59,7 @@ function openSave(kind){try{
  f.onsubmit=async e=>{e.preventDefault();if(saving||!reviewed)return;const definition=build();if(JSON.stringify(definition)!==JSON.stringify(reviewed.definition))return;const existing=JSON.parse(localStorage.getItem(saveKey())||'null');if(existing&&(existing.id!==uuid||JSON.stringify(existing.definition)!==JSON.stringify(definition))){d.querySelector('[data-status]').textContent='A previous plan save is unconfirmed. Check its recovery notice in Upcoming before creating another.';return;}
   saving=true;const end=window.actionFeedback14296?.begin(d.querySelector('[data-save]'),'Saving plan…');const controls=[...f.querySelectorAll('input,select,button')].map(n=>[n,n.disabled]);controls.forEach(([n])=>n.disabled=true);let confirmed=false;
   try{c.check();const job={id:uuid,definition,owner:c.owner};localStorage.setItem(saveKey(),JSON.stringify(job));if(localStorage.getItem(saveKey())!==JSON.stringify(job))throw Error('The save request could not be retained.');const result=await rpc('save_journal_plan280',{p_id:uuid,p_definition:definition},c);if(!result?.saved||result.id!==uuid)throw Error('Save confirmation was incomplete. Retry uses the same reference.');confirmed=true;localStorage.removeItem(saveKey());if(!purchase&&!JournalModule.editingEntryId&&JSON.stringify(capture())===rawBefore){clearJournalEntry();window.drafts1427?.flush();}saving=false;close();await load(true);switchTab('transactions-recurring');window.workspace14337?.showSection(kind);showCenterStatus('Saved');
-  }catch(error){if(!confirmed&&c.owner===actor()&&typeof error.code==='string'&&/^(22|23|42|P0001|PGRST20[024])/.test(error.code))localStorage.removeItem(saveKey());if(c.owner===actor())d.querySelector('[data-status]').textContent=(confirmed?'Plan saved; refresh Upcoming. ':'Plan save unconfirmed. Your request is retained; retry safely. ')+error.message;}
+  }catch(error){if(!confirmed&&window.bookkeepingDelivery516?.transient(error))bookkeepingDelivery516.retrySoon();if(!confirmed&&c.owner===actor()&&typeof error.code==='string'&&/^(22|23|42|P0001|PGRST20[024])/.test(error.code))localStorage.removeItem(saveKey());if(c.owner===actor())d.querySelector('[data-status]').textContent=(confirmed?'Plan saved; refresh Upcoming. ':'Plan save unconfirmed. Your request is retained; retry safely. ')+error.message;}
   finally{saving=false;controls.forEach(([n,disabled])=>{if(n.isConnected)n.disabled=disabled;});end?.();}
  };
  window.dropdown1434?.enhance(f);
@@ -86,6 +86,7 @@ async function load(force=false){
  task.promise=(async()=>{
   try{
    c.check();
+   await postJobs(c);
    // This read can use the signed-in administrator's encrypted device copy.
    // Plan changes and posting still go through the online-only rpc helper.
    const result=await c.client.rpc('list_journal_plans280',{});
@@ -123,10 +124,40 @@ async function prepare(plan){try{allowed();const c=context();
 function banner(){const old=$('preparedPlan280');let p;try{p=pending();}catch(e){fail(e);return;}if(!p||p.owner!==actor()){old?.remove();return;}let n=old;if(!n){n=document.createElement('div');n.id='preparedPlan280';n.className='plan-prepared280';$('jeLinesBody')?.closest('.table-container')?.before(n);}n.replaceChildren();const s=document.createElement('span');s.textContent=p.title+' · '+formatAppDate(p.date)+' · '+(p.kind==='amortization'?'Awaiting your posting':'Review this occurrence before posting');n.append(s);
  const restore=document.createElement('button');restore.type='button';restore.className='je-btn je-btn-secondary';restore.textContent='Restore prepared fields';restore.onclick=async()=>{if(await ui117.confirm('Restore this occurrence’s prepared accounts, amounts and memos?')){try{allowed();fill(p);}catch(e){fail(e);}}};n.append(restore);
  const cancel=document.createElement('button');cancel.type='button';cancel.className='je-btn je-btn-secondary';cancel.textContent='Close preparation';cancel.onclick=async()=>{if(posting)return;if(await ui117.confirm('Close this prepared journal? Its schedule remains in Upcoming.')){clearJournalEntry();remember(null);banner();}};n.append(cancel);}
+const postQueueName='bookkeeping-plan-posts516';let retainedPosts516=[],retainedOwner516='';
+async function postJobs(c,fn){c.check();const rows=await localFirst14333.edit(c.owner,postQueueName,fn);c.check();retainedPosts516=rows||[];retainedOwner516=c.owner;return rows||[];}
+async function sendPost(job,c){
+ const result=await rpc('post_journal_plan280',job.args,c);
+ if(!result?.entry_id||!result.entry_no)throw Object.assign(Error('Posting confirmation was incomplete. The original occurrence is retained.'),{code:'NETWORK_RECEIPT'});
+ await postJobs(c,rows=>(rows||[]).map(j=>j.id===job.id?{...j,status:'saved',receipt:result}:j));return result;
+}
 async function postOccurrence(id,occurrence,date,lines,memo,c){
- const r=await rpc('post_journal_plan280',{p_id:id,p_occurrence:occurrence,p_expected_date:date,p_lines:lines,p_memo:memo},c);
- if(!r?.entry_id||!r.entry_no)throw Error('Posting confirmation was incomplete. Retry uses the same occurrence.');
- return r;
+ const job={id:id+':'+occurrence,args:{p_id:id,p_occurrence:occurrence,p_expected_date:date,p_lines:lines,p_memo:memo},status:'pending',created:new Date().toISOString()};
+ const run=async()=>{
+  const rows=await postJobs(c,list=>{list||=[];const old=list.find(j=>j.id===job.id);if(old){if(localFirst14333.canonical(old.args)!==localFirst14333.canonical(job.args))throw Error('This occurrence already has a retained posting. Review it in Data Check before changing its fields.');return list;}return [...list,job];});
+  const stored=rows.find(j=>j.id===job.id);if(stored.status==='saved')return stored.receipt;
+  try{return await sendPost(stored,c);}catch(e){c.check();await postJobs(c,list=>list.map(j=>j.id===job.id?{...j,status:bookkeepingDelivery516.transient(e)?'uncertain':'blocked',message:e.message}:j));bookkeepingDelivery516.retrySoon();throw e;}
+ };
+ return navigator.locks?navigator.locks.request('ojm-plan-posts516:'+String(window.OJM_SUPABASE_URL)+':'+c.owner,{},run):run();
+}
+function findings(){return retainedOwner516===actor()?retainedPosts516.filter(j=>j.status!=='saved').map(j=>({id:'plan:'+j.id,kind:'plan',periods:[j.args.p_expected_date.slice(0,7)],status:j.status,critical:j.status==='blocked',title:'Prepared journal · '+j.args.p_expected_date,detail:j.message||'Pending connection',job:j})):[];}
+async function retryPost(id){allowed('post');const c=context(),job=(await postJobs(c)).find(j=>'plan:'+j.id===id);if(!job)return;return postOccurrence(job.args.p_id,job.args.p_occurrence,job.args.p_expected_date,job.args.p_lines,job.args.p_memo,c);}
+async function resumePending(){
+ if(!admin()||window.workspaceRequest138?.target||saving||posting)return;const c=context();c.check();
+ const saved=JSON.parse(localStorage.getItem(saveKey())||'null');
+ if(saved&&saved.owner===c.owner&&!saved.blocked){
+  try{allowed();const r=await rpc('save_journal_plan280',{p_id:saved.id,p_definition:saved.definition},c);if(!r?.saved||r.id!==saved.id)throw Error('Plan confirmation was incomplete.');if(localStorage.getItem(saveKey())===JSON.stringify(saved))localStorage.removeItem(saveKey());await load(true);}
+  catch(e){c.check();if(!bookkeepingDelivery516.transient(e))localStorage.setItem(saveKey(),JSON.stringify({...saved,blocked:true,message:e.message}));else bookkeepingDelivery516.retrySoon();}
+ }
+ const run=async()=>{
+  const rows=await postJobs(c);let changed=false;
+  for(const job of rows.filter(j=>['pending','uncertain'].includes(j.status))){
+   try{allowed('post');await sendPost(job,c);changed=true;}
+   catch(e){c.check();await postJobs(c,list=>list.map(j=>j.id===job.id?{...j,status:bookkeepingDelivery516.transient(e)?'uncertain':'blocked',message:e.message}:j));if(bookkeepingDelivery516.transient(e))bookkeepingDelivery516.retrySoon();}
+  }
+  if(changed){await load(true);await loadJournalFromSupabase();}
+ };
+ if(navigator.locks)await navigator.locks.request('ojm-plan-posts516:'+String(window.OJM_SUPABASE_URL)+':'+c.owner,{},run);else await run();
 }
 async function postAmortization(plan,button){
  if(posting||button.disabled)return;
@@ -181,6 +212,6 @@ function ready(){
  window.addEventListener('period-finished280',()=>{if(admin())void (async()=>{const c=context();await load(true);c.check();await loadJournalFromSupabase();})().catch(fail);});
  render();banner();if(admin())void load();
 }
-window.UpcomingPlans280={replacesSchedule:no=>state.owner===actor()&&state.client===ojmDb&&state.rows.some(p=>(p.definition.replaces_schedules||[]).includes(no)),saveAs:showSaveAs,openSave,load,open,prepare,notices,capture,render};
+window.UpcomingPlans280={findings,retryPost,resumePending,replacesSchedule:no=>state.owner===actor()&&state.client===ojmDb&&state.rows.some(p=>(p.definition.replaces_schedules||[]).includes(no)),saveAs:showSaveAs,openSave,load,open,prepare,notices,capture,render};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(ready,0),{once:true});else setTimeout(ready,0);
 })();

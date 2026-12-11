@@ -112,14 +112,23 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
       s.pending[id]={request:req,numbers,held,pdfs:{},conflict:false};
     },true);
   }
-  async function syncOne(id) {
+  const deliveryFlights516=new Map();
+  function syncOne(id){
+    const check=guard(),key=String(window.OJM_SUPABASE_URL||'')+':'+actor()+':'+id;
+    if(deliveryFlights516.has(key))return deliveryFlights516.get(key);
+    const send=()=>{check();return sendOne516(id);};
+    const task=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('ojm-document-delivery516:'+key,{},send):send()).finally(()=>deliveryFlights516.delete(key));
+    deliveryFlights516.set(key,task);return task;
+  }
+  async function sendOne516(id) {
     const check=guard(),item=await local(s=>s.pending[id]);
     if(!item)return local(s=>s.confirmed[id]);
     let rows;
     try{rows=await rpc('voucher_issue14299',item.request,'id,number,version')}catch(e){
       if(e.code==='P0401'||e.message?.includes('pending document number is no longer available')){
         check();await local(s=>{if(s.pending[id])s.pending[id].conflict=true},true);
-      }throw e;
+      }else if(window.bookkeepingDelivery516?.transient(e)===false){check();await local(s=>{if(s.pending[id])s.pending[id].blocked=true},true);}
+      if(window.bookkeepingDelivery516?.transient(e))window.bookkeepingDelivery516.retrySoon();throw e;
     }
     check();
     if(rows?.length!==item.numbers.length||rows.some(r=>!r.id||!r.number))throw Error('The complete document batch was not confirmed.');
@@ -177,7 +186,7 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
     return syncOne(id);
   }
   const summary=()=>local(s=>({stock:s.stock.reduce((map,x)=>(map[x.scope]=(map[x.scope]||0)+1,map),{}),
-    pending:Object.entries(s.pending).map(([id,i])=>({id,type:i.request.p_data.documentType||'voucher',date:i.request.p_date,kind:i.request.p_kind,numbers:i.numbers,conflict:i.conflict,held:i.held}))}));
+    pending:Object.entries(s.pending).map(([id,i])=>({id,type:i.request.p_data.documentType||'voucher',date:i.request.p_date,kind:i.request.p_kind,numbers:i.numbers,conflict:i.conflict,blocked:!!i.blocked,held:i.held}))}));
   return {preview,syncOne,acceptNext,summary,pendingPdf,
     prepareStock:(type,date)=>withSeries(type,date,()=>prepareStock(type,date)),
     issue:request=>withSeries(request.p_data.documentType||'voucher',request.p_date,()=>issue(request)),

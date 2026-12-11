@@ -8,6 +8,7 @@ const canonical=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArra
 let database,owner='',jobs=[],error='',errorKind='',notice='',running=false,refreshTimer,readyJob,workWindow='',syncChain=null;
 const tableNames={employees:'payroll_employees',leaves:'payroll_leave_records',runs:'payroll_runs',reports:'operational_reports',documents:'company_documents105'};
 const budgetFlights=new Map(),sendingBudget=new Set();
+const isBookkeeping=(kind,data)=>kind==='reports'&&data?.kind==='finance';
 const isBudget=(kind,data)=>kind==='reports'&&data?.kind==='finance'&&data.mode==='utilization';
 function budgetSave(recordId){
  const job=[...jobs].reverse().find(j=>j.actor===actor()&&j.row.id===recordId&&isBudget(j.kind,j.row.data)&&j.status!=='resolved');
@@ -16,7 +17,7 @@ function budgetSave(recordId){
  const sending=sendingBudget.has(job.actor+':'+job.id),failed=['uncertain','blocked','conflict'].includes(job.status);
  const status=confirmed?(finalizing?'Finalized':'Saved'):sending?(finalizing?'Finalizing…':'Saving…'):failed?(finalizing?'Finalization needs retry':'Save needs retry'):navigator.onLine===false?'Waiting for connection':'Waiting to send';
  return {job:structuredClone(job),confirmed,finalizing,sending,failed,status,
-  detail:confirmed?'Confirmed by the database.':sending?'Your copy is saved on this device. You can continue working.':job.message||'Your copy is saved on this device. Open this report and select Retry save when connected.'};
+  detail:confirmed?'Confirmed by the database.':sending?'Your copy is saved on this device. You can continue working.':job.message||'Your copy is saved on this device. It will send automatically when connected; rejected changes need review.'};
 }
 function budgetNotices(){
  const ids=[...new Set(jobs.filter(j=>j.actor===actor()&&isBudget(j.kind,j.row.data)&&!j.retired14333&&j.status!=='resolved'&&(j.status!=='synced'||j.budgetNotify472)).map(j=>j.row.id))];
@@ -26,10 +27,10 @@ function budgetNotices(){
    target:'transactions-budget14313',budgetReportId:id,actionLabel:s.confirmed?'Open report':'Open report / Retry',critical:s.failed,persistent:!s.confirmed};
  });
 }
-// One delivery per explicit action. No polling or automatic budget retry loop.
+// One delivery per explicit action; Bookkeeping owns event-driven recovery.
 function deliverBudget(jobId,{retrySave=false}={}){
  const id=actor(),client=ojmDb,k=id+':'+jobId;
- if(budgetFlights.has(k))return;
+ if(budgetFlights.has(k))return budgetFlights.get(k);
  sendingBudget.add(k);changed();
  const task=Promise.resolve().then(()=>{assertActor(id);if(client!==ojmDb)throw Error('Connection changed before saving.');return retrySave?retry(jobId):sync({targetId:jobId});}).then(async()=>{
   if(actor()!==id||client!==ojmDb)return;
@@ -38,9 +39,9 @@ function deliverBudget(jobId,{retrySave=false}={}){
  }).catch(async e=>{
   if(actor()!==id||client!==ojmDb)return;
   const job=jobs.find(j=>j.id===jobId);
-  if(job&&!['synced','resolved'].includes(job.status))await updateJob(id,jobId,{status:'uncertain',message:e.message||'Save interrupted. Retry this saved request.'});
+  if(job&&!['synced','resolved','blocked','conflict'].includes(job.status))await updateJob(id,jobId,{status:transient(e)?'uncertain':'blocked',message:e.message||'Save interrupted. Retry this saved request.'});
  }).catch(()=>{}).finally(()=>{budgetFlights.delete(k);sendingBudget.delete(k);if(actor()===id)changed();});
- budgetFlights.set(k,task);
+ budgetFlights.set(k,task);return task;
 }
 async function retryBudget(recordId){
  const id=actor();await initialize();assertActor(id);
@@ -48,7 +49,7 @@ async function retryBudget(recordId){
  const s=budgetSave(recordId);if(!s)throw Error('This saved request is no longer available.');
  if(s.confirmed||s.sending)return;
  if(navigator.onLine===false)throw Error('Reconnect before retrying. Your saved copy is retained.');
- deliverBudget(s.job.id,{retrySave:true});
+ return deliverBudget(s.job.id,{retrySave:true});
 }
 async function sendBudget(client,job){
  const controller=new AbortController();let timer;
@@ -156,10 +157,18 @@ async function saveWork(kind,data,record,payload,{createId}={}){const id=actor()
   const retry=[...rows].reverse().find(j=>j.kind===kind&&!['synced','resolved'].includes(j.status)&&j.baseVersion===job.baseVersion&&(record||createId?j.row.id===rowId:kind==='runs'&&payload.status==='finalized')&&Object.keys(payload).every(k=>canonical(j.row[k])===canonical(payload[k])));
   if(retry){job=retry;return rows;}
   if(!record&&kind==='runs'&&payload.status==='finalized'&&rows.some(j=>j.kind==='runs'&&j.baseVersion===null&&j.row.data?.month===data.month&&!['synced','resolved'].includes(j.status)))throw Error('This payroll has an earlier unconfirmed save. Confirm or resolve it in Data Checking before saving changed figures. Your editor is retained.');
-  const previous=[...rows].reverse().find(j=>j.row.id===rowId&&!['synced','resolved'].includes(j.status));if(previous&&previous.row.version!==job.baseVersion)throw Error('Another tab changed this device record. Reload before saving.');if(previous&&isBudget(kind,data)&&previous.row.data.status==='finalized')throw Error('Finalization is awaiting confirmation. Open the report notification to retry the saved request.');return [...rows,job]});current();jobs=list;saved={...structuredClone(job.row),_pending14333:true};Work82[kind]=[saved,...(Work82[kind]||[]).filter(r=>r.id!==job.row.id)];error='';errorKind='';changed();if(!isBudget(kind,data))schedule();
+  const previous=[...rows].reverse().find(j=>j.row.id===rowId&&!['synced','resolved'].includes(j.status));if(previous&&previous.row.version!==job.baseVersion)throw Error('Another tab changed this device record. Reload before saving.');if(previous&&isBudget(kind,data)&&previous.row.data.status==='finalized')throw Error('Finalization is awaiting confirmation. Open the report notification to retry the saved request.');return [...rows,job]});current();jobs=list;saved={...structuredClone(job.row),_pending14333:true};Work82[kind]=[saved,...(Work82[kind]||[]).filter(r=>r.id!==job.row.id)];error='';errorKind='';changed();if(!isBookkeeping(kind,data))schedule();
  }catch(e){if(actor()===id){error=e.message;errorKind='write';changed()}throw e}
  // Explicit saves attempt their own upload now; offline recovery keeps the existing contract.
- if(isBudget(kind,data)){if(navigator.onLine!==false)deliverBudget(job.id);return saved;}
+ if(isBookkeeping(kind,data)){
+  if(navigator.onLine!==false&&window.offline14239?.canRefresh?.()!==false){
+   try{await window.offline14239?.confirmConnection();current();await (isBudget(kind,data)?deliverBudget(job.id):sync({targetId:job.id}));current();}catch(e){current();window.bookkeepingDelivery516?.retrySoon();}
+  }
+  const confirmed=jobs.find(j=>j.id===job.id);
+  if(confirmed?.status==='synced'&&confirmed.receipt)return confirmed.receipt;
+  if(['blocked','conflict'].includes(confirmed?.status))return saved;
+  window.bookkeepingDelivery516?.retrySoon();return saved;
+ }
  if(navigator.onLine!==false&&!window.offline14239?.offline()){const upload=sync({targetId:job.id,draftsOnly:backgroundRecord(kind,data)});if(backgroundRecord(kind,data)){void upload.catch(()=>{});return saved;}await upload;current();const confirmed=jobs.find(j=>j.id===job.id);if(confirmed?.status==='synced'&&confirmed.receipt)return confirmed.receipt;}
  return saved;
 }
@@ -167,9 +176,9 @@ function transient(e){return !e.code||/^(NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIR
 function depends283(earlier,later){return earlier.row.id===later.row.id||later.kind==='reports'&&later.row.data.requestId14316===earlier.row.id||later.kind==='runs'&&['employees','leaves'].includes(earlier.kind)}
 function selected283(rows,targetId){if(!targetId)return new Set(rows.map(j=>j.id));const selected=new Set([targetId]);for(let i=rows.length-1;i>=0;i--){if(!selected.has(rows[i].id))continue;for(let k=0;k<i;k++)if(!['synced','resolved'].includes(rows[k].status)&&depends283(rows[k],rows[i]))selected.add(rows[k].id)}return selected}
 function sync(options={}){const id=actor(),client=ojmDb;if(options.automatic&&syncChain)return syncChain;const next=(syncChain||Promise.resolve()).catch(()=>{}).then(()=>{assertActor(id);if(ojmDb!==client)throw Error('Connection changed before synchronization.');return syncOnce283(options)});syncChain=next;next.finally(()=>{if(syncChain===next)syncChain=null}).catch(()=>{});return next}
-async function syncOnce283({automatic=false,targetId=null,draftsOnly=false}={}){const id=actor(),client=ojmDb,current=()=>{assertActor(id);if(ojmDb!==client)throw Error('Connection changed during synchronization.')};await initialize();current();if(!id||navigator.onLine===false||window.workspaceRequest138?.target)return;if(automatic&&!jobs.some(j=>['pending','uncertain'].includes(j.status)))return;const execute=async()=>{current();running=true;changed();try{const rows=await edit(id,'outbox');current();jobs=rows||[];
+async function syncOnce283({automatic=false,targetId=null,draftsOnly=false,bookkeepingOnly=false}={}){const id=actor(),client=ojmDb,current=()=>{assertActor(id);if(ojmDb!==client)throw Error('Connection changed during synchronization.')};await initialize();current();if(!id||navigator.onLine===false||window.workspaceRequest138?.target)return;if(automatic&&!jobs.some(j=>['pending','uncertain'].includes(j.status)))return;const execute=async()=>{current();running=true;changed();try{const rows=await edit(id,'outbox');current();jobs=rows||[];
  const selected=selected283(jobs,targetId);
- for(const j of jobs.filter(j=>selected.has(j.id)&&(!draftsOnly||backgroundRecord(j.kind,j.row.data))&&['pending','uncertain'].includes(j.status))){if(actor()!==id||ojmDb!==client||window.workspaceRequest138?.target||navigator.onLine===false||automatic&&window.idleSync14341&&!idleSync14341.allowed())break;
+ for(const j of jobs.filter(j=>selected.has(j.id)&&(!draftsOnly||!isBookkeeping(j.kind,j.row.data)&&backgroundRecord(j.kind,j.row.data))&&(!bookkeepingOnly||isBookkeeping(j.kind,j.row.data))&&['pending','uncertain'].includes(j.status))){if(actor()!==id||ojmDb!==client||window.workspaceRequest138?.target||navigator.onLine===false||automatic&&window.idleSync14341&&!idleSync14341.allowed())break;
  // Saved queue order is authoritative: timestamps can tie or move backwards.
  // A failed parent or earlier employee/leave must be reviewed before dependent payroll.
  const position=jobs.findIndex(p=>p.id===j.id);
@@ -195,7 +204,7 @@ async function syncOnce283({automatic=false,targetId=null,draftsOnly=false}={}){
  await updateJob(id,j.id,{status:'synced',receipt:saved,syncedAt:new Date().toISOString(),deviceVerified143464:false});if(actor()!==id)break;
  window.dispatchEvent(Object.assign(new Event('record-confirmed421'),{detail:{actor:id,kind:j.kind,id:saved.id,version:saved.version}}));
  const currentRecord=Work82[j.kind]?.find(r=>r.id===saved.id);if(currentRecord&&currentRecord.version===saved.version){Work82[j.kind]=Work82[j.kind].map(r=>r.id===saved.id?saved:r);for(const name of ['runRecord','reportRecord','employee'])if(Work82[name]?.id===saved.id&&Work82[name].version===saved.version)Work82[name]=saved;}
- }catch(e){current();await updateJob(id,j.id,{status:e.code==='LOCAL_CONFLICT'?'conflict':transient(e)?'uncertain':'blocked',message:e.message||'Save was interrupted.'});if(draftsOnly&&transient(e))window.startup14257?.retryDelivery?.();}
+ }catch(e){current();await updateJob(id,j.id,{status:e.code==='LOCAL_CONFLICT'?'conflict':transient(e)?'uncertain':'blocked',message:e.message||'Save was interrupted.'});if(transient(e)){if(isBookkeeping(j.kind,j.row.data))window.bookkeepingDelivery516?.retrySoon();else if(draftsOnly)window.startup14257?.retryDelivery?.();}}
  }
  try{await verifyConfirmedCopies(id);current();}catch(e){current();error='The database save is confirmed, but device verification needs attention: '+e.message;errorKind='verification';}
  }finally{running=false;changed()}};
@@ -299,6 +308,6 @@ function ready(){
  });
  window.addEventListener('save-state14234',()=>{projectJournal()});
 }
-window.localFirst14333={budgetSave,budgetNotices,retryBudget,refreshWork,resumeDrafts:()=>sync({draftsOnly:true}),queueSignal:name=>key(actor(),name)+':changed',verifyCleanup,async storageBytes(){const id=actor(),normal=key(id,''),reset=key(id,'snapshot:').slice(0,-9);if(!id)throw Error('Sign in to measure saved data');return window.offline14239.measureStore(await db(),'state',k=>k.startsWith(normal)||k.startsWith(reset));},pruneYears:pruneYears14341,checkStorage,storageError(message){error=message;errorKind='write';changed()},mainLoad,mainSave,mainFinish,signature:()=>[error,notice,jobs.map(j=>[j.id,j.status,j.message])],get syncing(){return running},documents:rows=>latestRows('documents',rows),saveDocument:async(data,record)=>({data:[await saveWork('documents',data,record,{data,version:record?record.version+1:1})],error:null}),setNotice(value){notice=value;changed()},initialize,invalidateConfirmed,loadDocuments,loadDocument,saveWork,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),snapshot,staffFunds,confirmJournalReceipts,projectJournal,findings,retry,assess,state:()=>({jobs:structuredClone(jobs),error,running}),edit,canonical};
+window.localFirst14333={resumeBookkeeping:()=>sync({bookkeepingOnly:true}),budgetSave,budgetNotices,retryBudget,refreshWork,resumeDrafts:()=>sync({draftsOnly:true}),queueSignal:name=>key(actor(),name)+':changed',verifyCleanup,async storageBytes(){const id=actor(),normal=key(id,''),reset=key(id,'snapshot:').slice(0,-9);if(!id)throw Error('Sign in to measure saved data');return window.offline14239.measureStore(await db(),'state',k=>k.startsWith(normal)||k.startsWith(reset));},pruneYears:pruneYears14341,checkStorage,storageError(message){error=message;errorKind='write';changed()},mainLoad,mainSave,mainFinish,signature:()=>[error,notice,jobs.map(j=>[j.id,j.status,j.message])],get syncing(){return running},documents:rows=>latestRows('documents',rows),saveDocument:async(data,record)=>({data:[await saveWork('documents',data,record,{data,version:record?record.version+1:1})],error:null}),setNotice(value){notice=value;changed()},initialize,invalidateConfirmed,loadDocuments,loadDocument,saveWork,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),snapshot,staffFunds,confirmJournalReceipts,projectJournal,findings,retry,assess,state:()=>({jobs:structuredClone(jobs),error,running}),edit,canonical};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 })();

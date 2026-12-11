@@ -755,3 +755,15 @@ resizing and purpose-built calendar, editor and print layouts.
 Phone receipt scanning is paused as of 2026-11-19. Keep Scan visible with the
 “Feature unavailable. Coming soon.” notice. Preserve saved scan drafts, viewing
 of linked receipts, and desktop/tablet scanning.
+
+Bookkeeping saving, 2026-12-11: user supersedes local-first/background-only journal
+and finance-budget saving. Explicit journal Post/Edit/Void and finance report saves
+attempt Supabase immediately and confirm only exact receipts. Retain durable intent
+for connection failures; resume safe approved requests on reconnect/session/return
+with a capped retry, never polling or full workspace sync. Isolate rejected records;
+retain real same-record/version/number-release dependencies. Data Check may cancel a
+confirmed rejected journal edit by restoring fresh server data and archiving the
+proposal; uncertain outcomes require receipt reconciliation first. Keep one delivery
+owner, current permission/period checks, manual schedule approval, explicit closing
+and reconciliation confirmation, original document destinations and non-Bookkeeping
+behavior. See docs/bookkeeping-direct516.md for coverage and validation.

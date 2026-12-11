@@ -3439,7 +3439,11 @@
         "suffix": "\n;\n"
       },
       {
-        "source": "src/core/sync/idle-sync14341.js"
+        "source": "src/core/sync/idle-sync14341.js",
+        "suffix": "\n;\n"
+      },
+      {
+        "source": "src/core/sync/bookkeeping-delivery516.js"
       }
     ],
     "scripts/layout-voucher-polish14301.js": [

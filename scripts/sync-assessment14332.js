@@ -84,7 +84,7 @@ function findings(selected=''){
  const errors=(s.storageIssues|| (s.storageError?[{id:'device-storage',title:'Device storage needs attention',detail:s.storageError}]:[])).map(f=>({...f,kind:'storage',periods:[],critical:true,status:'attention'}));
  const requests=new Map((window.syncRecords284?.pending()||[]).map(r=>[r.id,r]));
  const refresh=window.idleSync14341?.refreshFindings?.()||[];
- const raw=[...refresh,...jobs,...main,...legacy,...errors,...(window.journalDurable14385?.findings()||[]),...(window.offlineAudit143174?.findings()||[]),...(window.localFirst14333?.findings?.()||[]),...(window.syncRecovery14351?.findings()||[])].filter(f=>!(refresh.length&&f.id==='year-loading14333'&&f.detail?.startsWith('Refreshing saved records is waiting: ')));
+ const raw=[...refresh,...jobs,...main,...legacy,...errors,...(window.journalDurable14385?.findings()||[]),...(window.UpcomingPlans280?.findings?.()||[]),...(window.offlineAudit143174?.findings()||[]),...(window.localFirst14333?.findings?.()||[]),...(window.syncRecovery14351?.findings()||[])].filter(f=>!(refresh.length&&f.id==='year-loading14333'&&f.detail?.startsWith('Refreshing saved records is waiting: ')));
  for(const request of requests.values()){
   if(request.status!=='server-confirmed'&&!raw.some(item=>item.id===request.id))
    raw.push({id:request.id,periods:[],kind:request.kind,status:request.status,critical:!request.retry});
@@ -132,6 +132,7 @@ function download(item){
  try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
 function action(f){
+ if(f.kind==='plan')return ['Review / retry saved posting',()=>window.UpcomingPlans280.retryPost(f.id)];
  if(f.kind==='cleanup'&&f.job?.status==='synced'&&f.job.row)return ['Verify device copy',()=>window.localFirst14333.verifyCleanup(f.id)];
  if(f.repair==='recheck')return ['Recheck this save',()=>window.syncRecords284.retry(f.id,{reviewed:true})];
  if(f.repair==='request')return ['Sync this save',()=>window.syncRecords284.retry(f.id)];
@@ -194,6 +195,7 @@ function findingCard(f,i){
  const task=action(f),verify=f.kind==='cleanup'&&f.job?.row&&f.job.status==='synced';
  const detail=verify?'Check the saved version against this device. One check can clear several matching copies.':f.detail;
  const actions=[];
+ if(f.kind==='journal'&&window.journalDurable14385?.canCancel(f.id))actions.push('<button type="button" data-cancel-edit515="'+i+'">Cancel edit &amp; restore saved version</button>');
  if(task)actions.push('<button type="button" data-open14332="'+i+'">'+esc(task[0])+'</button>');
  if(f.manualCleanup)actions.push('<button type="button" data-manual-cleanup14351="'+i+'">I removed the downloaded backup</button>');
  if(!actions.length&&f.kind==='staff')actions.push('<button type="button" data-summary>Review sync status</button>');
@@ -220,6 +222,14 @@ function render(){const host=$('maintenanceSync14332');if(!host||!host.closest('
   try{sessionStorage.setItem(key,JSON.stringify([...ids]))}catch{}
   render();window.refreshNotices1443?.();
  };
+ content.querySelectorAll('[data-cancel-edit515]').forEach(b=>b.onclick=async()=>{
+  const f=items[Number(b.dataset.cancelEdit515)],client=ojmDb,out=controls.querySelector('p');
+  if(liveProfile?.id!==who||!confirm('Cancel all unconfirmed changes for this journal request and restore the version currently saved in Supabase?'))return;
+  b.disabled=true;out.textContent='Reading the saved version…';
+  try{await window.journalDurable14385.cancelRejected(f.id);if(liveProfile?.id===who&&ojmDb===client)out.textContent='Edit cancelled. Saved database version restored.';}
+  catch(e){if(liveProfile?.id===who&&ojmDb===client)out.textContent=e.message;}
+  finally{b.disabled=false;if(liveProfile?.id===who&&ojmDb===client){render();window.offline14239?.refreshDialog();}}
+ });
  content.querySelectorAll('[data-summary]').forEach(b=>b.onclick=()=>window.idleSync14341.show(true));
  host.querySelectorAll('[data-manual-cleanup14351]').forEach(b=>b.onclick=async()=>{await syncRecovery14351.acknowledge(items[Number(b.dataset.manualCleanup14351)].backupId);render()});
  host.querySelectorAll('[data-copy14332]').forEach(b=>b.onclick=()=>download(items[Number(b.dataset.copy14332)]));

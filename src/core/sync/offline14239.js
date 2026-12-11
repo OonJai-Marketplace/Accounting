@@ -133,12 +133,12 @@ window.fetch=async function(input,options={}){
  if(!window.OJM_SUPABASE_URL||url.origin!==new URL(window.OJM_SUPABASE_URL).origin||!url.pathname.startsWith('/rest/v1/'))return nativeFetch(input,options);
  if(url.pathname==='/rest/v1/document_download_passwords14312')return nativeFetch(input,options);
  const rpc=url.pathname.split('/rpc/')[1],id=identity(req.headers);let read=req.method==='GET'||req.method==='HEAD'||readRPC.has(rpc);if(rpc==='audit_month1434'&&req.method==='POST'){try{if((await req.clone().json()).p_confirm)read=false}catch{read=false}}
- if(rpc&&(/post.*journal|approve_drive_journal/.test(rpc))&&window.offlineAudit143174?.pending().length)return errorResponse('Earlier audit deletions must sync before posting. Your reviewed entry is retained.','DEPENDENCY');
+ // Journal number reuse dependencies are checked per request by the journal sender.
  // Database-authoritative exception: never consult or populate response snapshots.
  const directTables=['audit_log','record_deletions108'];
  const directRPC=['accounting_archive_read','accounting_archive_job','accounting_archive_destinations','account_ledger379','reconciliation_differences379','account_watch_lines378','desktop_dock_status','set_desktop_dock_step','audit_cleanup313','journal_number_records335','offline_journal_state143174','delete_audit_offline143174','permanent_voided_journal143174','audit_delete_receipt143174','preview_journal_number14257','preview_journal_number143114','available_journal_ids143121','select_available_journal_id143121','audit_month1434','audit_delete_permissions143124','delete_one_audit1437','void_journal_entry'];
  let direct=directTables.includes(url.pathname.split('/').pop())||directRPC.includes(rpc)||req.headers.get('x-ojm-database-only')==='1';
- if(rpc==='change_journal14385'){try{direct=(await req.clone().json()).p_kind==='void'}catch{}}
+ if(rpc==='change_journal14385'){try{direct=direct||(await req.clone().json()).p_kind==='void'}catch{}}
  if(direct){
   // One login/manual read may inspect the server even after local sign-in fallback.
   // It never re-enables writes, refreshes saved data, or uses an offline response.
@@ -316,7 +316,7 @@ function renderDialog(){
 }
 
 function paint(doc=document,phone=false){if(visibleActor!==actor()){visibleActor=actor();dialog?.close();lastRead=null}const online=!offline(),label=online?'Online':navigator.onLine===false?'Offline':'Limited connection';const hosts=phone?[doc.querySelector('.top')]:[...doc.querySelectorAll('.area-banner113,.dash-hero112')];for(const host of hosts.filter(Boolean)){let b=host.querySelector('.connection14239');if(!b){b=doc.createElement('button');b.type='button';b.className='connection14239';b.onclick=open;if(phone)host.insertBefore(b,host.querySelector('.profile'));else host.append(b)}const text=label;if(b.textContent!==text)b.textContent=text;const state=online?'online':navigator.onLine===false?'offline':'limited',aria=text+(window.autoSync14256?'. Connection and manual sync':'. Connection and saved-entry status');if(b.dataset.state!==state)b.dataset.state=state;if(b.getAttribute('aria-label')!==aria)b.setAttribute('aria-label',aria);}}
-const SHELL_VERSION='143.514';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
+const SHELL_VERSION='143.516';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
 function shellStatus(data){shellReady=data.ready===true&&data.version===SHELL_VERSION;if(data.ready&&String(data.version).localeCompare(SHELL_VERSION,undefined,{numeric:true})>0&&availableShell!==data.version){availableShell=data.version;window.showCenterStatus?.('Website update '+data.version+' is ready. Open System to review and apply it.');}if(shellReady&&/^(Offline files|Offline reopening)/.test(storageError))storageError='';changed()}
 async function checkForUpdates(){
  if(checkingUpdate)return;

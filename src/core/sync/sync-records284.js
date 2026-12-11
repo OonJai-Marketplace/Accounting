@@ -47,13 +47,15 @@ function retry(id,{reviewed=false}={}){const who=actor(),client=typeof ojmDb==='
 async function retryGroup(ids,source){
  const who=actor(),client=ojmDb;
  async function send(){
+  const failures=[];
   for(const id of ids){
    if(!who||actor()!==who||ojmDb!==client)throw Error('Account changed. Reopen Data Check.');
    const row=pending().find(item=>item.id===id);
    if(!row||row.status==='server-confirmed')continue;
-   if(row.source!==source||!row.retry)throw Error('Review the remaining requests in Data Check.');
-   await retry(id);
+   if(row.source!==source||!row.retry){failures.push(id);continue;}
+   try{await retry(id)}catch(e){if(actor()!==who||ojmDb!==client)throw e;failures.push(id);}
   }
+  if(failures.length)throw Error(failures.length+' save(s) still need review in Data Check. Other independent saves were processed.');
  }
  if(!navigator.locks)return send();
  const key='ojm-sync14351:'+String(window.OJM_SUPABASE_URL||location.origin)+':'+who;

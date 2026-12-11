@@ -2512,7 +2512,7 @@ const empty=()=>({templates:[],numbers:{next:1,ids:{}}});
 const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);
 const equal=(a,b)=>canonical(a)===canonical(b);
 const when=value=>Number.isFinite(Date.parse(value))?(typeof formatAppDate==='function'?formatAppDate(value)+' '+new Date(value).toLocaleTimeString():new Date(value).toLocaleString()):value;
-let flight=null,timer=null,state={owner:'',message:'Cloud copy not checked.',conflict:null};
+let flight=null,timer=null,queuedOwner='',state={owner:'',message:'Cloud copy not checked.',conflict:null};
 function guard(owner){if(!owner||TemplateStore.actor()!==owner||window.deviceVault14334&&(!deviceVault14334.unlocked||deviceVault14334.actor&&deviceVault14334.actor!==owner))throw Error('Account locked or changed. Reopen Templates after signing in.');}
 function validate(value){
  if(!value||!Array.isArray(value.templates)||!value.numbers?.ids||!Number.isSafeInteger(value.numbers.next)||value.numbers.next<1)throw Error('Invalid template backup; the saved copies have been retained.');
@@ -2594,15 +2594,17 @@ async function sync(options={}){
     if(saved.error)throw saved.error;if(!saved.data||!equal(saved.data.data,merged.data))throw Error('Cloud copy changed during saving. Device copy retained; retry to merge.');confirmed=saved.data;
    }
    // Do not erase edits that arrived while the cloud request was in flight.
-   install(owner,merged.data,local);
+   const localChanged=!equal(snapshot(),local);if(!localChanged)install(owner,merged.data,local);
    writeVerified(metaKey,{version:confirmed?.version||0,base:merged.data,at:confirmed?.updated_at||new Date().toISOString()});
+   if(localChanged){announce(owner,'Earlier save confirmed; newer device changes are pending.');return false;}
    const missing=missingContent(merged.data);
    announce(owner,(recovered?'Recovered '+recovered+' custom template(s) from retained device copies. ':'')+'Device and cloud copies confirmed'+(confirmed?.updated_at?' · '+when(confirmed.updated_at):'.')+(missing.length?' · '+missing.length+' old custom template numbers have no saved content. Open Recover templates to trace them.':''));return true;
-  }catch(e){if(TemplateStore.actor()===owner&&(!window.deviceVault14334||deviceVault14334.unlocked)){state={owner,message:'Device data retained; cloud pending: '+(e.message||String(e)),conflict:null};paint();}return false;}
-  finally{if(flight===job)flight=null;}
+  }catch(e){if(TemplateStore.actor()===owner&&(!window.deviceVault14334||deviceVault14334.unlocked)){const transient=window.bookkeepingDelivery516?.transient(e)!==false;state={owner,message:'Device data retained; cloud pending: '+(e.message||String(e)),conflict:null,blocked:!transient};paint();if(transient)window.bookkeepingDelivery516?.retrySoon();}return false;}
+  finally{if(flight===job)flight=null;if(queuedOwner===owner){queuedOwner='';if(TemplateStore.actor()===owner)queue();}}
  })();return job.promise;
 }
-function queue(){clearTimeout(timer);const owner=TemplateStore.actor();state={owner,message:'Saved on this device; cloud confirmation pending.',conflict:null};paint();timer=setTimeout(()=>{if(TemplateStore.actor()===owner)void sync();},800);}
+function queue(){clearTimeout(timer);const owner=TemplateStore.actor();if(flight?.owner===owner){queuedOwner=owner;return;}state={owner,message:navigator.onLine===false?'Pending connection':'Saving to Supabase…',conflict:null};paint();timer=setTimeout(()=>{if(TemplateStore.actor()===owner)void sync();},0);}
+async function resumePending(){const owner=TemplateStore.actor();try{guard(owner);if(state.owner===owner&&(state.conflict||state.blocked))return;if(!equal(snapshot(),metadata().base))await sync();}catch{}}
 async function check(){await sync();await renderTemplateManager();}
 function decorate(host){
  const box=document.createElement('div');box.className='template-item-actions';
@@ -2666,9 +2668,8 @@ async function review(){
  }
  const save=document.createElement('button');save.className='je-btn je-btn-emerald';save.textContent='Save reviewed versions';save.onclick=async()=>{try{guard(owner);if(conflict.conflicts.some(x=>!choices[x.id]))throw Error('Choose a version for every conflicting template.');archive(owner,conflict.local);archive(owner,conflict.server);await sync({choices,expected:conflict});await renderTemplateManager();}catch(e){showAppNotification('Template conflict',e.message,true);}};host.append(save);
 }
-window.TemplateCloud275={sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
-window.addEventListener('online',()=>void sync());
-window.addEventListener('session-online14333',()=>void sync());
+window.TemplateCloud275={resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
+// Reconnect and session recovery are owned by bookkeepingDelivery516.
 window.addEventListener('idle-sync14341',()=>void sync());
 })();
 // ------------------------- Recurring Obligations -------------------------------

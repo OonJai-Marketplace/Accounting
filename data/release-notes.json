@@ -1,6 +1,8 @@
 {
-  "version": "143.513",
+  "version": "143.516",
   "changes": [
-    "Bookkeeping journal edits save directly without asking for a written explanation. Audit still records the original and revised values."
+    "Bookkeeping journal posts, edits and voids save directly to Supabase when connected; retained requests resume after reconnection without continuous polling.",
+    "Data Check can cancel rejected journal edits and restore the saved database version. Unrelated entries continue saving.",
+    "Budget saves wait for database confirmation. Pending templates, document issuance and approved recurring or amortization postings recover with their original references."
   ]
 }

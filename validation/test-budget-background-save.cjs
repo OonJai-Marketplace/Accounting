@@ -4,7 +4,7 @@ const setup=fs.readFileSync('validation/performance/save-path283.cjs','utf8').sp
 const fixture=Function('require',setup+'\nreturn fixture;')(require);
 const data=status=>({kind:'finance',mode:'utilization',status,budgetMonth290:'2026-06',lines:[],movements:[],conversions:[]});
 function budgetFixture(shared={}){
- const f=fixture(shared);f.c.AbortController=AbortController;f.rpcCalls=[];f.commits=0;f.remote=new Map();f.hold=null;f.lost=false;
+ const f=fixture(shared);f.c.offline14239.confirmConnection=async()=>{};f.c.AbortController=AbortController;f.rpcCalls=[];f.commits=0;f.remote=new Map();f.hold=null;f.lost=false;
  f.c.ojmDb.rpc=async(name,args)=>{
   f.rpcCalls.push({name,args:structuredClone(args)});
   await f.hold;
@@ -23,20 +23,20 @@ async function until(predicate){for(let i=0;i<300&&!predicate();i++)await tick()
 (async()=>{
  for(const status of ['draft','finalized']){
   const f=budgetFixture();let release;f.hold=new Promise(r=>release=r);
-  const saved=await f.save('reports',data(status));
-  assert(saved._pending14333,'Save returns after durable local storage');
-  await until(()=>f.rpcCalls.length===1);
+  let returned=false;const saving=f.save('reports',data(status)).then(r=>{returned=true;return r;});
+  await until(()=>f.rpcCalls.length===1);const saved=f.jobs()[0].row;
+  assert.equal(returned,false,'Online save awaits the server receipt');
   assert.equal(f.remote.size,0);assert.equal(f.api.budgetSave(saved.id).confirmed,false);
   assert.equal(f.api.budgetNotices().length,1);assert.equal(f.api.budgetNotices()[0].persistent,true);
   assert.match(f.api.budgetNotices()[0].title,status==='finalized'?/Finalizing/:/Saving/);
-  release();await until(()=>f.jobs()[0].deviceVerified143464&&!f.api.budgetSave(saved.id).sending);
+  release();assert(!(await saving)._pending14333);await until(()=>f.jobs()[0].deviceVerified143464&&!f.api.budgetSave(saved.id).sending);
   assert.equal(f.calls.length,0,'No separate preflight or global refresh requests');
   assert.equal(f.api.budgetSave(saved.id).confirmed,true);
   assert.equal(f.api.budgetNotices()[0].persistent,false);
   assert.equal(f.api.budgetNotices()[0].title.includes(status==='finalized'?'Finalized':'Saved'),true);
   assert(!f.c.Work82.reports[0]._pending14333);
  }
- console.log('PASS slow draft/final delivery releases the UI after durable save and confirms only the exact receipt.');
+ console.log('PASS slow draft/final delivery waits for the server and confirms only the exact receipt.');
  const isolated=budgetFixture();await isolated.seed('documents','unrelated');const isolatedSave=await isolated.save('reports',data('draft'));
  await until(()=>isolated.api.budgetSave(isolatedSave.id).confirmed);
  assert.equal(isolated.rpcCalls.length,1);assert.equal(isolated.calls.length,0);assert.equal(isolated.jobs()[0].status,'pending');
@@ -62,21 +62,23 @@ async function until(predicate){for(let i=0;i<300&&!predicate();i++)await tick()
  const reloaded=budgetFixture({indexedDB:offline.c.indexedDB});await reloaded.api.initialize();
  assert.equal(reloaded.api.budgetNotices()[0].budgetReportId,local.id,'Notification survives reload');
  offline.c.navigator.onLine=true;await offline.api.resumeDrafts();assert.equal(offline.rpcCalls.length,0,'No automatic budget retry loop');
- await offline.api.retryBudget(local.id);await until(()=>offline.api.budgetSave(local.id).confirmed);
- console.log('PASS offline drafts and notifications survive reload and require explicit retry.');
+ await offline.api.resumeBookkeeping();await until(()=>offline.api.budgetSave(local.id).confirmed);
+ console.log('PASS offline drafts and notifications survive reload and resume through Bookkeeping recovery.');
  const queued=budgetFixture();let release;queued.hold=new Promise(r=>release=r);
+ queued.c.navigator.onLine=false;
  const first=await queued.save('reports',data('draft'));
- const last=await queued.save('reports',data('finalized'),first);
+ const last=await queued.save('reports',data('finalized'),first);queued.c.navigator.onLine=true;
+ const recovering=queued.api.resumeBookkeeping();
  await until(()=>queued.rpcCalls.length===1);
  assert.equal(queued.api.budgetNotices().length,1);assert.equal(queued.api.budgetSave(last.id).confirmed,false);
  await assert.rejects(queued.save('reports',data('draft'),last),/awaiting confirmation/);
- release();await until(()=>queued.api.budgetSave(last.id).confirmed);
+ release();await recovering;await until(()=>queued.api.budgetSave(last.id).confirmed);
  assert.deepEqual(queued.rpcCalls.map(r=>r.args.p_base_version),[null,1]);assert.equal(queued.commits,2);
  console.log('PASS pending draft then Finalize serialize with stable identity; a pending final cannot accept later edits.');
  const retryClicks=budgetFixture();retryClicks.c.navigator.onLine=false;const held=await retryClicks.save('reports',data('finalized'));
  retryClicks.c.navigator.onLine=true;let unblock;retryClicks.hold=new Promise(r=>unblock=r);
- await Promise.all([retryClicks.api.retryBudget(held.id),retryClicks.api.retryBudget(held.id)]);
- await until(()=>retryClicks.rpcCalls.length===1);unblock();await until(()=>retryClicks.api.budgetSave(held.id).confirmed);
+ const retries=Promise.all([retryClicks.api.retryBudget(held.id),retryClicks.api.retryBudget(held.id)]);
+ await until(()=>retryClicks.rpcCalls.length===1);unblock();await retries;await until(()=>retryClicks.api.budgetSave(held.id).confirmed);
  assert.equal(retryClicks.rpcCalls.length,1);
  console.log('PASS repeated Retry clicks issue one delivery.');
  const timeout=budgetFixture();let finishLate;timeout.hold=new Promise(r=>finishLate=r);
@@ -88,8 +90,8 @@ async function until(predicate){for(let i=0;i<300&&!predicate();i++)await tick()
  await timeout.api.retryBudget(timed.id);await until(()=>timeout.api.budgetSave(timed.id).confirmed);assert.equal(timeout.commits,1);
  console.log('PASS hung requests time out; a later server commit is recovered safely by the same retry.');
  const actor=budgetFixture();let actorRelease;actor.hold=new Promise(r=>actorRelease=r);
- const changing=await actor.save('reports',data('draft'));await until(()=>actor.rpcCalls.length===1);
- actor.c.liveProfile.id='other';actorRelease();await actor.api.initialize();await tick();
+ const changingSave=actor.save('reports',data('draft'));const rejection=assert.rejects(changingSave,/Account changed/);await until(()=>actor.rpcCalls.length===1);const changing=actor.jobs()[0].row;
+ actor.c.liveProfile.id='other';actorRelease();await rejection;await actor.api.initialize();await tick();
  assert.equal(actor.api.budgetNotices().length,0);assert.equal(actor.api.budgetSave(changing.id),null);
  console.log('PASS changing accounts cannot expose the prior account’s saved requests or notifications.');
  const storage=budgetFixture();storage.c.deviceVault14334={unpack:x=>x,pack(){throw Error('Storage full')}};
@@ -100,14 +102,14 @@ async function until(predicate){for(let i=0;i<300&&!predicate();i++)await tick()
   const heldLookup=new Promise(r=>releaseLookup=r);
   const q={select(){return q},eq(){return q},neq(){return q},limit(){return q},setHeader(){return q},abortSignal(){return q},then:(ok,fail)=>heldLookup.then(ok,fail)};
   linked.c.ojmDb.from=()=>q;
-  const row=await linked.save('reports',{...data('draft'),requestId14316:'parent',requestVersion14316:1});
-  assert(row._pending14333);assert.equal(linked.rpcCalls.length,0,'New-report lookup does not hold the editor');
+  const saving=linked.save('reports',{...data('draft'),requestId14316:'parent',requestVersion14316:1});
+  await until(()=>linked.jobs().length===1);assert.equal(linked.rpcCalls.length,0,'Linked-report validation precedes delivery');
   releaseLookup({data:duplicate?[{id:'other-report'}]:[]});
-  await until(()=>!linked.api.budgetSave(row.id).sending);
+  const row=await saving;await until(()=>!linked.api.budgetSave(row.id).sending);
   assert.equal(linked.commits,duplicate?0:1);
   if(duplicate)assert.equal(linked.jobs()[0].status,'conflict');
  }
- console.log('PASS duplicate linked-report checking remains in delivery without blocking the editor.');
+ console.log('PASS duplicate linked-report checking remains in delivery before confirming the save.');
  const source=fs.readFileSync('src/bridges/subusers-bookkeeping/budget-workflow14316.js','utf8');
  const before={id:'june',version:9,data:data('finalized')},after={id:'june',version:10,data:data('draft')};
  const q={select(){return q},eq(){return q},single(){return q},setHeader(){return q},then:resolve=>Promise.resolve({data:after}).then(resolve)};
