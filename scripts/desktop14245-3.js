@@ -3420,11 +3420,54 @@ function collectLiveJournalGroups() {
   return{grouped,errors,differences};
 }
 
+// A simple foreign receipt or bank-paid expense is entered in its original
+// currency. Complete the carrying-value and FX lines before the journal is
+// saved, using the same calculator as Generate. Never guess a missing fund BR.
+async function completeDirectForeignJournal518(group,date,exclude) {
+  const lines=group.lines,fx=window.JournalCompletion258,rateSource=window.AccountRates143186;
+  if(lines.length!==2||!fx||!rateSource)return lines;
+  const [first,second]=lines,currency=first.currency;
+  if(currency==='LAK'||currency!==second.currency)return lines;
+  const fund=lines.find(l=>fx.fund(l.account)),other=lines.find(l=>l!==fund);
+  if(!fund||!other||fx.technical(other.account))return lines;
+  const receipt=fund.debit>0&&other.credit>0&&fx.type(other.account)==='REVENUE';
+  const payment=fund.credit>0&&other.debit>0&&fx.type(other.account)==='EXPENSE';
+  if(!receipt&&!payment)return lines;
+  const source=lines.map(l=>({account_id:l.account.id,debit:l.debit,credit:l.credit,
+    line_memo:l.memo,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}));
+  const rates=source.map(l=>Number(l.fx_rate_lak));
+  if(rates.some(r=>!Number.isFinite(r)||r<=0))throw Error('Enter a positive '+currency+' valuation rate before posting.');
+  let balances={};
+  if(payment){
+    source.find(l=>l.account_id===other.account.id).book_rate_lak=other.fx_rate_lak;
+    const book=await rateSource.bookRateFor(fund.account,date,exclude);
+    if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
+    source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    balances={[fund.account.id]:{rate:book}};
+  }
+  const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
+  if(completed.errors.length)throw Error(completed.errors[0].message);
+  const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
+  return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
+    memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
+    line_date:date}));
+}
+window.completeDirectForeignJournal518=completeDirectForeignJournal518;
+
 submitJournalEntry = async function() {
   const actor=liveProfile?.id,db=ojmDb,current=()=>liveProfile?.id===actor&&ojmDb===db;if(!actor)return;
   if(liveProfile?.role!=='admin'&&!livePermission?.can_post_directly){showAppNotification('Access Denied','Direct journal posting is not enabled for this user.',true);return}
   const state=collectLiveJournalGroups();if(state.errors.length){showAppNotification('Check Entry',state.errors[0],true);return}if(state.differences.length){showAppNotification('Unbalanced Entry','Each currency must balance before posting.',true);return}
   const groups=Object.entries(state.grouped).filter(([,g])=>g.lines.length>=2);if(!groups.length){showAppNotification('Incomplete','Enter at least two balanced lines.',true);return}
+  if(groups.length===1&&!window.journalBatch1440?.hasPending()){
+    const [date,group]=groups[0],exclude=JournalModule.entries.find(l=>l.id===JournalModule.editingEntryId)?.dbEntryId||null;
+    try{group.lines=await completeDirectForeignJournal518(group,date,exclude)}catch(error){showAppNotification('Check Valuation',error.message,true);return}
+    if(!current())return;
+  }
+  for(const [,group] of groups){
+    const withdrawal=group.lines.find(line=>line.currency!=='LAK'&&window.JournalCompletion258?.fund(line.account)&&line.credit>0&&!(Number(line.book_rate_lak)>0));
+    if(withdrawal){showAppNotification('Check Valuation','The '+withdrawal.currency+' fund carrying rate is unavailable. Use Generate to complete this journal after loading its recorded balance.',true);return}
+  }
   if(JournalModule.editingEntryId){
     if(groups.length!==1){showAppNotification('One Date Required','An edited entry must remain a single balanced transaction date.',true);return}
     const [date,g]=groups[0],oldLines=JournalModule.entries.filter(row=>row.id===JournalModule.editingEntryId);
@@ -8761,17 +8804,17 @@ mountSettings();
     const kind=data.type==='minorSick'?'sick':data.type;
     const reason=kind==='personal'?['Personal leave',data.notes].filter(Boolean).join(' — '):data.notes;
     const rule='border-bottom:1px solid #535c56;box-sizing:border-box;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap';
-    const label=value=>'<strong style="font-size:13pt;font-weight:700">'+value.toUpperCase()+'</strong>';
+    const label=value=>'<strong style="font-size:10pt;font-weight:700">'+value.toUpperCase()+'</strong>';
     const valueLine=value=>'<span style="flex:1;min-height:6mm;padding:0 1mm;'+rule+'">'+text(value)+'</span>';
     const row=(name,body)=>'<div style="display:flex;align-items:baseline;gap:3mm;margin:7mm 0">'+label(name)+body+'</div>';
-    const tick=(checked,caption)=>'<span style="white-space:nowrap"><span style="display:inline-block;width:4.5mm;height:4.5mm;box-sizing:border-box;border:1px solid #344038;text-align:center;vertical-align:middle;line-height:4mm;font-family:Arial;font-size:11pt">'+(checked?'✓':'')+'</span> '+caption+'</span>';
+    const tick=(checked,caption)=>'<span style="white-space:nowrap"><span style="display:inline-block;width:4.5mm;height:4.5mm;box-sizing:border-box;border:1px solid #344038;text-align:center;vertical-align:middle;line-height:4mm;font-family:Arial;font-size:9pt">'+(checked?'✓':'')+'</span> '+caption+'</span>';
     const yesNo=value=>'<span style="display:flex;gap:5mm;align-items:baseline;font-weight:700">'+tick(value==='yes','Yes')+tick(value==='no','No')+'</span>';
     const declaration=(message,value)=>'<div style="display:flex;align-items:baseline;gap:4mm;margin:4mm 0;font-weight:700"><span style="flex:1">'+message+'</span>'+yesNo(value)+'</div>';
     const writing=(name,value,extra=true)=>'<div style="margin:7mm 0">'+label(name)+'<div style="min-height:10mm;padding:1mm 0;'+rule+'">'+text(value)+'</div>'+(extra?'<div style="min-height:9mm;'+rule+'"></div>':'')+'</div>';
     const signature=(name,signedDate)=>'<div style="display:flex;align-items:baseline;gap:3mm;margin:2mm 0">'+label(name)+'<span style="flex:1;min-height:18mm;'+rule+'"></span>'+label('Date:')+'<span style="width:32mm;min-height:6mm;'+rule+'">'+text(date(signedDate))+'</span></div>';
     const types=[['Sick',kind==='sick'],['Vacation',kind==='vacation'],['Time without pay',['absent','unpaid'].includes(kind)],['Bereavement',kind==='bereavement'],['Other',['personal','other'].includes(kind)]];
-    return '<div data-leave-form-page="1" style="font-family:Arial;font-size:12pt;line-height:1.3;color:#151715;overflow-wrap:anywhere">'+
-      '<div style="text-align:left;font-family:Georgia;font-size:34pt;line-height:1.1;margin:0 0 9mm"><strong>Leave Request Form</strong></div>'+
+    return '<div data-leave-form-page="1" style="font-family:Arial;font-size:10pt;line-height:1.3;color:#151715;overflow-wrap:anywhere">'+
+      '<div style="text-align:left;font-family:Georgia;font-size:20pt;line-height:1.1;margin:0 0 9mm"><strong>Leave Request Form</strong></div>'+
       row('Employee’s name:',valueLine(employee.name))+
       row('Dates requested:',label('From:')+valueLine(date(data.from))+label('To:')+valueLine(date(data.to)))+
       label('Type of absence:')+'<div style="display:flex;justify-content:space-between;gap:2mm;margin:4mm 0;font-weight:700">'+types.map(([caption,checked])=>tick(checked,caption)).join('')+'</div>'+
@@ -8792,7 +8835,7 @@ mountSettings();
     return openLeavePrint(data,{name:r.submitted_name});
   };
   function openLeavePrint(data,employee){
-    return window.openDocumentEditor105({title:'Leave Request Form',category:'Human Resources',employeeId:data.employeeId||'',printPreview:true,leaveRequest459:true,source:'hr-leave',reportSignatories275:{reportSignatories275:true,enabled:false,signers:[]},html:leaveRequestHtml459(data,employee),settings:{paper:'A4',orientation:'portrait',font:'Times New Roman',size:10.5,line:1.24,top:13,right:10,bottom:12,left:10,headerGap:2,footerGap:2,showBusinessName:false,pageNumbers:false,headerPlacement:'none',footerPlacement:'none',applyHeader:false,applyFooter:false,headerImage:'',footerImage:''}});
+    return window.openDocumentEditor105({title:'Leave Request Form',category:'Human Resources',employeeId:data.employeeId||'',printPreview:true,leaveRequest459:true,source:'hr-leave',reportSignatories275:{reportSignatories275:true,enabled:false,signers:[]},html:leaveRequestHtml459(data,employee),settings:{paper:'A4',orientation:'portrait',font:'Times New Roman',size:10,line:1.24,top:28,right:10,bottom:24,left:10,headerGap:2,footerGap:2,showBusinessName:false,pageNumbers:false,headerPlacement:'none',footerPlacement:'none',applyHeader:false,applyFooter:false,headerImage:'',footerImage:''}});
   }
   window.getActiveRecurringWarnings = function () {
     if(!window.PrivateReminders14229?.ready())return [];

@@ -31,11 +31,54 @@ function collectLiveJournalGroups() {
   return{grouped,errors,differences};
 }
 
+// A simple foreign receipt or bank-paid expense is entered in its original
+// currency. Complete the carrying-value and FX lines before the journal is
+// saved, using the same calculator as Generate. Never guess a missing fund BR.
+async function completeDirectForeignJournal518(group,date,exclude) {
+  const lines=group.lines,fx=window.JournalCompletion258,rateSource=window.AccountRates143186;
+  if(lines.length!==2||!fx||!rateSource)return lines;
+  const [first,second]=lines,currency=first.currency;
+  if(currency==='LAK'||currency!==second.currency)return lines;
+  const fund=lines.find(l=>fx.fund(l.account)),other=lines.find(l=>l!==fund);
+  if(!fund||!other||fx.technical(other.account))return lines;
+  const receipt=fund.debit>0&&other.credit>0&&fx.type(other.account)==='REVENUE';
+  const payment=fund.credit>0&&other.debit>0&&fx.type(other.account)==='EXPENSE';
+  if(!receipt&&!payment)return lines;
+  const source=lines.map(l=>({account_id:l.account.id,debit:l.debit,credit:l.credit,
+    line_memo:l.memo,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}));
+  const rates=source.map(l=>Number(l.fx_rate_lak));
+  if(rates.some(r=>!Number.isFinite(r)||r<=0))throw Error('Enter a positive '+currency+' valuation rate before posting.');
+  let balances={};
+  if(payment){
+    source.find(l=>l.account_id===other.account.id).book_rate_lak=other.fx_rate_lak;
+    const book=await rateSource.bookRateFor(fund.account,date,exclude);
+    if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
+    source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    balances={[fund.account.id]:{rate:book}};
+  }
+  const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
+  if(completed.errors.length)throw Error(completed.errors[0].message);
+  const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
+  return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
+    memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
+    line_date:date}));
+}
+window.completeDirectForeignJournal518=completeDirectForeignJournal518;
+
 submitJournalEntry = async function() {
   const actor=liveProfile?.id,db=ojmDb,current=()=>liveProfile?.id===actor&&ojmDb===db;if(!actor)return;
   if(liveProfile?.role!=='admin'&&!livePermission?.can_post_directly){showAppNotification('Access Denied','Direct journal posting is not enabled for this user.',true);return}
   const state=collectLiveJournalGroups();if(state.errors.length){showAppNotification('Check Entry',state.errors[0],true);return}if(state.differences.length){showAppNotification('Unbalanced Entry','Each currency must balance before posting.',true);return}
   const groups=Object.entries(state.grouped).filter(([,g])=>g.lines.length>=2);if(!groups.length){showAppNotification('Incomplete','Enter at least two balanced lines.',true);return}
+  if(groups.length===1&&!window.journalBatch1440?.hasPending()){
+    const [date,group]=groups[0],exclude=JournalModule.entries.find(l=>l.id===JournalModule.editingEntryId)?.dbEntryId||null;
+    try{group.lines=await completeDirectForeignJournal518(group,date,exclude)}catch(error){showAppNotification('Check Valuation',error.message,true);return}
+    if(!current())return;
+  }
+  for(const [,group] of groups){
+    const withdrawal=group.lines.find(line=>line.currency!=='LAK'&&window.JournalCompletion258?.fund(line.account)&&line.credit>0&&!(Number(line.book_rate_lak)>0));
+    if(withdrawal){showAppNotification('Check Valuation','The '+withdrawal.currency+' fund carrying rate is unavailable. Use Generate to complete this journal after loading its recorded balance.',true);return}
+  }
   if(JournalModule.editingEntryId){
     if(groups.length!==1){showAppNotification('One Date Required','An edited entry must remain a single balanced transaction date.',true);return}
     const [date,g]=groups[0],oldLines=JournalModule.entries.filter(row=>row.id===JournalModule.editingEntryId);

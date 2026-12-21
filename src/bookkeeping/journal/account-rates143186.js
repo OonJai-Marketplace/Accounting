@@ -54,7 +54,7 @@ function renderCard(card){
   if(!offline())void fetchSnapshot(date,source.exclude);
   return '<tr><td>'+esc(a.code+' — '+a.name)+'<small>'+esc(currency+' · '+(date?formatAppDate(date):'Choose date'))+'</small></td><td>'+esc(fmt(fx))+'</td><td>'+esc(book==null?'Uses ER':fmt(book))+'</td><td><strong>'+esc(fmt(rate))+'</strong></td><td class="'+(diff!=null&&Math.abs(diff)>0.00000001?'rate-different143186':'')+'">'+esc(diff==null?'—':Math.abs(diff)<0.00000001?'Matches':(diff>0?'+':'')+fmt(diff))+'</td></tr><tr class="rate-source143186"><td colspan="5">'+esc(detail)+'</td></tr>';
  }).join('');
- const html='<div class="rate-review-title143186"><strong>Account book rate · LAK per foreign unit</strong><button type="button" class="je-btn je-btn-secondary" data-refresh-rates>Refresh averages</button></div><small>ER = exchange rate · VR = valuation rate · BR = book rate</small><div class="rate-review-scroll143186"><table class="valuation-columns"><thead><tr><th>Account / date</th><th title="Entered exchange rate">ER</th><th title="Entered book rate">Entered BR</th><th title="Book rate from the account balance">Account BR</th><th>Difference</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+ const html='<div class="rate-review-title143186"><strong>Account book rate · LAK per foreign unit</strong><button type="button" class="je-btn je-btn-secondary" data-refresh-rates>Refresh averages</button></div><small>ER = exchange rate · VR = valuation rate · BR = book rate</small><div class="rate-review-scroll143186"><table class="valuation-columns"><thead><tr><th>Account / date</th><th title="Entered exchange rate">ER</th><th title="Book rate saved with this journal, calculated from the transaction and carrying balance">Journal BR</th><th title="Book rate from the account balance">Account BR</th><th>Difference</th></tr></thead><tbody>'+body+'</tbody></table></div>';
  if(host._html!==html){host.innerHTML=html;host._html=html;host.querySelector('[data-refresh-rates]').onclick=async()=>{const button=host.querySelector('button');button.disabled=true;await Promise.all(rows.map(r=>fetchSnapshot(r.date,source.exclude,true)));renderCard(card);button.disabled=false;};}
 }
 
@@ -90,6 +90,11 @@ function effectiveAverage(account,date,exclude,staffSettlement=false){
  if(device.pending||!saved)return staffSettlement?recordedRate(account,device.quantity,device.value,device.rate):device.rate;
  if(staffSettlement)return recordedRate(account,saved.foreign_balance,saved.lak_carrying_value,saved.average_rate);
  return valid(Number(saved.average_rate))?Number(saved.average_rate):null;
+}
+function automaticBookRate518(account,debit,credit,transactionRate,average){
+ const type=account.account_type||account.baseType||account.type;
+ const existingBalance=type==='LIABILITY'&&debit>0||type==='ASSET'&&credit>0||/^12[12]\d$/.test(String(account.code))&&debit>0;
+ return existingBalance?average:transactionRate;
 }
 async function bookRateFor(account,date,exclude=null,staffSettlement=false){
  const ownerId=session(),db=client;
@@ -142,8 +147,11 @@ function syncLineRates(card){
   const inherited=active&&!JournalModule.editingEntryId&&!row.dataset.savedRate291&&!row.dataset.fxRate14383?entered.get(date+'|'+account.currency):null;
   if(valid(inherited))row.dataset.inheritedFx294=String(inherited);else delete row.dataset.inheritedFx294;
   if(active&&state.automatic){
-   const avg=date?effectiveAverage(account,date,exclude):null;
-   if(valid(avg)){state.autoValue=String(avg);row.dataset.bookRate14383=state.autoValue;row.dataset.averageBookRate='1';}
+   // New receipts, revenue and expenses enter at the dated valuation rate.
+   // Only a release of an existing monetary balance uses its old carrying rate.
+   const debit=num(row.querySelector('.je-line-dr')?.value),credit=num(row.querySelector('.je-line-cr')?.value);
+   const value=automaticBookRate518(account,debit,credit,JournalFX14383.lineRate(row,account.currency),date?effectiveAverage(account,date,exclude):null);
+   if(valid(value)){state.autoValue=String(value);row.dataset.bookRate14383=state.autoValue;row.dataset.averageBookRate='1';}
    else{state.autoValue=null;delete row.dataset.bookRate14383;delete row.dataset.averageBookRate;}
   }
   for(const [field,label] of rateFields){

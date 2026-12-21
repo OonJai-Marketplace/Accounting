@@ -13,7 +13,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
  });
  const notice=page.locator('#journalEntry98 > .account-rate-review143186');await notice.waitFor({state:'visible'});await page.waitForFunction(()=>document.querySelector('#journalEntry98 > .account-rate-review143186').textContent.includes('Database checked'));
  const text=await notice.innerText();assert.match(text,/22,000/);assert.match(text,/23,000/);assert.match(text,/Matches/);
- const bookFields=page.locator('#jeLinesBody input[aria-label="Book rate"]:visible');assert.deepEqual(await bookFields.evaluateAll(els=>els.map(el=>el.value)),['22,000','23,000']);
+ const bookFields=page.locator('#jeLinesBody input[aria-label="Book rate"]:visible');assert.deepEqual(await bookFields.evaluateAll(els=>els.map(el=>el.value)),['22,500','23,000']);
  const local=await page.evaluate(()=>AccountRates143186.local(AccountingStore.accounts[0],rateTestDate,null));assert.equal(local.rate,23500,'weighted balance ratio, not mean of rates');
  const original=await page.locator('#jeLinesBody input[aria-label="Exchange rate"]:visible').first().inputValue();assert.equal(original,'22,500');
  const checks=await page.evaluate(async()=>{const rows=[{account_id:'usd-a',currency:'USD',posting_date:rateTestDate,fx_rate_lak:22500}];await AccountRates143186.checkReview(rows,AccountingStore.accounts);return true});assert.equal(checks,true);
