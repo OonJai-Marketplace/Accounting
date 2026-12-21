@@ -549,6 +549,18 @@ async function deliver(id){
 }
 function deliveryMessage(id,label){const j=ownRows().find(j=>j.id===id);return j?.status==='saved'?label+' saved to Supabase.':label+' retained on this device · Pending connection. It will send automatically when connected.';}
 function requestSync(){window.idleSync14341?.request();}
+// Compare the fields the person actually entered. A successful post can refresh
+// balances or validation state before payloads() is called again; those derived
+// changes must not leave an already posted journal in the editor.
+function entryFields(){const editor=document.getElementById('journalEntry98');return JSON.stringify({
+ date:document.getElementById('jeTransDate')?.value,memo:document.getElementById('jeGeneralMemo')?.value,
+ multiple:document.getElementById('jeMultipleDates')?.checked,mode:window.entry1430?.mode,
+ document:document.getElementById('journalDocumentRef')?.value,voucher:document.getElementById('jeVoucher14299')?.value,
+ rates:[...editor.querySelectorAll('input[data-fx-rate14383]')].map(input=>[input.dataset.fxRate14383,input.value]),
+ rows:[...editor.querySelectorAll('#jeLinesBody tr')].map(row=>({account:row.querySelector('.je-line-acc')?.value,
+  memo:row.querySelector('.je-line-memo')?.value,debit:row.querySelector('.je-line-dr')?.value,
+  date:row.querySelector('.je-line-date')?.value,rate:row.dataset.explicitFx291?row.dataset.fxRate14383:null,
+  credits:[...row.querySelectorAll('.je-line-cr')].map(input=>[input.dataset.currency,input.value])}))});}
 function payloads(doc=window.vouchers14299?.readDocument?.(true)){const invalid=document.querySelector('#journalEntry98 .account-search1428:invalid');if(invalid)throw Error('Choose a valid account before posting.');if(window.entry1430?.mode==='single'){entry1430.sync();const error=document.getElementById('simpleRows1430')?.parentElement?.dataset.error;if(error)throw Error(error);}const state=collectLiveJournalGroups();if(state.errors.length)throw Error(state.errors[0]);if(state.differences.length)throw Error('Each currency must balance before posting.');const memo=document.getElementById('jeGeneralMemo').value.trim();if(!memo)throw Error('Enter a general description.');const groups=Object.entries(state.grouped).filter(([,g])=>g.lines.length);if(!groups.length||groups.length>100)throw Error('Provide 1 to 100 posting dates.');return groups.map(([date,g])=>{if(g.lines.length<2||g.lines.some(l=>!l.account?.id))throw Error('Every date needs at least two valid balanced lines.');if(PeriodReview.status(date.slice(0,7))!=='open')throw Error('Only open periods can be saved here.');return {...(doc?.slip?{p_cash_slip_ref:doc.slip}:{}),p_transaction_date:date,p_memo:memo,p_prefix:String(ApplicationSettings.accounting?.journalPrefix||businessInitials()||'OJM').trim(),p_digits:Math.max(3,Math.min(9,Number(ApplicationSettings.accounting?.journalDigits)||6)),p_lines:g.lines.map(l=>({line_date:l.line_date||date,account_id:l.account.id,description:l.memo,currency_code:l.currency,debit:Number(l.debit||0),credit:Number(l.credit||0),fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}))}})}
 async function completedPayloads518(entries,exclude=null){
  const chart=AccountingStore.accounts||[],byId=new Map(chart.map(a=>[String(a.id),a]));
@@ -604,7 +616,7 @@ function ready(){
  const saved=canonical(entries),payload={p_request_key:budgetKey||crypto.randomUUID(),...(entries.length===1?entries[0]:{p_entries:entries})};
  const voucher=document.getElementById('jeVoucher14299')?.value;
  if(voucher&&entries.length!==1)throw Error('Use one date when linking a voucher.');
- const editor=document.getElementById('journalEntry98');
+ const editor=document.getElementById('journalEntry98'),originalFields=entryFields();
  let edited=false;
  const onEdit=event=>{if(event.isTrusted)edited=true;};
  editor.addEventListener('input',onEdit,true);
@@ -629,7 +641,10 @@ function ready(){
     }
    }
   }catch{}
-  if(same)clearJournalEntry();
+  // The payload comparison can fail after a confirmed post because refreshed
+  // rates or period validation changed. Clear if the entered fields still match
+  // and no actual input occurred while the request was in flight.
+  if(!edited&&editor.isConnected&&(same||entryFields()===originalFields))clearJournalEntry();
  }finally{foreground.delete(payload.p_request_key);editor.removeEventListener('input',onEdit,true);editor.removeEventListener('change',onEdit,true);}
  window.JournalUndo143103?.reset();paintJournal();
  showCenterStatus(deliveryMessage(payload.p_request_key,'Entry'));

@@ -40,6 +40,13 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
  await context.setOffline(false);await page.evaluate(()=>bookkeepingDelivery516.resume('online'));
  assert.equal(changes.length,2);assert.equal(changes[1].p_kind,'void');assert.equal(await page.evaluate(()=>journalDurable14385.pending()[0].status),'saved');
  console.log('PASS offline void resumes automatically, after its confirmed edit');
+ await prepare('Confirmed while validation refreshed');hold=new Promise(r=>release=r);
+ const refreshing=page.evaluate(()=>submitJournalEntry());await page.waitForFunction(()=>journalDurable14385.pending().some(j=>j.entries[0].memo==='Confirmed while validation refreshed'&&j.status==='saving'));
+ await page.evaluate(()=>{const month=appLocalDate().slice(0,7);PeriodReview.periods[month]={status:'closed'};});
+ release();hold=null;await refreshing;
+ assert.equal(await page.locator('#jeGeneralMemo').inputValue(),'','confirmed entry clears even if revalidating the payload would now fail');
+ await page.evaluate(()=>{delete PeriodReview.periods[appLocalDate().slice(0,7)]});
+ console.log('PASS confirmed post clears unchanged input after validation refresh');
  await prepare('Lost acknowledgement');lose=true;await page.evaluate(()=>submitJournalEntry());
  const uncertain=await page.evaluate(()=>journalDurable14385.pending().find(j=>j.status==='uncertain').id);const committed=receipts.size;
  await page.evaluate(()=>bookkeepingDelivery516.resume('foreground'));

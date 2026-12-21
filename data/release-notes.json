@@ -1,6 +1,6 @@
 {
-  "version": "143.520",
+  "version": "143.521",
   "changes": [
-    "Leave balance management shows recorded extension months and expiry, lets an administrator extend expired carryover again, and saves one employee while continuing to another. Confirmation dialogs stay above HR windows."
+    "Post Entry now clears an unchanged journal form after a confirmed save, even when background validation or derived values refresh. A new draft or changed supporting reference remains protected."
   ]
 }
