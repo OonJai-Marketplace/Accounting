@@ -1,1 +1,1 @@
-{"version": "143.519", "changes": ["Currency exchange journals show one foreign FX bridge at the recorded carrying rate; the canceling actual-rate bridge pair is removed. Existing posted journals are unchanged."]}
+{"version": "143.520", "changes": ["Leave balance management shows recorded extension months and expiry, lets an administrator extend expired carryover again, and saves one employee while continuing to another. Confirmation dialogs stay above HR windows."]}

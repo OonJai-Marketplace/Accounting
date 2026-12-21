@@ -158,10 +158,10 @@ function manageLeaveBalance(){
  const staff=orderedEmployees82().filter(e=>e.data.active!==false&&!e.data.archived);
  if(!admin()||!staff.length)return;
  const ledger=window.vacationLedger,today=M.today(),labels=ledger.types;
- let row=staff[0],mode='grant',years=[];
+ let row=staff[0],mode='grant',years=[],continueSaving=false;
  const body=select82('Employee','employeeId',row.id,staff.map(e=>[e.id,e.data.name]))+
   '<div class="leave-mode489" role="group" aria-label="Balance action"><button type="button" data-mode="grant">Add leave days</button><button type="button" data-mode="extension">Extend earned vacation</button></div>'+
-  '<div class="leave-entry489" data-entry></div><div class="leave-preview489" role="status" data-preview></div>'+
+  '<div class="leave-entry489" data-entry></div><div class="leave-preview489" role="status" data-preview></div><p class="leave-saved489" role="status" data-saved></p>'+
   field82('Approval reference or note (optional)','note','','text','maxlength="250"')+
   '<details class="leave-history489"><summary>Balance approvals</summary><div data-history></div></details>';
  const box=dialog('Manage leave balance',body,async form=>{
@@ -169,12 +169,18 @@ function manageLeaveBalance(){
    const f=form.elements,ref=f.note.value.trim(),approvedOn=M.today();
    const input=mode==='grant'?{kind:mode,type:f.type.value,days:f.days.valueAsNumber,from:f.from.value,until:f.until.value}:
     {kind:mode,anniversary:f.year.value,effective:f.effective.value,months:f.months.valueAsNumber,...(f.priorUnused&&!f.priorUnused.disabled?{priorUnused:f.priorUnused.valueAsNumber}:{})};
-   const approval={...ledger.approval(row,input,approvedOn),id:crypto.randomUUID(),by:liveProfile.id,note:ref};
+   const earlier=mode==='extension'?[...(row.data.leaveBalanceApprovals||[])].reverse().find(x=>x.kind==='extension'&&x.anniversary===input.anniversary):null;
+   const approval={...ledger.approval(row,input,approvedOn),id:crypto.randomUUID(),by:liveProfile.id,note:ref,...(earlier?{replaces:earlier.id}: {})};
    const saved=await saveEmployeeChange(row,{...row.data,leaveBalanceApprovals:[...(row.data.leaveBalanceApprovals||[]),approval]});
-   renderLeave();showCenterStatus(saved._pending14333?'Leave balance saved on this device. Database confirmation is pending.':'Leave balance saved for '+row.data.name+'.');
+   const name=row.data.name;row=employee(row.id);renderLeave();
+   if(continueSaving){box.querySelector('[data-saved]').textContent=saved._pending14333?name+': saved on this device; database confirmation is pending.':name+': saved. Choose another employee or continue editing.';paint();return false;}
+   showCenterStatus(saved._pending14333?'Leave balance saved on this device. Database confirmation is pending.':'Leave balance saved for '+name+'.');
  });
  box.classList.add('leave-balance489');
  const form=box.querySelector('form'),panel=box.querySelector('[data-entry]'),preview=box.querySelector('[data-preview]'),save=box.querySelector('[type=submit]');
+ const continueButton=document.createElement('button');continueButton.type='button';continueButton.className='je-btn je-btn-secondary';continueButton.dataset.saveContinue='';continueButton.textContent='Save employee & continue';save.before(continueButton);
+ continueButton.onclick=()=>{continueSaving=true;form.requestSubmit()};
+ save.onclick=()=>{continueSaving=false};
  const fmt=n=>leaveDaysText466(n),date=value=>formatAppDate(value),option=(value,title)=>'<option value="'+esc(value)+'">'+esc(title)+'</option>';
  function updatePreview(){
    const f=form.elements;let message='';
@@ -189,7 +195,9 @@ function manageLeaveBalance(){
        f.priorUnused.closest('label').hidden=!year.needsConfirmation;
        f.priorUnused.disabled=!year.needsConfirmation;
        f.priorUnused.max=year.needsConfirmation?String(year.annual):'';
+       const prior=[...(row.data.leaveBalanceApprovals||[])].reverse().find(x=>x.kind==='extension'&&x.anniversary===year.end);
        message=year.needsConfirmation?'Confirm unused days for '+date(year.end)+'. '+(year.remaining!=null?'Remaining against allowance: '+fmt(year.remaining)+'. ':'')+(year.cached!=null?'Historical availability: '+fmt(year.cached)+'.':''):fmt(year.amount)+' unused earned days at the '+date(year.end)+' anniversary';
+       if(prior)message+=' · Recorded validity: '+prior.months+' months, through '+date(M.addDays(ledger.addMonths(year.end,prior.months),-1))+(ledger.addMonths(year.end,prior.months)<=today?' (expired)':'')+'. A new approval replaces this validity.';
        if(Number.isSafeInteger(months)&&months>0&&months<=1200)message+=' · Last day to use them: '+date(M.addDays(ledger.addMonths(year.end,months),-1));}
    }
    preview.textContent=message;
@@ -209,6 +217,7 @@ function manageLeaveBalance(){
        field82('Months after anniversary','months','','number','min="1" step="1" required')+
        field82('Extension effective from','effective',years[0].end,'date','required min="'+years[0].end+'" max="'+today+'"')+
        field82('Verified unused days at year-end','priorUnused','','number','min="0.001" step="0.001" required');
+     syncExtensionYear();
    }
    const oldHint=box.querySelector('.leave-eligibility489');if(oldHint)oldHint.remove();
    if(!years.length){
@@ -224,15 +233,16 @@ function manageLeaveBalance(){
    if(!entries.length)history.textContent='No balance approvals recorded.';
    for(const x of entries){
      const line=document.createElement('div'),label=document.createElement('strong'),detail=document.createElement('span');
-     label.textContent=x.kind==='grant'?labels[x.type]+' · +'+fmt(x.days)+' days':'Vacation extension · '+x.months+' months';
+     label.textContent=x.kind==='grant'?labels[x.type]+' · +'+fmt(x.days)+' days':'Vacation extension · '+x.months+' months'+(x.replaces?' (updated)':'');
      detail.textContent=x.kind==='grant'?date(x.from)+' – '+date(x.until):'Effective '+date(x.effective||x.approvedOn)+' · Use through '+date(M.addDays(ledger.addMonths(x.anniversary,x.months),-1));
      line.append(label,detail);if(x.note){const note=document.createElement('small');note.textContent=x.note;line.append(note);}history.append(line);
    }
    updatePreview();
  }
  for(const b of box.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode){mode=b.dataset.mode;paint();}};
- form.elements.employeeId.onchange=()=>{row=employee(form.elements.employeeId.value);mode='grant';form.elements.note.value='';paint();};
- panel.addEventListener('input',event=>{if(event.target.name==='year'){form.elements.priorUnused.value='';form.elements.effective.min=event.target.value;form.elements.effective.value=event.target.value;}if(mode==='grant')form.elements.until.min=form.elements.from.value;updatePreview();});
+ form.elements.employeeId.onchange=()=>{row=employee(form.elements.employeeId.value);mode='grant';form.elements.note.value='';box.querySelector('[data-saved]').textContent='';paint();};
+ function syncExtensionYear(){const end=form.elements.year.value,prior=[...(row.data.leaveBalanceApprovals||[])].reverse().find(x=>x.kind==='extension'&&x.anniversary===end);form.elements.months.value=prior?.months||'';form.elements.priorUnused.value=prior?.priorUnused||'';form.elements.effective.min=end;form.elements.effective.value=end;}
+ panel.addEventListener('input',event=>{if(event.target.name==='year')syncExtensionYear();if(mode==='grant')form.elements.until.min=form.elements.from.value;updatePreview();});
  paint();
 }
 

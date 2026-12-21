@@ -810,7 +810,7 @@ let queued=false;new MutationObserver(records=>{if(queued||!records.some(r=>r.ta
 /* Shared dialogs, navigation, safe record actions and contract-date leave accrual. */
 (function(){'use strict';
 const esc=v=>escapeHtml(String(v??''));
-function modal(title,html,buttons=[{label:'Close',value:false}],wide=false){return new Promise(resolve=>{const prior=document.activeElement,root=document.createElement('div');root.className='ui-overlay108';root.innerHTML=`<section class="ui-dialog108 ${wide?'wide':''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h3>${esc(title)}</h3><button type="button" data-dismiss aria-label="Close">×</button></header><div class="ui-body108">${html}</div><footer></footer></section>`;const done=value=>{root.remove();prior?.isConnected&&prior.focus?.();resolve(value)};root.querySelector('[data-dismiss]').onclick=()=>done(false);buttons.filter(item=>!(/^(close|done)$/i.test(item.label)&&item.value===false)).forEach(item=>{const b=document.createElement('button');b.type='button';b.textContent=item.label;b.className=item.primary?'primary108':item.danger?'danger108':'';b.onclick=()=>done(item.value);root.querySelector('footer').append(b)});root.addEventListener('pointerdown',e=>{if(e.target===root)done(false)});root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();done(false)}if(e.key==='Tab'){const list=[...root.querySelectorAll('button,input,select,textarea,a[href]')].filter(n=>!n.disabled&&n.getClientRects().length);const a=list[0],z=list.at(-1);if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});document.body.append(root);(root.querySelector('footer button')||root.querySelector('[data-dismiss]'))?.focus();root.resolve108=done})}
+function modal(title,html,buttons=[{label:'Close',value:false}],wide=false){return new Promise(resolve=>{const prior=document.activeElement,root=document.createElement('dialog');root.className='ui-overlay108';root.setAttribute('aria-label',title);root.innerHTML=`<section class="ui-dialog108 ${wide?'wide':''}"><header><h3>${esc(title)}</h3><button type="button" data-dismiss aria-label="Close">×</button></header><div class="ui-body108">${html}</div><footer></footer></section>`;let finished=false;const done=value=>{if(finished)return;finished=true;root.close();root.remove();prior?.isConnected&&prior.focus?.();resolve(value)};root.querySelector('[data-dismiss]').onclick=()=>done(false);buttons.filter(item=>!(/^(close|done)$/i.test(item.label)&&item.value===false)).forEach(item=>{const b=document.createElement('button');b.type='button';b.textContent=item.label;b.className=item.primary?'primary108':item.danger?'danger108':'';b.onclick=()=>done(item.value);root.querySelector('footer').append(b)});root.addEventListener('pointerdown',e=>{if(e.target===root)done(false)});root.addEventListener('cancel',e=>{e.preventDefault();done(false)});root.addEventListener('keydown',e=>{if(e.key==='Tab'){const list=[...root.querySelectorAll('button,input,select,textarea,a[href]')].filter(n=>!n.disabled&&n.getClientRects().length);const a=list[0],z=list.at(-1);if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});document.body.append(root);root.showModal();(root.querySelector('footer button')||root.querySelector('[data-dismiss]'))?.focus();root.resolve108=done})}
 window.ui108={modal,confirm:(title,message)=>modal(title,`<p>${esc(message)}</p>`,[{label:'Cancel',value:false},{label:'Delete',value:true,danger:true}]),esc};
 // Annual vacation is earned on each completed service month. Each year's
 // entitlement has its own expiry, so unused grace never becomes new accrual.
@@ -865,7 +865,11 @@ window.vacationLedger = (() => {
     for(const grant of grants)if(grant.from<=through){
       event(grant.from).manual.push({grantId:grant.id,expiry:HRCalendarModel14306.addDays(grant.until,1),amount:grant.days,restricted:options.type==='sick'&&grant.type==='minorSick'});
     }
-    for(const extension of extensions){
+    // A later approval for the same service year replaces the earlier validity.
+    // Keep the earlier approval in the employee record for the audit trail.
+    const latestExtensions=new Map();
+    for(const extension of extensions)latestExtensions.set(extension.anniversary,extension);
+    for(const extension of latestExtensions.values()){
       const effective=extension.effective||extension.approvedOn;
       if(effective<=through)event(effective).extensions.push(extension);
     }
@@ -1102,7 +1106,8 @@ const showEntry=window.showJournalEntry98;window.showJournalEntry98=function(sho
 const sw=switchTab;window.switchTab=function(...args){const out=sw.apply(this,args);document.body.classList.toggle('document-work108',args[0]==='document-editor105');polish();return out};
 function ready(){searchInstall();const brand=document.querySelector('.sidebar-brand');if(brand&&!(()=>{try{return localStorage.getItem('ojm_company_logo101')}catch{return null}})()){const monogram=document.createElement('span');monogram.className='brand-monogram108';monogram.textContent='OJ';monogram.setAttribute('aria-hidden','true');brand.prepend(monogram)}const footer=document.createElement('div');footer.className='sidebar-quote108';footer.textContent='Count with care. Serve with heart.';document.getElementById('appSidebar')?.append(footer);polish();let queued=false;new MutationObserver(rs=>{if(!rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))return;if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;polish()})}).observe(document.querySelector('.workspace-scroll')||document.body,{childList:true,subtree:true})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
-})();
+})()
+;
 
 ;
 /* scripts/refinements-v109.js */
