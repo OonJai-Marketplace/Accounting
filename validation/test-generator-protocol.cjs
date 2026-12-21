@@ -37,7 +37,7 @@ rows.find(l=>l.stage==='Exchange'&&l.account_id==='1010').debit=1125000;
 const compound=calculate(rows);
 assert.equal(sum(compound,'5419'),-50000);
 assert.equal(sum(compound,'3023'),-2200000);
-assert.equal(compound.filter(l=>l.stage==='Exchange'&&l.account_id==='9011').length,3);
+assert.equal(compound.filter(l=>l.stage==='Exchange'&&l.account_id==='9011').length,1);
 rows.find(l=>l.stage==='Exchange'&&l.account_id==='1041').credit=101;
 assert(G.complete({chart,rows,rates:{USD:22000},balances:{'1041':{quantity:100,rate:21000}}}).errors.length);
 rows=layout('mapping-9321-USD');rows[0].debit=10;rows[0].book_rate_lak=21500;rows[1].book_rate_lak=21500;

@@ -332,18 +332,22 @@ function completePart(input){
    !rows.some(l=>l.a&&reg.isBridge(l.a)&&!l.generated&&(l.debit||l.credit));
  let bridgeValue=0;
  if(exchange){
-  // Show the exchange itself, then the release of the fund at its carrying
-  // value. Netting these before display hides the evidence for realized FX.
+  // One foreign bridge at the fund's carrying value is enough. The LAK fund
+  // line retains the actual proceeds, while 5419 records their difference.
+  // An actual-rate debit and credit on the same bridge cancel exactly and
+  // only add two confusing rows to the posted journal.
+  let localBridge=0;
   for(const l of cash){
    const n=signed(l),value=l.c==='LAK'?n:econ.get(l),actual=Math.abs(value/n);
    const roundedLeg=roundingValue&&l===incoming.find(x=>x.c==='LAK');
-   add(reg.bridge(l.c),-n-(roundedLeg?roundingValue:0),'Currency exchanged · actual proceeds',actual,actual);
-   if(l.c!=='LAK'&&!close(value,round(n*l.book))){
+   if(l.c==='LAK')localBridge=round(localBridge-n-(roundedLeg?roundingValue:0));
+   else if(!close(value,round(n*l.book))){
     add(reg.bridge(l.c),-n,'Release at recorded carrying value',l.book,l.book);
-    add(reg.bridge(l.c),n,'Clear at actual exchange value',actual,actual);
     bridgeValue=round(bridgeValue+value-round(n*l.book));
-   }
+   }else add(reg.bridge(l.c),-n-(roundedLeg?roundingValue:0),'Currency exchanged · actual proceeds',actual,actual);
   }
+  if(localBridge||bridgeValue)add(reg.bridge('LAK'),round(localBridge-bridgeValue),'Exchange / settlement · LAK valuation');
+  bridgeValue=0;
  }else if(sameCurrencySettlement){
   const staffLine=settled[0],payment=out[0],quantity=payment.credit;
   const difference=round(round(quantity*payment.book)-round(staffLine.debit*staffLine.book));

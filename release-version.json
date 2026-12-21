@@ -1,1 +1,1 @@
-{"version": "143.518", "changes": ["USD receipts use the entered valuation rate for new funds and income. USD bank payments calculate their carrying rate and exchange difference automatically, while showing BR for review.", "Leave request printing uses smaller, readable text and a compact title, with clear blank space for the page header and footer."]}
+{"version": "143.519", "changes": ["Currency exchange journals show one foreign FX bridge at the recorded carrying rate; the canceling actual-rate bridge pair is removed. Existing posted journals are unchanged."]}
