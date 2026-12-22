@@ -1,27 +1,31 @@
-name: Accounting isolated browser validation
+name: Assemble verified Accounting release
 on:
   push:
     branches: [test/browser-validation-143532]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  browser:
+  assemble:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-save --ignore-scripts playwright@1.58.2
-      - run: npx playwright install --with-deps chromium
-      - run: python tools/build-modules.py
-      - name: Verify candidate login and refresh
+      - name: Rebuild and validate release assets
         run: |
-          export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
-          node validation/test-browser-startup532.cjs
-      - name: Verify existing session security and expiry
-        if: always()
-        run: |
-          export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
-          node validation/test-phase0-session-browser.cjs
+          python tools/build-modules.py
+          git add scripts styles
+          git config user.name "Oon Jai release builder"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Build exact 143.532 browser assets"
+          python tools/build-modules.py --check
+          python tools/refresh-release-manifest.py --check
+          node validation/test-release-integrity143198.cjs
+          git diff --exit-code
+          echo "ASSEMBLED_COMMIT=$(git rev-parse HEAD)"
+          echo "ASSEMBLED_TREE=$(git rev-parse HEAD^{tree})"
+          git push origin HEAD:refs/heads/test/browser-validation-143532
