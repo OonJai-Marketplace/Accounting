@@ -65,6 +65,7 @@ function download(item){
  try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
 function action(f){
+ if(f.kind==='journal'&&window.journalDurable14385?.canCancel(f.id))return ['Retry reviewed journal edit',()=>window.journalDurable14385.retryReviewed(f.id)];
  if(f.kind==='plan')return ['Review / retry saved posting',()=>window.UpcomingPlans280.retryPost(f.id)];
  if(f.kind==='cleanup'&&f.job?.status==='synced'&&f.job.row)return ['Verify device copy',()=>window.localFirst14333.verifyCleanup(f.id)];
  if(f.repair==='recheck')return ['Recheck this save',()=>window.syncRecords284.retry(f.id,{reviewed:true})];
@@ -142,11 +143,14 @@ function render(){const host=$('maintenanceSync14332');if(!host||!host.closest('
  const who=liveProfile?.id||'';
  let controls=host.querySelector('[data-sync-tools14351]');if(!controls){controls=document.createElement('div');controls.dataset.syncTools14351='';controls.className='maintenance-actions14324';controls.innerHTML='<span data-sync-groups></span><button type="button" data-backup>Download Recovery Backup</button><button type="button" data-restore>Restore Recovery Backup</button><button type="button" data-cleanup>Clean Up Synchronized Backups</button><button type="button" data-result>Latest Sync Result</button><p role="status"></p>';const heading=document.createElement('h3');heading.textContent='Sync Station';host.prepend(heading,controls);controls.querySelector('[data-backup]').onclick=()=>syncRecovery14351.open('export');controls.querySelector('[data-restore]').onclick=()=>syncRecovery14351.open('import');controls.querySelector('[data-cleanup]').onclick=async()=>{try{const r=await syncRecovery14351.cleanup();controls.querySelector('p').textContent=r.message;render()}catch(e){controls.querySelector('p').textContent=e.message}};controls.querySelector('[data-result]').onclick=()=>idleSync14341.show(true);}if(controls.dataset.actor!==who){controls.dataset.actor=who;controls.querySelector('p').textContent='';}groupButtons(controls);controls.querySelector('[data-result]').hidden=false;const resultButton=controls.querySelector('[data-result]');if(resultButton.textContent!=='Sync summary')resultButton.textContent='Sync summary';
  let content=host.querySelector('[data-sync-content14335]');if(!content){content=document.createElement('div');content.dataset.syncContent14335='';host.append(content);}
- const markup=(selectedItems.length?'':'<p>No sync items to review on this device for the selected month.</p>')+
+ const automatic=window.offline14239?.onlineFirst?.()?window.bookkeepingDelivery516?.retryStatus?.():null;
+ const syncMode=automatic?'<div class="maintenance-actions14324"><label><input type="checkbox" data-auto-mode530 '+(automatic.enabled?'checked':'')+'> Automatic sync when connected</label><button type="button" data-manual-sync530 '+(automatic.running||window.idleSync14341?.running?'disabled':'')+'>Sync now</button><span role="status">'+esc(!automatic.enabled?'Manual sync only':automatic.paused?'Automatic retries stopped after 7 attempts. Saved items remain below.':automatic.running?'Automatic sync · '+automatic.attempts+' / 7':automatic.scheduled?'Retry scheduled · '+automatic.attempts+' / 7 used':'Automatic sync enabled')+'</span></div>':'';
+ const markup=syncMode+(selectedItems.length?'':'<p>No sync items to review on this device for the selected month.</p>')+
  items.map(findingCard).join('')+confirmationNotice(confirmed)+
  ((window.idleSync14341?.history()||[]).length?'<details open><summary>Unresolved sync problems</summary>'+window.idleSync14341.history().map(s=>'<p>'+esc(formatAppDate(s.started,true))+' · '+esc(s.result||s.stage)+' · '+esc(s.remaining||0)+' remaining</p>').join('')+'</details>':'')+
  (duplicates.length?'<h4>Possible duplicate journal entries</h4><p>Same date, description, accounts and amounts. Review each pair in Transaction History; equal entries can be legitimate.</p>'+duplicates.map(ids=>'<p class="sync-duplicate14332">Entry IDs: '+ids.map(esc).join(' · ')+'</p>').join(''):'');
  if(content.dataset.render14335===markup&&content.dataset.actor===who)return;content.dataset.actor=who;content.dataset.render14335=markup;content.innerHTML=markup;
+ const mode=content.querySelector('[data-auto-mode530]');if(mode)mode.onchange=()=>{window.bookkeepingDelivery516.setEnabled(mode.checked);render()};const sync=content.querySelector('[data-manual-sync530]');if(sync)sync.onclick=()=>window.idleSync14341.syncNow();
  const dismiss=content.querySelector('[data-dismiss-confirmed]');
  if(dismiss)dismiss.onclick=()=>{
   if(liveProfile?.id!==who)return;

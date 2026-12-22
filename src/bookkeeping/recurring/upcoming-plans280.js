@@ -207,11 +207,11 @@ function ready(){
  const submit=window.submitJournalEntry;window.submitJournalEntry=function(...args){try{if(pending())return submitPrepared();}catch(e){fail(e);return;}return submit.apply(this,args);};
  const switching=window.switchTab;window.switchTab=function(id,...args){const value=switching.call(this,id,...args);if(id==='transactions-recurring')void load();if(id==='journal')banner();return value;};
  const status=()=>{if(state.owner&&state.owner!==actor()){state={owner:'',client:null,rows:[],loaded:false,error:''};close();render();}if(!actor()||window.deviceVault14334&&!deviceVault14334.unlocked){close();$('preparedPlan280')?.remove();}else banner();};
- for(const event of ['session-online14333','page113'])window.addEventListener(event,()=>{status();if(admin()&&($('transactions-recurring')?.classList.contains('active')||event==='session-online14333'))void load();});
+ for(const event of ['session-online14333','page113'])window.addEventListener(event,()=>{status();if(admin()&&($('transactions-recurring')?.classList.contains('active')||event==='session-online14333'&&!window.startup14257?.onDemand?.()))void load();});
  if($('loginGate'))new MutationObserver(status).observe($('loginGate'),{attributes:true,attributeFilter:['class']});
  window.addEventListener('period-finished280',()=>{if(admin())void (async()=>{const c=context();await load(true);c.check();await loadJournalFromSupabase();})().catch(fail);});
- render();banner();if(admin())void load();
+ render();banner();if(admin()&&(!window.startup14257?.onDemand?.()||$('transactions-recurring')?.classList.contains('active')))void load();
 }
-window.UpcomingPlans280={findings,retryPost,resumePending,replacesSchedule:no=>state.owner===actor()&&state.client===ojmDb&&state.rows.some(p=>(p.definition.replaces_schedules||[]).includes(no)),saveAs:showSaveAs,openSave,load,open,prepare,notices,capture,render};
+window.UpcomingPlans280={async hasPending(){if(!admin()||window.workspaceRequest138?.target)return false;const c=context();const j=JSON.parse(localStorage.getItem(saveKey())||'null');return !!(j&&j.owner===actor()&&!j.blocked)||(await postJobs(c)).some(f=>['pending','uncertain'].includes(f.status));},findings,retryPost,resumePending,replacesSchedule:no=>state.owner===actor()&&state.client===ojmDb&&state.rows.some(p=>(p.definition.replaces_schedules||[]).includes(no)),saveAs:showSaveAs,openSave,load,open,prepare,notices,capture,render};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(ready,0),{once:true});else setTimeout(ready,0);
 })();

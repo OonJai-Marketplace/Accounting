@@ -8,7 +8,7 @@ const PeriodReview={selectedMonth:new Date().toISOString().slice(0,7),periods:{}
   status(month=this.selectedMonth){return this.periods[month]?.status||'open'}
 };
 function periodEntries(month=PeriodReview.selectedMonth){return JournalModule.entries.filter(entry=>String(entry.date).slice(0,7)===month)}
-function selectReviewPeriod(month){if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}
+async function selectReviewPeriod(month){const actor=liveProfile?.id,db=ojmDb;try{if(month&&window.yearWindow14333&&!yearWindow14333.covers(month+'-01',yearWindow14333.monthRange(month).to))await yearWindow14333.ensure(month+'-01',month+'-01');if(liveProfile?.id!==actor||ojmDb!==db)return;if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}catch(e){showCenterStatus(e.message,true)}}
 function setupPeriodSelector(month=PeriodReview.selectedMonth){const input=document.getElementById('periodReviewMonth105');if(input&&input.value!==month){input.value=month;input.dispatchEvent(new Event('input',{bubbles:true}))}}
 function renderPeriodReview(){
   const month=PeriodReview.selectedMonth,rows=periodEntries(month),ids=[...new Set(rows.map(row=>row.id))],findings=PeriodReview.findings.filter(item=>item.month===month),status=PeriodReview.status(month);

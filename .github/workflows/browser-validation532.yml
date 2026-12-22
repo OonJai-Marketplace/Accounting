@@ -1,0 +1,22 @@
+name: Accounting isolated browser validation
+on:
+  push:
+    branches: [test/browser-validation-143532]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: python tools/build-modules.py
+      - run: |
+          export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
+          node validation/test-browser-startup532.cjs
+          node validation/test-phase0-session-browser.cjs

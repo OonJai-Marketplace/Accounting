@@ -2,7 +2,7 @@ function historyView(id){
  const salaryHistory=id==='payroll-history', report=!salaryHistory;
  const closed=r=>(r.data.status==='finalized'||r.data.correction277)&&!r.data.isSample;
  const historyRuns=salaryHistory?Work82.runs.filter(closed):Work82.runs.filter(r=>reportBooks.closed(r.data.month));
- const requested=historyMonth14341.choose(id,historyRuns.map(r=>r.data.month));
+ const requested=historyMonth14341.choose(id,[...historyRuns.map(r=>r.data.month),...(Work82.payrollIndex14334||[]).filter(r=>salaryHistory?r.status==='finalized':reportBooks.closed(r.month)).map(r=>r.month)]);
  const selected=report&&!reportBooks.closed(requested)?reportBooks.closedMonths().at(-1)||'':requested;
  const monthRuns=historyRuns.filter(r=>r.data.month===selected);
  const query=report&&ui.search.trim().toLowerCase();

@@ -9,7 +9,7 @@ async function hydrateSupabaseSession(session) {
     // Never paint the default dashboard or a previous account during this transition.
     applyLiveRoleAccess();checkSession();
     if(typeof restoreStartup88==='function')restoreStartup88();
-    checkSession();window.releaseLogin1443?.();
+    checkSession();if(window.startup14257?.onDemand?.())document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();
     if(window.startupData1443)await startupData1443(checkSession);
     else {const referenceReady=loadReferenceDataFromSupabase();await Promise.all([referenceReady.then(()=>loadJournalFromSupabase()),loadBusinessSettingsFromSupabase(),loadSubmissionsFromSupabase(),loadProfilesFromSupabase(),loadLegalDocumentsFromSupabase()]);}
     checkSession();
@@ -23,15 +23,15 @@ async function hydrateSupabaseSession(session) {
 
 // One complete hydration per authenticated identity, including extension wrappers.
 let sessionLoad1430=null, sessionReady1430='', sessionEpoch1430=0;
-function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';}
+function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';sessionLoad1430=null;}
 function startSessionLoad1430(session){
  const id=session?.user?.id;if(window.deviceVault14334?.pending)return Promise.resolve();if(!id||passwordRecoveryMode)return Promise.resolve();
- if(sessionLoad1430){
+ if(sessionLoad1430&&sessionLoad1430.epoch===sessionEpoch1430){
   if(sessionLoad1430.id===id)return sessionLoad1430.promise;
-  return sessionLoad1430.promise.then(()=>startSessionLoad1430(session));
+  const epoch=sessionEpoch1430;return sessionLoad1430.promise.then(()=>{if(epoch===sessionEpoch1430)return startSessionLoad1430(session)});
  }
  if(sessionReady1430===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))return Promise.resolve();
- const epoch=sessionEpoch1430,job={id,promise:null};
+ const epoch=sessionEpoch1430,job={id,epoch,promise:null};
  sessionLoad1430=job;
  job.promise=Promise.resolve().then(()=>hydrateSupabaseSession(session)).then(()=>{
   if(epoch===sessionEpoch1430&&liveProfile?.id===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))sessionReady1430=id;
@@ -56,8 +56,8 @@ async function initializeSupabaseApp() {
   if(recoveryHint)showPasswordRecoveryForm('Opening the secure recovery session…');
   ojmDb.auth.onAuthStateChange((event,session)=>{
     if(event==='PASSWORD_RECOVERY'){showPasswordRecoveryForm();const button=document.querySelector('#passwordRecoveryForm [type=submit]');if(button)button.disabled=false;return}
-    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode)setTimeout(()=>startSessionLoad1430(session),0);
-    if(event==='SIGNED_OUT'){window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
+    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode){const epoch=sessionEpoch1430;setTimeout(()=>{if(epoch===sessionEpoch1430)startSessionLoad1430(session)},0);}
+    if(event==='SIGNED_OUT'){document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
   });
   // Handle custom recovery templates with token_hash as well as SDK-managed implicit/PKCE links.
   try{

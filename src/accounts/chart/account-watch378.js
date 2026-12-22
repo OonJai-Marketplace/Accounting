@@ -53,6 +53,7 @@ window.AccountWatch378=(()=>{
   let active=null;
   function close(){if(active){active.controller?.abort();active.bank?.cancel();if(active.dialog.open)active.dialog.close();active.dialog.remove();active=null;}}
   function open(rates,trigger){
+   if(active?.dialog.open){RailTools379.raise(active.dialog);active.dialog.focus();return;}
    close();const owner=session(),db=ojmDb;
    if(!owner||window.workspaceRequest138?.target)return;
    const dialog=document.createElement('dialog'),state={dialog,controller:null};active=state;
@@ -138,7 +139,7 @@ window.AccountWatch378=(()=>{
     body.querySelector('[data-save]').onclick=()=>{if(valid()&&persist({[group]:[...body.querySelectorAll(':checked')].map(n=>n.value)}))show();};
     body.querySelector('[data-cancel]').onclick=()=>{toolbar.hidden=false;body.replaceChildren(previous);};search.focus();
    }
-   root.append(dialog);dialog.showModal();RailTools379.outside(dialog,close);
+   root.append(dialog);dialog.show();RailTools379.float(dialog,dialog.querySelector('header'));
    dialog.onclose=()=>{if(active===state)close();if(trigger.isConnected)trigger.focus();};
    dialog.querySelector('.close').onclick=close;
    dialog.querySelector('[data-refresh]').onclick=show;dialog.querySelector('[data-edit]').onclick=edit;

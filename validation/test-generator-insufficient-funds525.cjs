@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+require('../src/bookkeeping/journal/completion-core258.js');
+const G=globalThis.JournalCompletion258;
+const account=(code,currency,type)=>({id:code,code,currency,type,baseType:type,name:code,isPosting:true});
+const chart=[account('1041','USD','ASSET'),account('1040','LAK','ASSET'),account('9011','USD','SYSTEM'),account('9010','LAK','SYSTEM'),account('5419','LAK','EXPENSE')];
+const rows=[{account_id:'1041',credit:150},{account_id:'1040',debit:3362850}];
+const input={date:'2026-12-22',rates:{USD:22419},chart,rows};
+const insufficient=G.complete({...input,balances:{1041:{quantity:-4.43,rate:null}}});
+assert(insufficient.errors.some(e=>e.field==='credit'&&e.message.includes('less than the 150 USD payment')));
+assert(!insufficient.errors.some(e=>e.needsBook),'Insufficient funds must not ask for a manually entered BR');
+const funded=G.complete({...input,balances:{1041:{quantity:200,rate:22406.03}}});
+assert.deepEqual(funded.errors,[]);
+assert.equal(funded.rows.find(l=>l.account_id==='1041').book_rate_lak,22406.03);
+console.log('PASS exchange uses automatic book rate with funds and identifies an insufficient USD balance');

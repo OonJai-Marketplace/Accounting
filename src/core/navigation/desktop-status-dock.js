@@ -37,7 +37,7 @@
     .service-actions :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:5px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;color:#194c38;font:700 12px Arial;text-decoration:none}
     .service-actions a{background:#194c38;color:white;border-color:#194c38}.service-actions a:focus-visible{outline:2px solid #c49342;outline-offset:2px}
     .storage-caveat{font-size:11px;color:#705013;margin:5px 0}.summary{max-height:70dvh;overflow-y:auto}
-    dialog{position:fixed;inset:max(8px,calc(100dvh - 648px)) 58px auto auto;margin:0;width:min(438px,calc(100vw - 76px));
+    dialog{position:fixed;inset:max(8px,calc(100dvh - 648px)) 58px auto auto;margin:0;width:min(438px,calc(100vw - 76px));z-index:1250;
       max-height:min(640px,calc(100dvh - 16px));overflow:hidden;border:1px solid #adbcae;border-radius:8px;padding:0;
       background:#fffdf7;color:var(--ink);box-shadow:0 6px 25px #102a222c;font:13px/1.35 Arial,sans-serif}
     dialog[open]{display:flex;flex-direction:column}
@@ -72,6 +72,7 @@
     .watch-tools button{width:var(--rail-button);height:var(--rail-button);padding:0;border:0;border-radius:7px;background:var(--pine);color:white;font-weight:bold;font-size:12px}
     .watch-tools svg{width:21px;height:21px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7}
     dialog.watch-dialog{inset:12px 58px auto auto;width:min(740px,calc(100vw - 84px));max-height:calc(100dvh - 24px);padding:16px;gap:12px}
+    dialog.watch-dialog>header,.summary .heading{cursor:grab}dialog.watch-dialog>header:active,.summary .heading:active{cursor:grabbing}
     .watch-dialog header,.watch-toolbar,.watch-dialog footer{display:flex;align-items:center;gap:8px}
     .watch-dialog header{justify-content:space-between}.watch-toolbar{justify-content:flex-end;flex-wrap:wrap}.watch-toolbar label{margin-right:auto}
     .watch-toolbar button,.watch-dialog footer button,.watch-dialog select,.watch-dialog input[type=search]{border:1px solid #aec1b3;border-radius:5px;padding:5px 9px;min-height:32px;background:#fff}
@@ -92,7 +93,7 @@
     .fx-filters a{margin-left:auto;align-self:center;color:#176449;text-underline-offset:3px}
     .fx-dialog [data-quotes] :is(th,td):nth-child(4){background-color:#edf5ef;font-weight:600}
     .fx-dialog [data-quotes] td{white-space:nowrap}.fx-dialog [data-quotes] thead th{white-space:nowrap}
-    .ledger-stats379{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}.ledger-stats379>div{padding:8px;background:#edf5ee;border-radius:5px}.ledger-stats379 strong{font-variant-numeric:tabular-nums}
+    .ledger-stats379{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;position:sticky;top:0;z-index:2;background:#fffdf7;padding:4px 0;margin-bottom:8px}.ledger-stats379>div{padding:8px;background:#edf5ee;border-radius:5px}.ledger-stats379 strong{font-variant-numeric:tabular-nums}
     .ledger-matches379{display:grid;max-height:24vh;overflow:auto}.ledger-matches379 button{background:white;border:0;border-bottom:1px solid #d6dfd8;text-align:left;padding:7px}.ledger-detail379 .watch-toolbar h3{margin-right:auto}
     .watch-body .ledger-lines379 :is(th,td):nth-child(-n+3){text-align:left;width:auto}.ledger-lines379 td:nth-child(3){width:40%}.ledger-lines379 td:nth-child(n+4){white-space:nowrap}
     .watch-dialog header{flex:none;justify-content:flex-start;flex-wrap:wrap}
@@ -100,7 +101,7 @@
     .watch-dialog header>.close{flex:none}
     .watch-dialog header>button:not(.close),.ledger-tabs379 button{min-height:32px;padding:4px 9px;border:1px solid #aec1b3;border-radius:5px;background:#fff}
     .ledger-search379{position:relative;flex:1 1 125px;min-width:0}
-    .ledger-search379 [role=searchbox]{display:block;width:100%;height:32px;padding:6px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;white-space:nowrap;overflow:hidden}
+    .ledger-search379 [role=searchbox]{display:block;width:100%;height:32px;padding:6px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;white-space:nowrap;overflow:hidden;cursor:text}
     .ledger-search379 [role=searchbox]:empty::before{content:attr(data-placeholder);color:#587065;pointer-events:none}
     .ledger-search379 .ledger-matches379{position:absolute;z-index:2;top:100%;left:0;min-width:100%;width:max-content;max-width:min(310px,65vw);background:white;box-shadow:0 3px 8px #193e3226}
     .watch-dialog:has(.ledger-search379){min-height:min(300px,65dvh)}
@@ -363,7 +364,7 @@
     const button=event.target.closest('button');
     if (button?.closest('.rail')) {
       selected=button.dataset.id || '';openedFrom=button.matches('.db')?'db':selected;stepFocus=null;
-      if (!dialog.open) {dialog.showModal();paint();revealSteps();}return;
+      if (!dialog.open) {dialog.show();paint();revealSteps();}else RailTools379.raise(dialog);return;
     }
     if (!dialog.open || !dialog.contains(event.target)) return;
     if (button?.matches('.close')) {dialog.close();return;}
@@ -381,9 +382,9 @@
   window.supabaseHealth461.setOpen(()=>{
     if(!owner || session()!==owner)return false;
     selected='';openedFrom='db';stepFocus=null;
-    if(!dialog.open)dialog.showModal();paint();revealSteps();return true;
+    if(!dialog.open)dialog.show();else RailTools379.raise(dialog);paint();revealSteps();return true;
   });
-  RailTools379.outside(dialog,()=>dialog.close());
+  RailTools379.float(dialog,$('.heading'));
   dialog.addEventListener('close',()=>{
     if (!host.isConnected || session()!==owner) return;
     const target=openedFrom==='db'?$('.db'):[...root.querySelectorAll('.lane')].find(lane=>lane.dataset.id===openedFrom);

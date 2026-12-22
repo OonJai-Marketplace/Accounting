@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('src/bookkeeping/journal/durable-journal14385.js','utf8');
+const fields=source.slice(source.indexOf('function entryFields()'),source.indexOf('function payloads('));
+const inputs={jeTransDate:'2026-12-21',jeGeneralMemo:'Posted entry',journalDocumentRef:'receipt',jeVoucher14299:''};
+const line={account:'1040 — BCEL',memo:'Payment',debit:'200,000',credit:'',date:'2026-12-21',bookRate:'1'};
+const row={dataset:{},querySelector:selector=>({'.je-line-acc':{value:line.account},'.je-line-memo':{value:line.memo},'.je-line-dr':{value:line.debit},'.je-line-date':{value:line.date}}[selector]),querySelectorAll:()=>[{dataset:{currency:'LAK'},value:line.credit}]};
+const editor={querySelectorAll:selector=>selector==='input[data-fx-rate14383]'?[]:[row]};
+const document={getElementById:id=>id==='journalEntry98'?editor:id==='jeMultipleDates'?{checked:false}:{value:inputs[id]}};
+const c={document,window:{entry1430:{mode:'double'}}};vm.createContext(c);vm.runInContext(fields,c);
+const before=c.entryFields();line.bookRate='1.03';assert.equal(c.entryFields(),before,'derived book rate refresh does not change entered fields');
+line.memo='New draft';assert.notEqual(c.entryFields(),before,'a newly edited line is retained');line.memo='Payment';
+inputs.journalDocumentRef='another receipt';assert.notEqual(c.entryFields(),before,'a changed supporting reference is retained');
+console.log('PASS post-clear guard ignores derived values and detects a new draft or document.');

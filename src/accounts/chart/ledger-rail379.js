@@ -11,6 +11,34 @@ window.RailTools379=(()=>{
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
  }
+ let front=1800;
+ function raise(box){
+  const level=++front;
+  box.style.zIndex=String(level);
+  // The FX and status dialogs live inside the dock's shadow tree. Raise that
+  // stacking context too, so they can sit above page-level rail dialogs.
+  if(box.getRootNode() instanceof ShadowRoot){
+   document.getElementById('workspaceTools108')?.style.setProperty('z-index',String(level),'important');
+  }
+ }
+ function float(box,handle,dragSelector){
+  box.addEventListener('pointerdown',()=>raise(box));raise(box);
+  box.addEventListener('cancel',event=>event.preventDefault());
+  handle?.addEventListener('pointerdown',event=>{
+   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"],[role="searchbox"],[contenteditable]'))return;
+   event.preventDefault();
+   const rect=box.getBoundingClientRect(),startX=event.clientX,startY=event.clientY;
+   handle.setPointerCapture(event.pointerId);
+   const move=e=>{
+    const left=Math.max(8,Math.min(innerWidth-80,rect.left+e.clientX-startX));
+    const top=Math.max(8,Math.min(innerHeight-50,rect.top+e.clientY-startY));
+    box.style.setProperty('left',left+'px');box.style.setProperty('top',top+'px');
+    box.style.setProperty('right','auto');box.style.setProperty('bottom','auto');box.style.margin='0';
+   };
+   const end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end)};
+   handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);
+  });
+ }
  function localRows(a){
   const win=yearWindow14333.state();
   if(!win.revision14341||yearWindow14333.loading)throw Error('The device journal is incomplete. Reconnect to read this ledger.');
@@ -172,15 +200,15 @@ window.RailTools379=(()=>{
     const [year,number]=m.split('-').map(Number);
     m=number===1?(year-1)+'-12':year+'-'+String(number-1).padStart(2,'0');
    }
-   const r=amounts(active),pages=entryPageRanges14340(r.detail,row=>row.l.dbEntryId||row.l.id);
-   const page=active.page=Math.min(active.page,pages.length-1),[start,end]=pages[page],data=r.detail.slice(start,end);
+   const r=amounts(active),recent=[...r.detail].reverse(),pages=entryPageRanges14340(recent,row=>row.l.dbEntryId||row.l.id);
+   const page=active.page=Math.min(active.page,pages.length-1),[start,end]=pages[page],data=recent.slice(start,end);
    picker.innerHTML=option('',coverage?'All downloaded months':'All months')+months.map(m=>option(m,summaryPeriod14331.monthLabel(m))).join('');picker.value=month;
    const summary='<div class="ledger-stats379">'+ledgerSummary(r).map(([k,v])=>'<div><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
    const rows=data.map((row,i)=>'<tr tabindex="0" data-line="'+(start+i)+'" class="'+(active.selectedRow===start+i?'selected':'')+'">'+ledgerCells(row).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
    const paging=pages.length>1?'<footer class="ledger-page-controls" aria-label="Ledger pagination"><button data-prev>Previous</button><span>'+String(start+1)+'–'+end+' of '+r.detail.length+'</span><button data-next>Next</button></footer>':'';
-   detail.innerHTML='<h3>'+esc(selected.code+' · '+selected.name+' ('+selected.currency+')')+'</h3>'+
+   detail.innerHTML='<h3>'+esc(selected.code+' · '+selected.name+' ('+selected.currency+')')+'</h3>'+summary+
     '<div class="watch-scroll"><table class="ledger-lines379"><thead><tr>'+ledgerHeadings.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="6">No postings in this period.</td></tr>')+'</tbody></table></div>'+
-    paging+summary+'<p>'+esc(source)+(r.detail.some(row=>row.isOpening)?' · Annual opening entries are excluded from turnover.':'')+'</p>';
+    paging+'<p>'+esc(source)+(r.detail.some(row=>row.isOpening)?' · Annual opening entries are excluded from turnover.':'')+'</p>';
    const highlight=e=>{const row=e.target.closest('[data-line]');if(!row)return;
     detail.querySelector('tr.selected')?.classList.remove('selected');row.classList.add('selected');active.selectedRow=Number(row.dataset.line);};
    detail.onclick=highlight;detail.onkeydown=e=>{if(e.target.matches('[data-line]')&&['Enter',' '].includes(e.key)){e.preventDefault();highlight(e);}};
@@ -229,29 +257,29 @@ window.RailTools379=(()=>{
   refresh.onclick=()=>read(true);void read(true);
  }
  function install(root,session){
-  let active;
-  function close(){if(active){active.request?.abort();active.dialog.close();active.dialog.remove();active=null;}window.hrCalendar14306?.closeRail?.();}
+  const open=new Map();
+  function close(){for(const state of open.values()){state.request?.abort();state.dialog.close();state.dialog.remove();}open.clear();window.hrCalendar14306?.closeRail?.();}
   for(const button of root.querySelectorAll('[data-rail-tool]'))button.onclick=()=>{
    const id=session(),client=ojmDb,kind=button.dataset.railTool;
    if(!id||window.workspaceRequest138?.target)return;
-   close();
+   if(open.get(kind)?.dialog.open){raise(open.get(kind).dialog);open.get(kind).dialog.focus();return;}
    if(kind==='calendar'){void hrCalendar14306.openRail();return;}
    const target={ledger:'report-open-gl','trial-months':'report-tb',differences:'report-reconciliation'}[kind];
    if(!target||!canAccessAppTarget(target))return showCenterStatus('Access to this report is required.',true);
-   const box=document.createElement('dialog'),name=button.getAttribute('aria-label'),state={dialog:box};active=state;
+   const box=document.createElement('dialog'),name=button.getAttribute('aria-label'),state={dialog:box};open.set(kind,state);
    box.className='watch-dialog';box.setAttribute('aria-label',name);box.innerHTML='<header><h2>'+esc(name)+'</h2><button class="close" aria-label="Close" type="button">×</button></header><div class="watch-body"></div>';
    if(kind==='trial-months'){
     box.className='monthly-trial-dialog';
     document.body.append(box);
    }else root.append(box);
-   box.showModal();box.querySelector('.close').onclick=()=>box.close();outside(box,()=>box.close());
-   box.addEventListener('close',()=>{state.request?.abort();box.remove();if(active===state){active=null;button.focus();}},{once:true});
-   const scope={begin(){state.request?.abort();return state.request=new AbortController();},current(q){return active===state&&q===state.request&&box.open&&id===session()&&client===ojmDb&&!window.workspaceRequest138?.target;},
+   box.show();float(box,box.querySelector('header'));box.querySelector('.close').onclick=()=>box.close();
+   box.addEventListener('close',()=>{state.request?.abort();box.remove();if(open.get(kind)===state){open.delete(kind);button.focus();}},{once:true});
+   const scope={begin(){state.request?.abort();return state.request=new AbortController();},current(q){return open.get(kind)===state&&q===state.request&&box.open&&id===session()&&client===ojmDb&&!window.workspaceRequest138?.target;},
     async rpc(name,args,q){const result=await client.schema('public').rpc(name,args).abortSignal(q.signal);if(result.error)throw result.error;return result.data;}};
    const show={ledger,differences,'trial-months':openMonthlyTrialBalance}[kind];
    show(box.querySelector('.watch-body'),scope);
   };
   return close;
  }
- return {install,outside};
+ return {install,outside,float,raise};
 })();

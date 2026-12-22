@@ -75,7 +75,7 @@ async function invalidateSnapshots(id){const d=await db();await new Promise((res
 
 async function pruneYears14341(from,to){const id=actor();if(!id)return;const current=new Date().getFullYear();const keep=(a,b)=>a===from&&b===to||a===current+'-01-01'&&b===current+'-12-31';const remove=k=>{if(!String(k).startsWith(prefix(id)))return false;const match=String(k).match(/:snapshot:complete-journal:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})/);if(match)return !keep(match[1],match[2]);if(!/\/rpc\/(journal_window14333|payroll_window14334):/.test(k))return false;const payload=String(k).match(/:(\{[^{}]*"p_from"[^{}]*\}):/);if(!payload)return false;try{const p=JSON.parse(payload[1]);return !keep(p.p_from,p.p_to)}catch{return false}};const d=await db();await new Promise((resolve,reject)=>{const tx=d.transaction('snapshots','readwrite'),r=tx.objectStore('snapshots').openCursor();r.onsuccess=()=>{const c=r.result;if(!c)return;if(remove(c.key))c.delete();c.continue()};tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||Error('Temporary year cache could not be released.'))});for(const k of memory.keys())if(remove(k))memory.delete(k);}
 function remember(key,row){memory.delete(key);memory.set(key,row);if(memory.size>100)memory.delete(memory.keys().next().value);void stored('readwrite',key,row).catch(()=>{})}
-function changed(){if(notificationPending)return;notificationPending=true;requestAnimationFrame(()=>{notificationPending=false;const signature=JSON.stringify([actor(),navigator.onLine,reachable,!!wakeCheck,syncing,lastRead,storageError,[...storageFailures14335].map(([k,f])=>[k,f.message]),connectionError,queueRevision,shellReady,availableShell,checkingUpdate,updateMessage,releaseNotes,window.startup14257?.preparing,window.localFirst14333?.signature?.(),window.saveNotices14234?.entries?.().map(j=>[j.id,j.message])]);if(signature===lastNotification)return;lastNotification=signature;window.dispatchEvent(new Event('connection14239'));})}
+function changed(){if(notificationPending)return;notificationPending=true;requestAnimationFrame(()=>{notificationPending=false;const signature=JSON.stringify([actor(),navigator.onLine,reachable,!!wakeCheck,syncing,lastRead,storageError,[...storageFailures14335].map(([k,f])=>[k,f.message]),connectionError,queueRevision,shellReady,availableShell,checkingUpdate,updateMessage,releaseNotes,window.startup14257?.preparing,window.bookkeepingDelivery516?.retryStatus?.(),window.localFirst14333?.signature?.(),window.saveNotices14234?.entries?.().map(j=>[j.id,j.message])]);if(signature===lastNotification)return;lastNotification=signature;window.dispatchEvent(new Event('connection14239'));})}
 // A restored tab can miss the browser's online event while the laptop is asleep.
 let wakeCheck=null,lastWake=null,networkEpoch=0;
 function recoverConnection(force=false){
@@ -109,11 +109,22 @@ function recoverConnection(force=false){
 function connectionIssue(message){reachable=false;connectionError=message||'Connection interrupted';changed()}
 async function readCopy(key){if(!key)return null;try{if(memory.has(key))return memory.get(key);const row=await stored('readonly',key);if(row){memory.set(key,row);if(memory.size>100)memory.delete(memory.keys().next().value)}return row}catch{return null}}
 function fromCopy(row){cacheRevision14333++;lastRead=row.at;changed();return new Response(row.body,{status:row.status,headers:{...row.headers,'X-OJM-Cached':row.at}})}
+// Desktop/tablet prefer the database. An explicitly offline session is different
+// from a slow connection: the latter still gets a bounded online attempt.
+const onlineFirst=()=>document.documentElement?.dataset?.device132!=='phone';
+function connectionFailure(error){
+ const code=String(error?.code||''),status=Number(error?.status||error?.statusCode);
+ if(status===401||status===403)return false;
+ if(/^PGRST00[012]$/.test(code))return true;
+ if(/^(22|23|28|40|42|P0|PGRST)/.test(code))return false;
+ return status===429||status>=500||/^(NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED)/.test(code)||/^5\d\d$/.test(code)||error?.name==='TypeError'||/fetch|network|timeout|timed out|connection|offline|temporarily unavailable/i.test(error?.message||'');
+}
+function markFallback(at){cacheRevision14333++;lastRead=at||lastRead;changed();}
 function offline(){return navigator.onLine===false||!reachable||(window.sessionCache14333?.localMode===true||window.deviceVault14334?.offline===true)}
 async function freshReads(loader){freshReadDepth14338++;try{return await loader()}finally{freshReadDepth14338--}}
 async function cachedReads(loader){cacheReadDepth14359++;try{return await loader()}finally{cacheReadDepth14359--}}
 function canRefresh14338(){return navigator.onLine!==false&&!window.sessionCache14333?.localMode&&!window.deviceVault14334?.offline}
-async function confirmConnection(){if(!canRefresh14338())throw Error('Reconnect and sign in online to confirm this save.');if(reachable)return;const owner=actor(),client=ojmDb;const result=await client.rpc('current_access14228').setHeader('x-ojm-database-only','1');if(actor()!==owner||ojmDb!==client)throw Error('Account changed while checking the connection.');if(result.error)throw result.error;}
+async function confirmConnection(force=false){if(!canRefresh14338())throw Error('Reconnect and sign in online to confirm this save.');if(reachable&&!force)return;const owner=actor(),client=ojmDb;const result=await client.rpc('current_access14228').setHeader('x-ojm-database-only','1');if(actor()!==owner||ojmDb!==client)throw Error('Account changed while checking the connection.');if(result.error)throw result.error;reachable=true;connectionError='';changed();}
 function request(promise){let timer;return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>{const error=Object.assign(Error('The database response was not confirmed. Retained device requests will retry with the same reference.'),{code:'NETWORK_TIMEOUT14241'});connectionIssue(error.message);reject(error)},20000))]).finally(()=>clearTimeout(timer))}
 function identity(headers){try{const t=(headers.get('authorization')||'').replace(/^Bearer /i,'').split('.')[1];const p=JSON.parse(atob(t.replace(/-/g,'+').replace(/_/g,'/')));return p.sub&&(p.exp*1000>Date.now()||window.sessionCache14333?.allowed(p.sub))?p.sub:''}catch{return ''}}
 function errorResponse(message,code='OFFLINE14239'){return new Response(JSON.stringify({message,code}),{status:503,headers:{'Content-Type':'application/json'}})}
@@ -147,26 +158,29 @@ window.fetch=async function(input,options={}){
   const referenceKey=id&&req.method==='GET'&&['accounts','sub_accounts','currencies'].includes(url.pathname.split('/').pop())&&!req.headers.has('range')&&!url.searchParams.has('limit')&&!url.searchParams.has('offset')?prefix(id)+'read:'+req.method+':'+url.href+'::'+(req.headers.get('accept')||'')+':workspace:'+(req.headers.get('x-ojm-workspace')||''):'';
   if(navigator.onLine===false||!statusRead&&(window.sessionCache14333?.localMode||window.deviceVault14334?.offline))return errorResponse('Connect to the database to confirm this operation. No cached result is used.');
   const requestEpoch=networkEpoch,requestActor=actor();
-  try{const headers=new Headers(req.headers);headers.delete('x-ojm-database-only');const response=await fetchWithDeadline(req,15000,{headers,cache:'no-store'});if(response.ok){if(networkEpoch===requestEpoch&&actor()===requestActor&&navigator.onLine!==false){reachable=true;connectionError='';changed();}
+  try{const headers=new Headers(req.headers);headers.delete('x-ojm-database-only');const response=await fetchWithDeadline(req,15000,{headers,cache:'no-store'});if(response.status>=500||response.status===429){if(networkEpoch===requestEpoch&&actor()===requestActor)connectionIssue('The database service is temporarily unavailable');}if(response.ok){if(networkEpoch===requestEpoch&&actor()===requestActor&&navigator.onLine!==false){reachable=true;connectionError='';changed();}
    // Confirmed reference reads also replace their browsing copy for offline reopening.
    if(referenceKey){const body=await response.clone().text();JSON.parse(body);remember(referenceKey,{body,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});}
   }return response}
-  catch(error){return errorResponse('Database confirmation unavailable. Refresh and retry when connected. No cached result was used.','DATABASE_REQUIRED143122')}
+  catch(error){if(networkEpoch===requestEpoch&&actor()===requestActor&&!req.signal.aborted)connectionIssue(error.message);return errorResponse('Database confirmation unavailable. Refresh and retry when connected. No cached result was used.','DATABASE_REQUIRED143122')}
  }
  const destructive=['scoped_reset14232','operational_data_reset142','accounting_archive_clear126'].includes(rpc)&&req.method==='POST'&&(await req.clone().json()).p_apply===true;if(destructive&&(state().pending||window.syncAssessment14332?.findings().some(f=>['journal','record','staff','storage'].includes(f.kind))))return errorResponse('Resolve all device saves in Data Check before deleting or resetting records. Your pending work is retained.','PENDING_DEVICE_WORK');
  const ranged=req.headers.has('range')||url.searchParams.has('offset')||url.searchParams.has('limit');
  const body=read&&req.method==='POST'?await req.clone().text():'';
  const key=id&&!ranged&&req.method!=='HEAD'&&!['journal_receipt14228','journal_change_receipt14385'].includes(rpc)&&!window.localFirst14333?.syncing?prefix(id)+'read:'+req.method+':'+url.href+':'+body+':'+(req.headers.get('accept')||'')+':workspace:'+(req.headers.get('x-ojm-workspace')||''):'';
  if(!read&&!canRefresh14338())return errorResponse('Connection required. Your draft is retained; reconnect before approval, final posting or changing saved records.');
- const previous=read&&key?readCopy(key):Promise.resolve(null);
- if(read&&cacheReadDepth14359&&!freshReadDepth14338&&!['current_access14228','is_admin','password_change_status14257','accounting_workspace_allowed123'].includes(rpc)&&!url.pathname.endsWith('/user_permissions')&&!url.pathname.endsWith('/profiles')){const row=await previous;if(row)return fromCopy(row);}
+ // Detailed journal and payroll pages belong to a validated complete snapshot.
+ // Never splice a cached page into a new online download.
+ const completePage=onlineFirst()&&['journal_window14333','payroll_window14334'].includes(rpc);
+ const previous=read&&key&&!completePage?readCopy(key):Promise.resolve(null);
+ if(read&&!onlineFirst()&&cacheReadDepth14359&&!freshReadDepth14338&&!['current_access14228','is_admin','password_change_status14257','accounting_workspace_allowed123'].includes(rpc)&&!url.pathname.endsWith('/user_permissions')&&!url.pathname.endsWith('/profiles')){const row=await previous;if(row)return fromCopy(row);}
  if(read&&(navigator.onLine===false||window.sessionCache14333?.localMode||window.deviceVault14334?.offline)){const row=await previous;return row?fromCopy(row):errorResponse('This record has not been downloaded to this device. Reconnect to load it.')}
  const controller=new AbortController(),abort=()=>controller.abort(req.signal.reason);if(req.signal.aborted)abort();else req.signal.addEventListener('abort',abort,{once:true});
  const timer=setTimeout(()=>controller.abort(Error('Connection timed out before the complete response arrived')),read?8000:15000);
  // A loaded copy keeps browsing responsive when the next read is too slow.
  // Background revalidation must allow the full bounded read. Otherwise a slow
  // successful server is cancelled forever in favor of the same old snapshot.
- let showingCopy=false;const slow=read&&!freshReadDepth14338?setTimeout(async()=>{if(await previous){showingCopy=true;controller.abort(Error('Showing downloaded data while the connection is slow'))}},1800):null;
+ let showingCopy=false;const slow=read&&!onlineFirst()&&!freshReadDepth14338?setTimeout(async()=>{if(await previous){showingCopy=true;controller.abort(Error('Showing downloaded data while the connection is slow'))}},1800):null;
  let status=0;
  try{
   const measured=window.idleSync14341?.running,upload=measured&&!['GET','HEAD'].includes(req.method)?new TextEncoder().encode(await req.clone().text()).length:0;
@@ -175,10 +189,10 @@ window.fetch=async function(input,options={}){
   const text=req.method==='HEAD'||[204,205,304].includes(response.status)?null:await response.text();
   if(measured)window.idleSync14341.measure(0,new TextEncoder().encode(text||'').length);
   if(read&&response.ok&&text!==null)JSON.parse(text);
-  if(response.status>=500){connectionIssue('The database service is temporarily unavailable');const row=read?await previous:null;if(row)return fromCopy(row)}
+  if(response.status>=500||response.status===429){connectionIssue('The database service is temporarily unavailable');const row=read?await previous:null;if(row)return fromCopy(row)}
   else{reachable=true;connectionError=''}
   if(response.ok&&destructive){await invalidateSnapshots(id);await window.localFirst14333?.invalidateConfirmed();}
-  if(response.ok&&read&&key&&text!==null)remember(key,{body:text,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});
+  if(response.ok&&read&&key&&!completePage&&text!==null)remember(key,{body:text,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});
   changed();return new Response(text,{status:response.status,statusText:response.statusText,headers:response.headers});
  }catch(e){if(req.signal.aborted)throw e;if(status===401||status===403){reachable=true;connectionError='';changed();return new Response(JSON.stringify({message:'The server denied access. Please sign in again.',code:status===403?'42501':'PGRST301'}),{status,headers:{'Content-Type':'application/json'}})}if(!showingCopy)connectionIssue(e.message);if(read){const row=await previous;if(row)return fromCopy(row)}throw e}
  finally{clearTimeout(timer);clearTimeout(slow);req.signal.removeEventListener('abort',abort)}
@@ -195,7 +209,7 @@ function retryEntries(){const entries=new Map((window.saveNotices14234?.entries?
 async function sync({automatic=false,targetId=null,staffOnly=false}={}){if(syncing){if(targetId)throw Error('Another sync is running. Retry this item when it finishes.');return;}const id=actor(),client=ojmDb,originalScope=scope();if(!id)throw Error('Sign in to sync your entries.');if(navigator.onLine===false)throw Error('You are offline. Open Data Check after reconnecting to sync saved entries.');syncing=true;changed();
  try{
   // Authorization is freshly checked by every atomic server save; never replace its payload/reference.
-  reachable=true;connectionError='';
+  await confirmConnection();
   if(!targetId&&!staffOnly)await window.journalDurable14385?.sync();
   let delivered=false;
   for(const job of queue(id).filter(j=>j.status!=='synced'&&(!targetId||j.payload.p_key===targetId)&&(!staffOnly||j.payload.p_owner===id&&!j.payload.p_edit_ids?.length&&(j.status==='pending'||j.retryable421)))){
@@ -207,7 +221,7 @@ async function sync({automatic=false,targetId=null,staffOnly=false}={}){if(synci
    }catch(e){if(actor()!==id||ojmDb!==client||scope()!==originalScope)break;job.status='attention';job.retryable421=!e.code||/NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED/.test(e.code)||/fetch|network|connection/i.test(e.message||'');job.message=e.message||'Connection interrupted; database result unconfirmed.';persist(job);if(staffOnly&&job.retryable421)window.startup14257?.retryDelivery?.();if(offline())break}
   }
   if(!staffOnly&&actor()===id&&ojmDb===client&&scope()===originalScope&&!offline()&&(!automatic||!window.idleSync14341||idleSync14341.allowed()))for(const j of retryEntries()){if(actor()!==id||ojmDb!==client||scope()!==originalScope||automatic&&window.idleSync14341&&!idleSync14341.allowed())break;try{if((!targetId||j.id===targetId)&&!queue(id).some(q=>q.payload.p_key===j.id&&q.status!=='synced'))await j.retry()}catch(e){if(targetId)throw e;if(actor()===id&&ojmDb===client&&scope()===originalScope)storageError='A previous save still needs attention: '+e.message}}
-  if(!targetId&&(!staffOnly||delivered)&&actor()===id&&ojmDb===client&&scope()===originalScope&&!offline()&&(!automatic||!window.idleSync14341||idleSync14341.allowed())){try{await request(loadStaffJournalsForReview());if(actor()!==id||ojmDb!==client||scope()!==originalScope)return;window.funds113?.refresh();await request(window.PhoneApp132?.refresh?.());if(actor()!==id||ojmDb!==client||scope()!==originalScope)return;if(storageError.startsWith('Entries may be synced; refreshing the view failed.'))storageError='';if(storageError.startsWith('A previous save still needs attention:')&&!retryEntries().length)storageError='';}catch(e){if(actor()===id&&ojmDb===client&&scope()===originalScope)storageError='Entries may be synced; refreshing the view failed. '+e.message}}
+  if(!targetId&&(!staffOnly||delivered)&&(!staffOnly||!onlineFirst()||['sub-users-workspace','user-entry-review','sub-users-home14229','entry-submissions','submissions'].includes(typeof Location69==='undefined'?'':Location69.view))&&actor()===id&&ojmDb===client&&scope()===originalScope&&!offline()&&(!automatic||!window.idleSync14341||idleSync14341.allowed())){try{await request(loadStaffJournalsForReview());if(actor()!==id||ojmDb!==client||scope()!==originalScope)return;window.funds113?.refresh();await request(window.PhoneApp132?.refresh?.());if(actor()!==id||ojmDb!==client||scope()!==originalScope)return;if(storageError.startsWith('Entries may be synced; refreshing the view failed.'))storageError='';if(storageError.startsWith('A previous save still needs attention:')&&!retryEntries().length)storageError='';}catch(e){if(actor()===id&&ojmDb===client&&scope()===originalScope)storageError='Entries may be synced; refreshing the view failed. '+e.message}}
  }finally{syncing=false;changed()}
 }
 let staffDelivery=Promise.resolve();
@@ -234,7 +248,27 @@ function rememberSnapshot(name,value){
  const workspace=window.workspaceRequest138?.target||'';
  remember(prefix(id)+'snapshot:'+name+':workspace:'+workspace,{value:structuredClone(value),at:new Date().toISOString()});
 }
-async function snapshot(name,loader,options={}){const id=actor(),client=ojmDb,originalScope=scope(),workspace=window.workspaceRequest138?.target||'',k=prefix(id)+'snapshot:'+name+':workspace:'+workspace;const valid=()=>{if(actor()!==id||ojmDb!==client||scope()!==originalScope||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Account or workspace changed while loading');};if(!id)return loader();options={...options,cacheFirst:options.cacheFirst||!!(cacheReadDepth14359&&!freshReadDepth14338)};if(options.prepareCached||options.cacheFirst){const cached=await readCopy(k);valid();if(cached){if(options.prepareCached)options.prepareCached(structuredClone(cached.value));if(options.cacheFirst){cacheRevision14333++;lastRead=cached.at;changed();return structuredClone(cached.value)}}}try{if(offline()&&!canRefresh14338())throw Error('Offline');const value=await freshReads(loader);valid();const row={value,at:new Date().toISOString()};try{await stored('readwrite',k,row);valid();memory.set(k,row);lastRead=row.at;changed()}catch{valid()}return value}catch(e){valid();if(!offline())throw e;const row=memory.get(k)||await stored('readonly',k);valid();if(!row)throw Error('This complete dataset has not been downloaded yet. Reconnect to load it.');cacheRevision14333++;lastRead=row.at;changed();return structuredClone(row.value)}}
+async function snapshot(name,loader,options={}){
+ const id=actor(),client=ojmDb,originalScope=scope(),workspace=window.workspaceRequest138?.target||'',k=prefix(id)+'snapshot:'+name+':workspace:'+workspace;
+ const valid=()=>{if(actor()!==id||ojmDb!==client||scope()!==originalScope||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Account or workspace changed while loading');};
+ if(!id)return loader();
+ const preferCopy=!onlineFirst()&&(options.cacheFirst||cacheReadDepth14359&&!freshReadDepth14338);
+ let cached;
+ const backup=async()=>{if(cached===undefined)cached=await readCopy(k);valid();return cached;};
+ const useCopy=async()=>{const row=await backup();if(!row)throw Error('This complete dataset has not been downloaded yet. Reconnect to load it.');markFallback(row.at);return structuredClone(row.value);};
+ if(options.prepareCached||preferCopy){const row=await backup();if(row){options.prepareCached?.(structuredClone(row.value));if(preferCopy)return useCopy();}}
+ if(!canRefresh14338())return useCopy();
+ const before=cacheRevision14333;
+ let value;
+ try{
+  value=await freshReads(loader);valid();
+  if(onlineFirst()&&before!==cacheRevision14333)throw Object.assign(Error('Connection interrupted during the complete download.'),{code:'OFFLINE14239'});
+ }catch(e){valid();if(!connectionFailure(e)&&!( !onlineFirst()&&offline()))throw e;return useCopy();}
+ const row={value,at:new Date().toISOString()};
+ valid();memory.set(k,row);if(memory.size>100)memory.delete(memory.keys().next().value);
+ try{await stored('readwrite',k,row);valid();lastRead=row.at;changed()}catch{valid()}
+ return value;
+}
 function state(){const jobs=queue(),legacy=window.saveNotices14234?.entries?.()||[],local=[...(window.localFirst14333?.findings?.()||[]),...(window.journalDurable14385?.findings()||[]),...(window.offlineAudit143174?.findings()||[])],storageIssues=storageIssues14335();
  const waiting=new Set([...jobs.filter(j=>j.status!=='synced').map(j=>j.payload.p_key),...legacy.map(j=>j.id),...local.filter(f=>f.kind==='record').map(f=>f.id),...(window.journalDurable14385?.pending()||[]).filter(j=>j.status!=='saved'||j.changes?.some(o=>o.status!=='saved')||j.voucher&&!j.voucherLinked).map(j=>j.id),...(window.offlineAudit143174?.pending()||[]).map(j=>j.id)]);
  return {online:!offline(),checkingConnection:!!wakeCheck,deviceOnline:navigator.onLine!==false,syncing,attention:!!storageIssues.length||legacy.length>0||local.some(f=>f.critical)||jobs.some(j=>j.status==='attention'),pending:waiting.size,lastSync:actor()?localStorage.getItem(prefix(actor())+'lastSync'):null,lastRead,storageError:storageIssues.map(f=>f.detail).join(' '),storageIssues,connectionError,jobs,legacy,shellReady,appVersion:SHELL_VERSION,availableShell,checkingUpdate,updateMessage,releaseNotes,preparing:!!window.startup14257?.preparing}}
@@ -247,7 +281,8 @@ async function measureDeviceData(){const id=actor();if(!id)return;if(dataMeasure
 function open(findingId=''){if(!actor())return null;if(dialog?.open){renderDialog();return dialog;}const box=document.createElement('dialog');box.id='syncSummary143162';box.className='connection-dialog14239';dialog=box;box.dataset.finding14335=typeof findingId==='string'?findingId:'';document.body.append(box);renderDialog();box.showModal();void recoverConnection();window.RailTools379?.outside(box,()=>box.close());box.addEventListener('close',()=>{window.idleSync14341?.acknowledge();box.remove();if(dialog===box)dialog=null});return box;}
 function renderDialog(){
  if(!dialog)return;const s=state(),overview=window.idleSync14341?.overview({measureBytes:dialog.dataset.view==='details'})||{groups:[],pending:s.pending,synced:0,pendingBytes:0},session=overview.session,items=(window.syncAssessment14332?.findings()||[]).filter(f=>f.kind!=='cleanup'&&!f.manualCleanup),busy=!!(session?.running||s.syncing||s.preparing||window.localFirst14333?.syncing),size=dataSize143162.actor===actor()?dataSize143162:{value:null,pending:false};
- const signature=JSON.stringify([s.online,s.deviceOnline,s.checkingConnection,s.syncing,s.preparing,s.pending,s.availableShell,s.checkingUpdate,s.updateMessage,s.connectionError,overview,items.map(f=>[f.id,f.title,f.detail,f.status,f.repair,f.critical]),size,checkingStorage14335,storageCheck14335]);if(dialog.__render14335===signature)return;dialog.__render14335=signature;const scroll=dialog.querySelector('.sync-body')?.scrollTop||0;
+ const automatic=onlineFirst()?window.bookkeepingDelivery516?.retryStatus?.():null;
+ const signature=JSON.stringify([automatic,s.online,s.deviceOnline,s.checkingConnection,s.syncing,s.preparing,s.pending,s.availableShell,s.checkingUpdate,s.updateMessage,s.connectionError,overview,items.map(f=>[f.id,f.title,f.detail,f.status,f.repair,f.critical]),size,checkingStorage14335,storageCheck14335]);if(dialog.__render14335===signature)return;dialog.__render14335=signature;const scroll=dialog.querySelector('.sync-body')?.scrollTop||0;
  const opened=new Set(Array.from(dialog.querySelectorAll('[data-section][aria-expanded="true"]'),n=>n.dataset.section));
  const focused=dialog.contains(document.activeElement)?document.activeElement.dataset.action:null;
  dialog.replaceChildren();
@@ -277,8 +312,10 @@ function renderDialog(){
  const main=panels.overview,details=panels.details,device=panels.tools;
  selectView(dialog.dataset.view||'overview');
  const refreshWaiting=overview.groups.some(g=>['waiting','refreshing'].includes(g.refresh)),issues=items.filter(f=>f.critical||f.kind==='setup'),needsReview=issues.length||!!overview.problem||/needs attention|needs review/i.test(session?.result||''),status=busy?'Syncing…':!s.online?(s.deviceOnline?'Waiting for database connection':'Waiting for connection'):needsReview?'Needs review':overview.pending?'Waiting for database confirmation':overview.checking?'Checking saved copies':refreshWaiting?'Refresh pending':session?.finished?'Up to date':'Ready to sync';
- const stateRow=add('div','',main,'sync-state143162');stateRow.dataset.tone=!s.online||needsReview?'attention':busy?'working':'ready';add('strong',status,stateRow).setAttribute('role','status');
+ const stateRow=add('div','',main,'sync-state143162');stateRow.dataset.tone=!s.online||needsReview||automatic?.paused?'attention':busy?'working':'ready';add('strong',status,stateRow).setAttribute('role','status');
  if(busy||session?.finished)add('span',busy?session?.stage||'Refreshing records':'Last sync '+formatAppDate(session.finished,true),stateRow);
+ if(automatic){const label=add('label','',main),toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=automatic.enabled;toggle.onchange=()=>window.bookkeepingDelivery516.setEnabled(toggle.checked);label.append(toggle,document.createTextNode(' Automatically sync pending saves when connected'));}
+ if(automatic&&(overview.pending||automatic.running||automatic.scheduled||automatic.paused))add('p',!automatic.enabled?'Manual sync only. Saved work is retained until you choose Sync now.':automatic.paused?'Automatic retries stopped after 7 attempts. Your saved work is retained; use Sync now or retry an item in Data Check.':automatic.running?'Automatic synchronization · attempt '+automatic.attempts+' of 7':automatic.scheduled?'Automatic retry scheduled · '+automatic.attempts+' of 7 attempts used. You can also sync manually.':'Pending saves will retry when the database connection returns.',main);
  if(busy)add('progress','',stateRow).setAttribute('aria-label','Synchronization in progress');
  const stats=add('div','',main,'sync-stats143162');for(const [label,value] of [['Uploaded',String(overview.synced)],['Waiting',String(overview.pending)],['Data transferred',window.idleSync14341?.bytes((session?.uploaded||0)+(session?.downloaded||0))||'0 bytes']]){const card=add('div','',stats);add('strong',value,card);add('span',label,card);}
  const openReview=id=>{dialog.close();window.switchTab?.('transactions-closing14325');const f=items.find(row=>row.id===id);if(f)window.syncAssessment14332?.focus(id,f.periods?.[0])};
@@ -316,7 +353,7 @@ function renderDialog(){
 }
 
 function paint(doc=document,phone=false){if(visibleActor!==actor()){visibleActor=actor();dialog?.close();lastRead=null}const online=!offline(),label=online?'Online':navigator.onLine===false?'Offline':'Limited connection';const hosts=phone?[doc.querySelector('.top')]:[...doc.querySelectorAll('.area-banner113,.dash-hero112')];for(const host of hosts.filter(Boolean)){let b=host.querySelector('.connection14239');if(!b){b=doc.createElement('button');b.type='button';b.className='connection14239';b.onclick=open;if(phone)host.insertBefore(b,host.querySelector('.profile'));else host.append(b)}const text=label;if(b.textContent!==text)b.textContent=text;const state=online?'online':navigator.onLine===false?'offline':'limited',aria=text+(window.autoSync14256?'. Connection and manual sync':'. Connection and saved-entry status');if(b.dataset.state!==state)b.dataset.state=state;if(b.getAttribute('aria-label')!==aria)b.setAttribute('aria-label',aria);}}
-const SHELL_VERSION='143.516';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
+const SHELL_VERSION='143.532';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
 function shellStatus(data){shellReady=data.ready===true&&data.version===SHELL_VERSION;if(data.ready&&String(data.version).localeCompare(SHELL_VERSION,undefined,{numeric:true})>0&&availableShell!==data.version){availableShell=data.version;window.showCenterStatus?.('Website update '+data.version+' is ready. Open System to review and apply it.');}if(shellReady&&/^(Offline files|Offline reopening)/.test(storageError))storageError='';changed()}
 async function checkForUpdates(){
  if(checkingUpdate)return;
@@ -356,15 +393,15 @@ function ready(){
   const owner=actor(),workspace=window.workspaceRequest138?.target||'',self=this;
   const run=async()=>{
    if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');
-  let loaded=false;const rows=await snapshot('complete-journal:'+(window.yearWindow14333?.state().from||'all')+':'+(window.yearWindow14333?.state().to||'all'),async()=>{await loadJournal.apply(self,args);if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');await window.localFirst14333?.confirmJournalReceipts();loaded=true;refreshAllTables();return {entries:structuredClone(JournalModule.confirmedSnapshot14385||JournalModule.entries.filter(r=>!r.local14333)),...window.yearWindow14333?.state()}},{...(args[0]||{}),cacheFirst:!!args[0]?.cacheFirst||offline(),prepareCached:rows=>window.yearWindow14333?.restore(rows)});
+  let loadedValue;const rows=await snapshot('complete-journal:'+(window.yearWindow14333?.state().from||'all')+':'+(window.yearWindow14333?.state().to||'all'),async()=>{await loadJournal.apply(self,args);if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');await window.localFirst14333?.confirmJournalReceipts();refreshAllTables();return loadedValue={entries:structuredClone(JournalModule.confirmedSnapshot14385||JournalModule.entries.filter(r=>!r.local14333)),...window.yearWindow14333?.state()}},{...(args[0]||{}),cacheFirst:!onlineFirst()&&(!!args[0]?.cacheFirst||offline()),prepareCached:rows=>window.yearWindow14333?.restore(rows)});
   if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');
-  if(!loaded){window.yearWindow14333?.restore(rows);JournalModule.entries=Array.isArray(rows)?rows:rows.entries;await loadAccountingPeriodStatuses();syncEntrySequence();updateNextEntryIdDisplay();refreshAllTables();}
+  if(rows!==loadedValue){window.yearWindow14333?.restore(rows);JournalModule.entries=Array.isArray(rows)?rows:rows.entries;JournalModule.confirmedSnapshot14385=structuredClone(JournalModule.entries);await loadAccountingPeriodStatuses();syncEntrySequence();updateNextEntryIdDisplay();refreshAllTables();}
   };
   const next=journalTail.then(run,run);journalTail=next.catch(()=>{});return next;
  };
  paint();let pending=false;const schedule=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;paint()})};window.addEventListener('connection14239',()=>{paint();renderDialog();try{const f=document.getElementById('connectedPhone132');if(f?.contentDocument)paint(f.contentDocument,true)}catch{}});window.addEventListener('page113',schedule);registerShell();}
 function pendingOwner(id){return queue().some(j=>j.payload.p_owner===id&&j.status!=='synced')||!!window.saveNotices14234?.staffPending?.(id).length}
-window.offline14239={resumeStaff,localJournalHistory,retryStorageCopy,retryEntry:id=>sync({targetId:id}),refreshDialog:renderDialog,measureStore,checkForUpdates,pruneYears:pruneYears14341,get cacheRevision(){return cacheRevision14333},cachedReads,freshReads,canRefresh:canRefresh14338,confirmConnection,offline,state,checkStorage:checkStorage14335,pendingOwner,enqueue,queue,persist,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),open,paint,snapshot,rememberSnapshot,canonical,changed,connectionIssue,request};
+window.offline14239={resumeStaff,localJournalHistory,retryStorageCopy,retryEntry:id=>sync({targetId:id}),refreshDialog:renderDialog,measureStore,checkForUpdates,pruneYears:pruneYears14341,get cacheRevision(){return cacheRevision14333},cachedReads,freshReads,onlineFirst,connectionFailure,markFallback,canRefresh:canRefresh14338,confirmConnection,offline,state,checkStorage:checkStorage14335,pendingOwner,enqueue,queue,persist,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),open,paint,snapshot,rememberSnapshot,canonical,changed,connectionIssue,request};
 window.addEventListener('sync-assessment14332',renderDialog);
 window.addEventListener('session-online14333',()=>{reachable=true;connectionError='';changed()});
 window.addEventListener('online',()=>{networkEpoch++;reachable=false;shellFailures=0;clearTimeout(shellRetry);registerShell();changed();void recoverConnection(true)});

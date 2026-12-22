@@ -1,7 +1,10 @@
-/* Retain historical leave usage while downloading detailed payroll by requested year. */
+/* Keep complete leave usage with payroll details for the selected period. */
 (() => {
   "use strict";
-  let missing = false, checkpoint = null, generation14370 = 0;
+  let missing = false, checkpoint = null, generation14370 = 0, selection=null;
+  function period(){return selection||window.yearWindow14333?.defaultRange()||{from:new Date().getFullYear()+'-01-01',to:new Date().getFullYear()+'-12-31'};}
+  function select(from,to=from){const requested=window.yearWindow14333?.monthRange(from,to);if(!requested)return;const current=period();if(requested.from>=current.from&&requested.to<=current.to)return;selection=document.documentElement?.dataset?.device132==='phone'?{from:from.slice(0,4)+'-01-01',to:to.slice(0,4)+'-12-31'}:requested;}
+  function selectAll(){selection={from:'1900-01-01',to:'9999-12-31'};}
   async function read(from, to) {
     if (missing === ojmDb) {
       Work82.leaveCarry14334 = [];
@@ -76,20 +79,20 @@
       .reduce((n, r) => n + Number(r.days), 0);
   }
   async function ensure(month) {
-    await window.yearWindow14333?.ensure(month + "-01", month + "-01");
+    select(month + "-01", month + "-01");
     await loadWork82();
     if (Work82.error) throw Error(Work82.error);
   }
   window.loadPayrollHistory14334 = async () => {
     try {
-      await ensure("1900-01");
+      selectAll();await loadWork82();if(Work82.error)throw Error(Work82.error);
       renderWork82();
     } catch (e) {
       showCenterStatus(e.message, true);
     }
   };
   window.payrollWindow14334 = {
-    read,
+    read,period,select,selectAll,
     checkpoint:()=>checkpoint&&{actor:checkpoint.actor,from:checkpoint.from,to:checkpoint.to,revision:checkpoint.revision},
     restore(value){const c=value?.payrollRevision14351;if(c?.actor===liveProfile?.id&&Array.isArray(value.runs))checkpoint={...c,client:ojmDb,rows:structuredClone(value.runs)};},
     used,
@@ -108,7 +111,7 @@
       );
     },
     reset() {
-      generation14370++;missing = false;checkpoint=null;
+      generation14370++;missing = false;checkpoint=null;selection=null;
       Work82.leaveCarry14334 = [];
     },
   };
