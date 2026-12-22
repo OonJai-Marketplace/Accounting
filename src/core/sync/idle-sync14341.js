@@ -51,7 +51,7 @@ function feedback(){
  const completed=!!session?.finished&&!needsAttention(session)&&session.result==='Synchronization complete'&&!problem&&!state.pending&&!state.attention;
  const synced=completed&&!busy&&!dirty,when=completed?formatAppDate(session.finished,true):'';
  const auto=window.offline14239?.onlineFirst?.()&&window.bookkeepingDelivery516?.retryStatus?.();
- const message=preparation||problem||(busy?'Syncing…':!state.online?(state.deviceOnline?'Waiting for database · saved on this device':'Offline · saved on this device'):state.attention?'Saved work needs attention':state.pending?auto?.paused?'Automatic retry limit reached · Sync manually':state.pending+' waiting for database confirmation':synced?'Synced · '+when:completed?'Last synced · '+when:'Ready to sync');
+ const message=preparation||problem||(busy?'Syncing…':!state.online?(state.deviceOnline?'Waiting for database · saved on this device':'Offline · saved on this device'):state.attention?'Saved work needs attention':state.pending?auto?.paused?'Some groups reached retry limit · Sync manually':state.pending+' waiting for database confirmation':synced?'Synced · '+when:completed?'Last synced · '+when:'Ready to sync');
  return {busy,synced,completed,message,label:retry?'Retry download':busy?'Syncing…':synced?'Synced':completed?'Sync again':'Sync now',disabled:!!busy&&!retry||!window.offline14239?.canRefresh()||synced};
 }
 function paint(){
