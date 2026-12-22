@@ -250,14 +250,21 @@
   function printLeaveApplication(id) {
     const record=(Work82.leaves||[]).find(item=>item.id===id),data=record?.data||{};
     const employee=Work82.employees.find(item=>item.id===data.employeeId)?.data||{};
-    return openLeavePrint(data,employee);
+    return openLeavePrint(data,employee,record);
   }
   window.printHubLeaveRequest=function(r){
     const data={...r.form_details,employeeId:r.employee_id,type:r.kind,from:r.starts,to:r.ends,days:1+(Date.parse(r.ends)-Date.parse(r.starts))/86400000,notes:r.reason,status:'pending'};
-    return openLeavePrint(data,{name:r.submitted_name});
+    return openLeavePrint({...data,hrSubmittedAt:r.form_details?.hrSubmittedAt||r.received},{name:r.submitted_name});
   };
-  function openLeavePrint(data,employee){
-    return window.openDocumentEditor105({title:'Leave Request Form',category:'Human Resources',employeeId:data.employeeId||'',printPreview:true,leaveRequest459:true,source:'hr-leave',reportSignatories275:{reportSignatories275:true,enabled:false,signers:[]},html:leaveRequestHtml459(data,employee),settings:{paper:'A4',orientation:'portrait',font:'Times New Roman',size:10,line:1.24,top:28,right:10,bottom:24,left:10,headerGap:2,footerGap:2,showBusinessName:false,pageNumbers:false,headerPlacement:'none',footerPlacement:'none',applyHeader:false,applyFooter:false,headerImage:'',footerImage:''}});
+  function leaveStamp524(value){
+    const d=new Date(value||'');return Number.isNaN(+d)?'Not recorded':new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Vientiane',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d)+' (Laos time)';
+  }
+  function openLeavePrint(data,employee,record){
+    const submitted=leaveStamp524(data.hrSubmittedAt||data.submittedAt||record?.created_at);
+    const approved=data.status==='approved'?leaveStamp524(data.approvedAt):'Pending';
+    const approver=data.status==='approved'?(data.approvedByName||'Not recorded'):'—';
+    const leaveAudit524=record||data.hrSubmittedAt?'Request sent: '+submitted+'  ·  Approved: '+approved+'  ·  Approved by: '+approver:'';
+    return window.openDocumentEditor105({title:'Leave Request Form',category:'Human Resources',employeeId:data.employeeId||'',printPreview:true,leaveRequest459:true,leaveAudit524,source:'hr-leave',reportSignatories275:{reportSignatories275:true,enabled:false,signers:[]},html:leaveRequestHtml459(data,employee),settings:{paper:'A4',orientation:'portrait',font:'Times New Roman',size:10,line:1.24,top:28,right:18,bottom:24,left:18,headerGap:2,footerGap:2,showBusinessName:false,pageNumbers:false,headerPlacement:'none',footerPlacement:'none',applyHeader:false,applyFooter:false,headerImage:'',footerImage:''}});
   }
   window.getActiveRecurringWarnings = function () {
     if(!window.PrivateReminders14229?.ready())return [];

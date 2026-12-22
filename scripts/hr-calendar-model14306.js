@@ -27,10 +27,11 @@
   for(const e of matches)out={paidFraction:e.effect==='off'?(e.type==='holiday'?out.paidFraction:0):e.effect==='half'?.5:1,work:e.effect!=='off',fraction:e.effect==='off'?0:e.effect==='half'?.5:1,start:e.workStart||weekly.start,end:e.workEnd||weekly.end,label:e.title,holiday:e.type==='holiday',eventId:e.id};return out;
  }
  function leaveDays(from,to,employeeId,settings,rows,payroll){if(!valid(from)||!valid(to)||from>to)throw Error('Choose a valid leave date range.');if(+date(to)-date(from)>366*dayMs)throw Error('Keep each leave request within one year.');let total=0;for(let d=from;d<=to;d=addDays(d,1))total+=dayInfo(d,employeeId,settings,rows,payroll).fraction;return total}
+ function leaveSpan(from,to){if(!valid(from)||!valid(to)||from>to)throw Error('Choose a valid leave date range.');return Math.round((+date(to)-date(from))/dayMs)+1}
  function reminderDate(e){return addDays(addMonths(e.start,-Number(e.reminderMonths||0)),-Number(e.reminderDays||0))}
  const unfinished=(e,now=today())=>!['completed','cancelled','ended','terminated','renewed'].includes(e.status)&&e.end>=now;
  function upcoming(list,now=today()){return list.filter(e=>unfinished(e,now)&&reminderDate(e)<=now).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title))}
  function nearest(list,now=today()){return list.filter(e=>unfinished(e,now)).sort((a,b)=>a.start.localeCompare(b.start)||a.title.localeCompare(b.title))[0]||null}
- root.HRCalendarModel14306={today,valid,addDays,addMonths,holidays,events,scheduleDefaults,validateEvent,selectedEmployees,dayInfo,leaveDays,reminderDate,upcoming,nearest,unfinished,clone,source};
+ root.HRCalendarModel14306={today,valid,addDays,addMonths,holidays,events,scheduleDefaults,validateEvent,selectedEmployees,dayInfo,leaveDays,leaveSpan,reminderDate,upcoming,nearest,unfinished,clone,source};
  if(typeof module!=='undefined')module.exports=root.HRCalendarModel14306;
 })(typeof window==='undefined'?globalThis:window);
