@@ -9,14 +9,14 @@ async function checkWake(){
  const src=read('src/core/sync/offline14239.js');
  const fragment=src.slice(src.indexOf('let wakeCheck='),src.indexOf('async function readCopy'));
  let owner='alice',reachable=true,health='healthy',requests=0,resolve,changes=0;
- const recorded=[];
+ const recorded=[],recovery=[];
  const ctx=vm.createContext({
-  window:{supabaseHealth461:{current:()=>({kind:health}),record:(id,result)=>{recorded.push([id,result]);health=result.error?'unavailable':'healthy';}}},
+  window:{bookkeepingDelivery516:{markDisconnected:()=>recovery.push('lost'),confirmedConnection:external=>recovery.push(external?'restored':'unexpected')},supabaseHealth461:{current:()=>({kind:health}),record:(id,result)=>{recorded.push([id,result]);health=result.error?'unavailable':'healthy';}}},
   navigator:{onLine:true},document:{hidden:false},actor:()=>owner,changed:()=>changes++,
   ojmDb:{rpc(name){assert.equal(name,'current_access14228');return {setHeader(key,value){
     assert.equal(key,'x-ojm-database-only');assert.equal(value,'1');requests++;
     return new Promise(done=>{resolve=done;});
-  }};}},canRefresh14338:()=>true,reachable,connectionError:''
+  }};}},connectionFailure:e=>e.status>=500||e.status===429,canRefresh14338:()=>true,reachable,connectionError:''
  });
  const run=code=>vm.runInContext(code,ctx);run(fragment);
  run('recoverConnection()');assert.equal(requests,0);
@@ -31,14 +31,14 @@ async function checkWake(){
  const stale=run('++networkEpoch;recoverConnection(true)');owner='bob';resolve({status:200});await stale;
  assert.equal(recorded.length,2);assert.equal(ctx.reachable,false);
  const disconnected=run('recoverConnection()');run('++networkEpoch');ctx.navigator.onLine=false;resolve({status:200});await disconnected;
- assert.equal(recorded.length,2);assert.equal(ctx.reachable,false);assert.ok(changes>0);
+ assert.equal(recorded.length,2);assert.equal(ctx.reachable,false);assert.ok(changes>0);assert.deepEqual(recovery,['restored','lost']);
 }
 async function checkPanel(){
  const {JSDOM}=require('jsdom');
  const dom=new JSDOM('<body><input id="period" value="2026-10"><input id="draft" value="unsaved edit"></body>',{url:'https://test.invalid',runScripts:'outside-only'});
  const w=dom.window,src=read('src/core/sync/offline14239.js');let scans=0;const measured=[];
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
- Object.assign(w,{actor:()=>'alice',dialog:null,state:()=>({online:false,deviceOnline:true}),canRefresh14338:()=>false,
+ Object.assign(w,{actor:()=>'alice',dialog:null,state:()=>({online:false,deviceOnline:true}),canRefresh14338:()=>false,onlineFirst:()=>true,
   idleSync14341:{bytes:String,feedback:()=>null,overview(options){measured.push(options.measureBytes);return {groups:[],pending:0,synced:0};}},
   dataSize143162:{actor:'',value:null},checkingStorage14335:false,storageCheck14335:'',
   checkForUpdates(){},checkStorage14335(){},recoverConnection(){},measureDeviceData(){scans++;}});

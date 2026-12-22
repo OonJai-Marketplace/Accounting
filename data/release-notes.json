@@ -1,8 +1,8 @@
 {
-  "version": "143.533",
+  "version": "143.534",
   "changes": [
-    "Independent seven-attempt automatic delivery budgets for pending entered data, including HR/payroll, journal and staff entries, reports and documents. A paused group cannot block another.",
-    "Settings save/reset requires an online connection; shared accounting ID defaults are staged in the editor until confirmed with Save.",
-    "Data retrieval and manual synchronization do not use automatic delivery allowances."
+    "Pending saved-data retry allowances renew once after a verified reconnection following observed connection loss.",
+    "No periodic internet stability checks: use existing browser reconnect or return events and normal successful database operations. Automatic delivery probes do not renew their own retry allowance.",
+    "Independent seven-attempt delivery limits, manual sync and online-only settings remain unchanged."
   ]
 }
