@@ -1,6 +1,8 @@
 {
-  "version": "143.521",
+  "version": "143.522",
   "changes": [
-    "Post Entry now clears an unchanged journal form after a confirmed save, even when background validation or derived values refresh. A new draft or changed supporting reference remains protected."
+    "Journal edit review compares exchange and book rates at their stored precision. Data Check can retry a reviewed edit; genuine concurrent changes still require review.",
+    "Account balances keep debit, credit, and balance amounts in separate columns even when saved widths came from a narrower filter.",
+    "The floating account ledger now shows its summary at the top and its latest postings first."
   ]
 }

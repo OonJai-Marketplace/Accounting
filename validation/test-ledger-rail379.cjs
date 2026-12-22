@@ -8,7 +8,7 @@ const fixture=require('./phase0-browser-fixture.cjs');
   await page.route('**/rpc/account_ledger379',route=>{
    calls.push(route.request().postDataJSON());
    if(calls.at(-1).p_account==='extra-1')return route.fulfill({json:
-    [98,5,4].flatMap((count,id)=>Array.from({length:count},(_,i)=>({id:'MULTI-'+id,date:'2026-11-01',currency:'USD',debit:1,credit:0,
+    [4,98,5].flatMap((count,id)=>Array.from({length:count},(_,i)=>({id:'MULTI-'+id,date:'2026-11-01',currency:'USD',debit:1,credit:0,
      memo:i===0&&id===0?'Kitchen supplies invoice K12':i===count-1&&id===2?'Vendor delivery fee':''})))
    });
    return route.fulfill({json:[
@@ -50,6 +50,9 @@ const fixture=require('./phase0-browser-fixture.cjs');
   await dialog.getByText('Final payment',{exact:true}).waitFor();
   await period.selectOption('');
   assert.deepEqual(await stats.allTextContents(),['100.00','0.00','100.01','(0.01)']);
+  assert.equal(await dialog.locator('.ledger-lines379 tbody tr').first().locator('td').nth(2).textContent(),'Final payment');
+  assert.equal(await dialog.locator('.ledger-lines379 tbody tr').first().locator('td').last().textContent(),'(0.01)');
+  assert(await dialog.locator('.ledger-stats379').evaluate(n=>Boolean(n.compareDocumentPosition(n.parentElement.querySelector('.watch-scroll')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   assert.deepEqual(calls,[{p_account:'fixture-clearing'}]);
   const search=dialog.getByRole('searchbox');
   assert.equal(await search.evaluate(n=>n.tagName),'SPAN');
@@ -58,6 +61,7 @@ const fixture=require('./phase0-browser-fixture.cjs');
   await dialog.getByRole('button',{name:'T1',exact:true}).click();await period.selectOption('');
   const pager=dialog.locator('.ledger-page-controls');await pager.waitFor();
   assert.equal(await dialog.locator('.ledger-lines379 tbody tr').count(),103);
+  assert.equal(await dialog.locator('.ledger-lines379 tbody tr').first().locator('td').last().textContent(),'107.00');
   assert.equal(await pager.evaluate(n=>getComputedStyle(n).position),'sticky');
   await pager.getByRole('button',{name:'Next'}).click();assert.equal(await dialog.locator('.ledger-lines379 tbody tr').count(),4);
   assert(await pager.getByRole('button',{name:'Next'}).isDisabled());await pager.getByRole('button',{name:'Previous'}).click();

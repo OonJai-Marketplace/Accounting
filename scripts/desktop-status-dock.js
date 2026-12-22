@@ -492,15 +492,15 @@ window.RailTools379=(()=>{
     const [year,number]=m.split('-').map(Number);
     m=number===1?(year-1)+'-12':year+'-'+String(number-1).padStart(2,'0');
    }
-   const r=amounts(active),pages=entryPageRanges14340(r.detail,row=>row.l.dbEntryId||row.l.id);
-   const page=active.page=Math.min(active.page,pages.length-1),[start,end]=pages[page],data=r.detail.slice(start,end);
+   const r=amounts(active),recent=[...r.detail].reverse(),pages=entryPageRanges14340(recent,row=>row.l.dbEntryId||row.l.id);
+   const page=active.page=Math.min(active.page,pages.length-1),[start,end]=pages[page],data=recent.slice(start,end);
    picker.innerHTML=option('',coverage?'All downloaded months':'All months')+months.map(m=>option(m,summaryPeriod14331.monthLabel(m))).join('');picker.value=month;
    const summary='<div class="ledger-stats379">'+ledgerSummary(r).map(([k,v])=>'<div><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
    const rows=data.map((row,i)=>'<tr tabindex="0" data-line="'+(start+i)+'" class="'+(active.selectedRow===start+i?'selected':'')+'">'+ledgerCells(row).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
    const paging=pages.length>1?'<footer class="ledger-page-controls" aria-label="Ledger pagination"><button data-prev>Previous</button><span>'+String(start+1)+'–'+end+' of '+r.detail.length+'</span><button data-next>Next</button></footer>':'';
-   detail.innerHTML='<h3>'+esc(selected.code+' · '+selected.name+' ('+selected.currency+')')+'</h3>'+
+   detail.innerHTML='<h3>'+esc(selected.code+' · '+selected.name+' ('+selected.currency+')')+'</h3>'+summary+
     '<div class="watch-scroll"><table class="ledger-lines379"><thead><tr>'+ledgerHeadings.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="6">No postings in this period.</td></tr>')+'</tbody></table></div>'+
-    paging+summary+'<p>'+esc(source)+(r.detail.some(row=>row.isOpening)?' · Annual opening entries are excluded from turnover.':'')+'</p>';
+    paging+'<p>'+esc(source)+(r.detail.some(row=>row.isOpening)?' · Annual opening entries are excluded from turnover.':'')+'</p>';
    const highlight=e=>{const row=e.target.closest('[data-line]');if(!row)return;
     detail.querySelector('tr.selected')?.classList.remove('selected');row.classList.add('selected');active.selectedRow=Number(row.dataset.line);};
    detail.onclick=highlight;detail.onkeydown=e=>{if(e.target.matches('[data-line]')&&['Enter',' '].includes(e.key)){e.preventDefault();highlight(e);}};
@@ -951,7 +951,7 @@ window.AccountWatch378=(()=>{
     .fx-filters a{margin-left:auto;align-self:center;color:#176449;text-underline-offset:3px}
     .fx-dialog [data-quotes] :is(th,td):nth-child(4){background-color:#edf5ef;font-weight:600}
     .fx-dialog [data-quotes] td{white-space:nowrap}.fx-dialog [data-quotes] thead th{white-space:nowrap}
-    .ledger-stats379{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}.ledger-stats379>div{padding:8px;background:#edf5ee;border-radius:5px}.ledger-stats379 strong{font-variant-numeric:tabular-nums}
+    .ledger-stats379{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;position:sticky;top:0;z-index:2;background:#fffdf7;padding:4px 0;margin-bottom:8px}.ledger-stats379>div{padding:8px;background:#edf5ee;border-radius:5px}.ledger-stats379 strong{font-variant-numeric:tabular-nums}
     .ledger-matches379{display:grid;max-height:24vh;overflow:auto}.ledger-matches379 button{background:white;border:0;border-bottom:1px solid #d6dfd8;text-align:left;padding:7px}.ledger-detail379 .watch-toolbar h3{margin-right:auto}
     .watch-body .ledger-lines379 :is(th,td):nth-child(-n+3){text-align:left;width:auto}.ledger-lines379 td:nth-child(3){width:40%}.ledger-lines379 td:nth-child(n+4){white-space:nowrap}
     .watch-dialog header{flex:none;justify-content:flex-start;flex-wrap:wrap}

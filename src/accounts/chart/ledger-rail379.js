@@ -172,15 +172,15 @@ window.RailTools379=(()=>{
     const [year,number]=m.split('-').map(Number);
     m=number===1?(year-1)+'-12':year+'-'+String(number-1).padStart(2,'0');
    }
-   const r=amounts(active),pages=entryPageRanges14340(r.detail,row=>row.l.dbEntryId||row.l.id);
-   const page=active.page=Math.min(active.page,pages.length-1),[start,end]=pages[page],data=r.detail.slice(start,end);
+   const r=amounts(active),recent=[...r.detail].reverse(),pages=entryPageRanges14340(recent,row=>row.l.dbEntryId||row.l.id);
+   const page=active.page=Math.min(active.page,pages.length-1),[start,end]=pages[page],data=recent.slice(start,end);
    picker.innerHTML=option('',coverage?'All downloaded months':'All months')+months.map(m=>option(m,summaryPeriod14331.monthLabel(m))).join('');picker.value=month;
    const summary='<div class="ledger-stats379">'+ledgerSummary(r).map(([k,v])=>'<div><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
    const rows=data.map((row,i)=>'<tr tabindex="0" data-line="'+(start+i)+'" class="'+(active.selectedRow===start+i?'selected':'')+'">'+ledgerCells(row).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
    const paging=pages.length>1?'<footer class="ledger-page-controls" aria-label="Ledger pagination"><button data-prev>Previous</button><span>'+String(start+1)+'–'+end+' of '+r.detail.length+'</span><button data-next>Next</button></footer>':'';
-   detail.innerHTML='<h3>'+esc(selected.code+' · '+selected.name+' ('+selected.currency+')')+'</h3>'+
+   detail.innerHTML='<h3>'+esc(selected.code+' · '+selected.name+' ('+selected.currency+')')+'</h3>'+summary+
     '<div class="watch-scroll"><table class="ledger-lines379"><thead><tr>'+ledgerHeadings.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="6">No postings in this period.</td></tr>')+'</tbody></table></div>'+
-    paging+summary+'<p>'+esc(source)+(r.detail.some(row=>row.isOpening)?' · Annual opening entries are excluded from turnover.':'')+'</p>';
+    paging+'<p>'+esc(source)+(r.detail.some(row=>row.isOpening)?' · Annual opening entries are excluded from turnover.':'')+'</p>';
    const highlight=e=>{const row=e.target.closest('[data-line]');if(!row)return;
     detail.querySelector('tr.selected')?.classList.remove('selected');row.classList.add('selected');active.selectedRow=Number(row.dataset.line);};
    detail.onclick=highlight;detail.onkeydown=e=>{if(e.target.matches('[data-line]')&&['Enter',' '].includes(e.key)){e.preventDefault();highlight(e);}};

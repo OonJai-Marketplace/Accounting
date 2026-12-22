@@ -132,6 +132,7 @@ function download(item){
  try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 }
 function action(f){
+ if(f.kind==='journal'&&window.journalDurable14385?.canCancel(f.id))return ['Retry reviewed journal edit',()=>window.journalDurable14385.retryReviewed(f.id)];
  if(f.kind==='plan')return ['Review / retry saved posting',()=>window.UpcomingPlans280.retryPost(f.id)];
  if(f.kind==='cleanup'&&f.job?.status==='synced'&&f.job.row)return ['Verify device copy',()=>window.localFirst14333.verifyCleanup(f.id)];
  if(f.repair==='recheck')return ['Recheck this save',()=>window.syncRecords284.retry(f.id,{reviewed:true})];

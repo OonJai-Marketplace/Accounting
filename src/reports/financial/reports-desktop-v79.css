@@ -144,7 +144,7 @@ html body dialog.monthly-trial-dialog .monthly-trial-table tbody tr.trial-parent
 :is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-table tbody tr.trial-currency>th{background:#e4eee6!important;color:#174e3b!important;border-bottom:1px solid #bdcfc0!important;text-align:left!important;font-weight:600!important;text-transform:none!important;letter-spacing:normal!important;padding:3px 5px!important}
 .monthly-trial-dialog :is(.trial-category,.trial-currency)>th>span{position:sticky;left:5px}
 @media(max-width:600px){.monthly-trial-dialog>header h2{font-size:16px}}
-:is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-scroll .monthly-trial-table.trial-fitted{width:var(--trial-table-width)!important;table-layout:fixed!important}
+:is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-scroll .monthly-trial-table.trial-fitted{width:max-content!important;min-width:var(--trial-table-width)!important;table-layout:auto!important}
 :is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-table.trial-fitted th[scope=colgroup]{white-space:normal!important;overflow-wrap:anywhere!important}
 :is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-table.trial-fitted th[scope=colgroup]>span{white-space:normal!important;overflow-wrap:anywhere!important}
 html body dialog.monthly-trial-dialog .monthly-trial-table :is(tbody,tfoot) td{text-align:right!important}

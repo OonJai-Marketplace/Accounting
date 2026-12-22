@@ -11,7 +11,15 @@ const foreground=new Set();
 const name='journal-outbox14385';
 const identity=c=>c.scope+':'+c.actor;
 const active=j=>!j.retired;
-function content(p){return {...(p.p_cash_slip_ref?{cashSlipRef:p.p_cash_slip_ref}:{}),date:p.p_transaction_date,memo:String(p.p_memo||'').trim(),lines:(p.p_lines||[]).map(l=>({...(l.line_date&&l.line_date!==p.p_transaction_date?{line_date:l.line_date}:{}),account_id:l.account_id,description:l.description||String(p.p_memo||'').trim(),currency_code:l.currency_code,debit:Number(l.debit||0),credit:Number(l.credit||0),fx_rate_lak:l.currency_code==='LAK'?1:l.fx_rate_lak==null||l.fx_rate_lak===''?null:Number(l.fx_rate_lak),book_rate_lak:l.book_rate_lak==null||l.book_rate_lak===''?null:Number(l.book_rate_lak)}))}}
+function storedRate(value){
+ if(value==null||value==='')return null;
+ const text=String(value),match=/^(\d+)(?:\.(\d+))?$/.exec(text);
+ if(!match||!match[2]||match[2].length<=10)return Number(value);
+ const fraction=match[2],scaled=BigInt(match[1])*10000000000n+BigInt(fraction.slice(0,10))+(fraction[10]>='5'?1n:0n);
+ return Number(scaled)/1e10;
+}
+function content(p){return {...(p.p_cash_slip_ref?{cashSlipRef:p.p_cash_slip_ref}:{}),date:p.p_transaction_date,memo:String(p.p_memo||'').trim(),lines:(p.p_lines||[]).map(l=>({...(l.line_date&&l.line_date!==p.p_transaction_date?{line_date:l.line_date}:{}),account_id:l.account_id,description:l.description||String(p.p_memo||'').trim(),currency_code:l.currency_code,debit:Number(l.debit||0),credit:Number(l.credit||0),fx_rate_lak:l.currency_code==='LAK'?1:storedRate(l.fx_rate_lak),book_rate_lak:storedRate(l.book_rate_lak)}))}}
+function storedContent(value){return value&&{...value,lines:value.lines.map(l=>({...l,fx_rate_lak:l.currency_code==='LAK'?1:storedRate(l.fx_rate_lak),book_rate_lak:storedRate(l.book_rate_lak)}))};}
 function fromLines(lines){return content({p_cash_slip_ref:lines[0]?.cashSlipRef,p_transaction_date:lines[0]?.postingDate||lines.map(l=>l.date).sort()[0],p_memo:lines[0]?.generalMemo??lines[0]?.memo,p_lines:lines.map(l=>({line_date:l.date,account_id:l.accountId||l.account?.id,description:l.memo,currency_code:l.currency,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}))})}
 function desired(j,index){let value=j.entries[index];for(const op of j.changes||[])if(op.index===index)value=op.kind==='void'?null:op.value;return value}
 function changed(){window.dispatchEvent(new Event('local-work14333'));}
@@ -69,7 +77,7 @@ async function change(lines,kind,value,reason,expected){if(window.workspaceReque
 
  await mutate(c,list=>{let j=list.find(x=>x.id===id);if(!j){j={id,entries:[fromLines(lines)],receipt:[{entry_id:first.dbEntryId,entry_no:first.id}],changes:[],status:'saved',entryCreated:first.created_at||first.createdAt||first.postingDate||first.date,created:new Date().toISOString()};list.push(j)}
  if(j.retired){j.retired=false;j.entries=[fromLines(lines)];j.changes=[];j.receipt=[{entry_id:first.dbEntryId,entry_no:first.id}]}
- const now=desired(j,index);if(!now||canonical(now)!==canonical(op.expected))throw Error('This entry changed in another tab or while editing. Your editor is retained; reopen the latest entry.');
+ const now=desired(j,index);if(!now||canonical(storedContent(now))!==canonical(storedContent(op.expected)))throw Error('This entry changed in another tab or while editing. Your editor is retained; reopen the latest entry.');
  j.changes.push(op);j.status='pending';delete j.message;return list});return op.id}
 async function patch(c,id,fn){return mutate(c,list=>{const j=list.find(j=>j.id===id);if(j)fn(j);return list})}
 async function acknowledgeFinalDeletion(entryId,deleteReceipt){
@@ -215,7 +223,7 @@ async function reconcile(remote,checkpoint=new Map()){const c=context();if(loade
  // A fresh complete cloud snapshot supersedes already-confirmed device copies.
  // Keep the receipt for recovery, but never resurrect a removed or subsequently edited
  // entry. The checkpoint prevents retiring work confirmed during this download.
- const period=window.yearWindow14333?.state();const matches=j.entries.every((_,i)=>{const value=desired(j,i),r=j.receipt[i],date=value?.date||j.entries[i].date;if(period&&(date<period.from||date>period.to))return false;const lines=remote.filter(l=>l.dbEntryId===r.entry_id);return value?lines.length&&canonical(fromLines(lines))===canonical(value):!ids.has(r.entry_id)});const covered=j.entries.every((v,i)=>{const date=desired(j,i)?.date||v.date;return !period||date>=period.from&&date<=period.to});if(matches||covered&&checkpoint.get(j.id)===canonical(j)){j.retired=true;j.retirementReason143195=matches?'Confirmed in journal':'Superseded by fresh company journal';}}return list});}
+ const period=window.yearWindow14333?.state();const matches=j.entries.every((_,i)=>{const value=desired(j,i),r=j.receipt[i],date=value?.date||j.entries[i].date;if(period&&(date<period.from||date>period.to))return false;const lines=remote.filter(l=>l.dbEntryId===r.entry_id);return value?lines.length&&canonical(fromLines(lines))===canonical(storedContent(value)):!ids.has(r.entry_id)});const covered=j.entries.every((v,i)=>{const date=desired(j,i)?.date||v.date;return !period||date>=period.from&&date<=period.to});if(matches||covered&&checkpoint.get(j.id)===canonical(j)){j.retired=true;j.retirementReason143195=matches?'Confirmed in journal':'Superseded by fresh company journal';}}return list});}
 function findings(){const result=pending().map(j=>({id:j.id,kind:'journal',periods:[...new Set([...j.entries,...j.changes.map(o=>o.value).filter(Boolean)].map(v=>v.date.slice(0,7)))],critical:['blocked','conflict','uncertain'].includes(j.status),title:j.entries[0]?.memo||'Journal entry',detail:j.message||'Saved on this device. Waiting to synchronize.',status:j.status,job:j}));if(error)result.push({id:'journal-storage14385',kind:'storage',periods:[],critical:true,title:'Journal device storage',detail:error,status:'blocked'});return result}
 async function acceptNextNumber(id){
  const c=context();await initialize();assert(c);
@@ -231,6 +239,15 @@ async function deliver(id){
  catch(e){assert(c);window.bookkeepingDelivery516?.retrySoon();}
  const job=ownRows().find(j=>j.id===id);
  if(['blocked','conflict'].includes(job?.status))throw Error(job.message+' Review or cancel this change in Data Check.');
+}
+async function retryReviewed(id){
+ const c=context();await initialize();assert(c);
+ if(!canCancel(id))throw Error('Only a rejected journal edit can be retried after review.');
+ await offline14239.confirmConnection();assert(c);
+ await sync({targetId:id});assert(c);
+ const job=ownRows().find(j=>j.id===id);
+ if(job&&['blocked','conflict'].includes(job.status))throw Error(job.message||'The database still needs this edit reviewed.');
+ if(job?.changes.some(op=>op.status!=='saved'))throw Error('The journal edit is still waiting for database confirmation.');
 }
 function deliveryMessage(id,label){const j=ownRows().find(j=>j.id===id);return j?.status==='saved'?label+' saved to Supabase.':label+' retained on this device · Pending connection. It will send automatically when connected.';}
 function requestSync(){window.idleSync14341?.request();}
@@ -263,7 +280,7 @@ function validateRecovery(j){
  if(!j||typeof j.id!=='string'||!Array.isArray(j.entries)||!j.entries.length||j.entries.length>100||!Array.isArray(j.changes)||j.changes.length>10000)throw Error('Incomplete durable journal recovery.');
  const validShape=v=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&typeof v.memo==='string'&&Array.isArray(v.lines)&&v.lines.length>=2&&v.lines.length<=500&&v.lines.every(l=>l.account_id&&l.currency_code&&Number.isFinite(l.debit)&&Number.isFinite(l.credit)&&l.debit>=0&&l.credit>=0&&(l.fx_rate_lak==null||Number.isFinite(l.fx_rate_lak)&&l.fx_rate_lak>0)&&(l.book_rate_lak==null||Number.isFinite(l.book_rate_lak)&&l.book_rate_lak>0));
  if(j.entries.some(v=>!validShape(v)))throw Error('Invalid journal content in recovery file.');
- if(j.payload){if(j.payload.p_request_key!==j.id||canonical((j.payload.p_entries||[j.payload]).map(content))!==canonical(j.entries))throw Error('Journal recovery payload does not match its original content.');}
+ if(j.payload){if(j.payload.p_request_key!==j.id||canonical((j.payload.p_entries||[j.payload]).map(content))!==canonical(j.entries.map(storedContent)))throw Error('Journal recovery payload does not match its original content.');}
  else if(!Array.isArray(j.receipt)||j.receipt.length!==j.entries.length||j.receipt.some(r=>!r.entry_id||!r.entry_no))throw Error('Original database entry reference required.');
  const ids=new Set();for(const op of j.changes){if(!op.id||ids.has(op.id)||!Number.isInteger(op.index)||op.index<0||op.index>=j.entries.length||!['revise','void'].includes(op.kind)||!validShape(op.expected)||op.kind==='revise'&&!validShape(op.value)||!op.reason)throw Error('Invalid journal change in recovery file.');ids.add(op.id);}return j;
 }
@@ -356,6 +373,6 @@ async function refreshDevice(onlyChanges=false){
  if(onlyChanges&&JSON.stringify(previous)===JSON.stringify(latest))return;
  rows=latest;loaded=identity(c);paintJournal();
 }
-window.journalDurable14385={deliver,deliveryMessage,canCancel,cancelRejected,creationTimesByReceipt,acceptNextNumber,payloads,validateRecovery,verifyRecovery,restoreRecovery,acknowledgeFinalDeletion,initialize,create,change,sync,project,reconcile,retirementCheckpoint,findings,pending,content,fromLines,refreshDevice,get running(){return !!flight}};
+window.journalDurable14385={deliver,retryReviewed,deliveryMessage,canCancel,cancelRejected,creationTimesByReceipt,acceptNextNumber,payloads,validateRecovery,verifyRecovery,restoreRecovery,acknowledgeFinalDeletion,initialize,create,change,sync,project,reconcile,retirementCheckpoint,findings,pending,content,fromLines,refreshDevice,get running(){return !!flight}};
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();
