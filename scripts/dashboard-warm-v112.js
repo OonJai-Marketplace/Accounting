@@ -525,14 +525,14 @@ function welcome(business,first,filters){
 const graphs=window.createLedgerGraphs({owner,allowed,state,money,esc,valueFor,flowAccount,groups,render,model:getModel});
 function selectDashboardTab(tab){
  if(!tabs.includes(tab)||tab==='Graphs'&&!allowed('sec-chart-accounts'))return;
- state.tab=tab;render();
+ state.tab=tab;render();if(window.startup14257?.onDemand?.())void window.startup14257.activate();
  if(tab==='Documents')void readDocumentIndex();
  if(tab==='Graphs')void graphs.prepareRange();
 }
 let dirty477=false,frame477=null;
 function requestRefresh477(){
  dirty477=true;if(frame477!==null||document.hidden||!host.classList.contains('active')||window.workspaceViews14364?.preparing)return;
- frame477=requestAnimationFrame(()=>{frame477=null;if(dirty477&&!document.hidden&&host.classList.contains('active')&&!window.workspaceViews14364?.preparing)render();});
+ frame477=requestAnimationFrame(()=>{frame477=null;if(dirty477&&!document.hidden&&host.classList.contains('active')&&!host.hasAttribute('data-area-loading')&&!window.workspaceViews14364?.preparing)render();});
 }
 function render(){
  dirty477=false;const actor=owner();if(state.owner!==actor){documents=null;documentRequest++;state.tab='Home';state.month=monthNow();state.currency='LAK';state.owner=actor;graphs.reset()}

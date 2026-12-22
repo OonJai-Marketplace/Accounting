@@ -1,5 +1,4 @@
-/* Complete, account-scoped report data is prepared before the workspace opens.
- * Periods and report screens share it; it never replaces the editable journal. */
+/* Read only the selected report periods, independently of the editable journal. */
 (()=>{'use strict';
 const cache=new Map(),pending=new Map(),failures=new Map(),renderedViews=new WeakMap();
 const fields=['mode','month','year','quarter','from','to','currency','basis','account','query','selectedMonths14331','allMonths14331','cash','payroll','trialView'];
@@ -17,20 +16,21 @@ function restoreFilters(){
    if(saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.from)&&/^\d{4}-\d{2}-\d{2}$/.test(saved.to)&&saved.from<=saved.to){for(const field of fields)if(Object.hasOwn(saved,field))Reports79[field]=saved[field];
     if(saved.selectedMonths14331?.length)periodFilters14331.setPeriod(Reports79,summaryPeriod14331.monthRange(saved.selectedMonths14331),{mode:'monthly'});
    }
-   else{const latest=rows.filter(r=>!r.pendingSync&&!r.local14333&&!r.voided_at&&(!r.status||r.status==='posted')).map(r=>String(r.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().at(-1);if(latest)Object.assign(Reports79,{mode:'monthly',month:latest,year:Number(latest.slice(0,4)),quarter:Math.ceil(Number(latest.slice(5))/3),from:latest+'-01',to:summaryPeriod14331.end(latest),selectedMonths14331:null,allMonths14331:false})}
+   else{const latest=summaryPeriod14331.current();Object.assign(Reports79,{mode:'monthly',month:latest,year:Number(latest.slice(0,4)),quarter:Math.ceil(Number(latest.slice(5))/3),from:latest+'-01',to:summaryPeriod14331.end(latest),selectedMonths14331:null,allMonths14331:false})}
   }catch{}
  }else if(entries!==rows){entries=rows;const content=JSON.stringify(rows);if(content!==entryContent){entryContent=content;reset()}}
 }
 let lastSavedFilters='';
 function save(){if(reportBooks.warming||reportBooks.scope()==='live')return;try{const value=JSON.stringify(Object.fromEntries(fields.map(k=>[k,Reports79[k]])));if(lastSavedFilters!==scope+value){localStorage.setItem('ojm-report-filters143195:'+scope,value);lastSavedFilters=scope+value}}catch{}}
 const range=(from,to)=>({from:Reports79.basis==='reporting'||reportBooks.scope()==='history'||from<to.slice(0,4)+'-01-01'?to.slice(0,4)+'-01-01':from,to});
-function periods(){const s=Reports79;let list;if(s.allMonths14331||reportBooks.scope()==='comparison')return [allPeriod];
+function periods(){const s=Reports79;let list;if(s.allMonths14331)return [allPeriod];
+ if(reportBooks.scope()==='comparison')return accountingYears79(s.from,s.to).map(p=>({from:p.from.slice(0,4)+'-01-01',to:p.to}));
  if(s.kind==='bs'&&window.reportPeriods118)list=reportPeriods118();
  else if(comparisonMonths79(s.kind,s)?.length)list=s.selectedMonths14331.map(m=>({from:m+'-01',to:summaryPeriod14331.end(m)}));
  else list=accountingYears79(s.from,s.to);
  return [...new Map(list.map(p=>{const r=range(p.from,p.to);return [key(r),r]})).values()];
 }
-const available=p=>cache.get(allKey)||cache.get(key(p));
+const available=p=>cache.get(allKey)||cache.get(key(p))||[...cache.values()].find(s=>s.from<=p.from&&s.to>=p.to&&s.from.slice(0,4)===p.from.slice(0,4));
 function complete(){return periods().every(available)}
 const coverage=new WeakMap();
 function normalizeAll(){
@@ -60,7 +60,7 @@ function read(p,{refresh=false,persist=false,cacheFirst=false}={}){
   }
   return {...p,rows,opening,revision,accounts};
  };
- task.promise=Promise.resolve().then(()=>persist&&window.offline14239?.snapshot?offline14239.snapshot('report-journal-complete143267',download,{cacheFirst,prepareCached:value=>{previous=value}}):download()).then(result=>{check();if(!Array.isArray(result?.rows)||!Array.isArray(result?.opening)||result.from!==p.from||result.to!==p.to)throw Error('The downloaded report copy is incomplete.');cache.set(k,result);failures.delete(k);return result}).catch(error=>{if(current()&&!controller.signal.aborted&&error.name!=='AbortError')failures.set(k,error.message||String(error));throw error}).finally(()=>{if(pending.get(k)===task)pending.delete(k)});
+ task.promise=Promise.resolve().then(()=>persist&&window.offline14239?.snapshot?offline14239.snapshot(k===allKey?'report-journal-complete143267':'report-journal-period143529:'+k,download,{cacheFirst,prepareCached:value=>{previous=value}}):download()).then(result=>{check();if(!Array.isArray(result?.rows)||!Array.isArray(result?.opening)||result.from!==p.from||result.to!==p.to)throw Error('The downloaded report copy is incomplete.');cache.set(k,result);failures.delete(k);return result}).catch(error=>{if(current()&&!controller.signal.aborted&&error.name!=='AbortError')failures.set(k,error.message||String(error));throw error}).finally(()=>{if(pending.get(k)===task)pending.delete(k)});
  pending.set(k,task);return task.promise;
 }
 // The floating comparison reads the same complete, account-scoped posted journal as Reports.
@@ -69,8 +69,22 @@ async function postedLedger(refresh=false){
  if(!client?.rpc)throw Error('Connect to the company journal to load reports.');
  return (await read(allPeriod,{refresh,persist:true,cacheFirst:!refresh})).rows;
 }
-async function preload(force=false){restoreFilters();if(!client?.rpc)throw Error('Connect to the company journal to load reports.');await read(allPeriod,{refresh:force,persist:true,cacheFirst:!force});normalizeAll();save()}
-async function ensure(){restoreFilters();if(!client?.rpc)throw Error('Connect to the company journal to load this period.');if(reportBooks.scope()==='comparison')await postedLedger();else await Promise.all(periods().map(p=>read(p)));normalizeAll();save()}
+async function preload(force=false){restoreFilters();if(!client?.rpc)throw Error('Connect to the company journal to load reports.');if(!reportBooks.sync())return;const id=active();if(id.startsWith('report-')){const kind=id.replace(/^report-(open-)?/,'');if(typeof reportNames79==='undefined'||Object.hasOwn(reportNames79,kind))Reports79.kind=kind;else if(!force)return;}else if(!force)return;await Promise.all(periods().map(p=>read(p,{refresh:force,persist:true,cacheFirst:!force})));normalizeAll();save()}
+async function ensure(){restoreFilters();if(!client?.rpc)throw Error('Connect to the company journal to load this period.');await Promise.all(periods().map(p=>read(p,{persist:true,cacheFirst:true})));normalizeAll();save()}
+// A year-to-date window is required for comparative reporting rates and balances.
+async function comparisonLedger(months,refresh=false,{compact=false}={}){
+ restoreFilters();if(!months?.length)return postedLedger(refresh);
+ const start=months[0]+'-01',end=summaryPeriod14331.end(months.at(-1));
+ const ranges=accountingYears79(start,end).map(p=>({from:compact?p.from:p.from.slice(0,4)+'-01-01',to:p.to}));
+ const values=await Promise.all(ranges.map(p=>read(p,{refresh,persist:true,cacheFirst:!refresh})));
+ return values.flatMap(p=>{
+  if(!compact||!p.opening.length)return p.rows;
+  // Display-only opening rows: never put these in the editable journal or database.
+  const rows=p.opening.map(b=>({id:'opening-summary:'+b.accountId+':'+p.from,accountId:b.accountId,currency:b.currency,date:p.from,annualOpening:true,debit:Math.max(0,Number(b.balance)),credit:Math.max(0,-Number(b.balance)),base_debit:b.base_balance==null?null:Math.max(0,Number(b.base_balance)),base_credit:b.base_balance==null?null:Math.max(0,-Number(b.base_balance))}));
+  return rows.concat(p.rows);
+ });
+}
+function comparisonRows(from,to){const ranges=accountingYears79(from,to).map(p=>({from:p.from.slice(0,4)+'-01-01',to:p.to}));if(!ranges.every(available))return null;return ranges.flatMap(p=>available(p).rows.filter(l=>l.date>=p.from&&l.date<=p.to));}
 function snapshot(from,to){if(Reports79.allMonths14331)return cache.get(allKey)||null;
  if(comparisonMonths79(Reports79.kind,Reports79)?.length>1&&from===Reports79.selectedMonths14331[0]+'-01'&&to===summaryPeriod14331.end(Reports79.selectedMonths14331.at(-1)))from=Reports79.selectedMonths14331.at(-1)+'-01';
  return available(range(from,to))||null;
@@ -121,6 +135,6 @@ function prepare(host){restoreFilters();if(!reportBooks.sync()){
 async function refresh(){restoreFilters();reset();const view=active(),who=scope;renderReports79();try{await ensure()}catch(e){if(identity()===who&&active()===view&&e.name!=='AbortError')showCenterStatus(e.message,true)}}
 async function source(encoded){restoreFilters();const who=scope,db=client,id=decodeURIComponent(encoded),line=[...cache.values()].flatMap(p=>p.rows).find(l=>l.id===id);if(!line?.dbEntryId)return showCenterStatus('Refresh the selected period before opening this entry.',true);
  try{const response=await db.from('journal_entries').select('id,entry_no,transaction_date,memo,cash_slip_ref,updated_at,status,journal_fx_evidence288(entry_updated_at,display_memo,line_kinds),journal_lines(line_no,line_date,description,currency_code,debit,credit,fx_rate_lak,book_rate_lak,accounts(id,name,code))').eq('id',line.dbEntryId).eq('status','posted').maybeSingle();if(identity()!==who||ojmDb!==db)return;if(response.error)throw response.error;if(!response.data)throw Error('This entry is no longer posted. Refresh the report.');const e=response.data,review=e.journal_fx_evidence288,valid=review&&review.entry_updated_at===e.updated_at,lines=(e.journal_lines||[]).sort((a,b)=>a.line_no-b.line_no).map(l=>({id:e.entry_no,dbEntryId:e.id,date:l.line_date||e.transaction_date,account:l.accounts?.name||'Unknown Account',currency:l.currency_code,memo:l.description||e.memo||'',generalMemo:e.memo,cashSlipRef:e.cash_slip_ref,supportingDocument:line.supportingDocument,fxEvidenceMemo288:valid?review.display_memo:null,fxRateKind288:valid?review.line_kinds?.[l.line_no]:null,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,debit:Number(l.debit),credit:Number(l.credit),archived:(PeriodReview.periods[e.transaction_date.slice(0,7)]?.status||'open')!=='open'}));showJournalSource69(encoded,lines)}catch(e){if(identity()===who)showCenterStatus(e.message,true)}}
-window.reportWindow143195={savedRevision:()=>scope===identity()&&client===ojmDb?cache.get(allKey)?.revision:null,postedLedger,cachedLedger:()=>scope===identity()&&client===ojmDb?cache.get(allKey)?.rows||null:null,restoreFilters,ensure,preload,snapshot,addOpening,prepare,reuse,rendered,refresh,reset,source,prioritize,revision:()=>generation+':'+(cache.get(allKey)?.revision||''),calculating:false};
+window.reportWindow143195={revisionEnd:()=>{const p=periods().at(-1);return p?(available(p)?.to||p.to):null},savedRevision:()=>scope===identity()&&client===ojmDb?(periods().map(p=>available(p)?.revision).at(-1)||null):null,postedLedger,comparisonLedger,comparisonRows,cachedLedger:()=>scope===identity()&&client===ojmDb?cache.get(allKey)?.rows||null:null,restoreFilters,ensure,preload,snapshot,addOpening,prepare,reuse,rendered,refresh,reset,source,prioritize,revision:()=>generation+':'+(cache.get(allKey)?.revision||''),calculating:false};
 window.addEventListener('page113',prioritize);
 })();

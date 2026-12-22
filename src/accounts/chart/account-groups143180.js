@@ -321,7 +321,7 @@ function ready(){
   if(desktopLayout===desktop())return;
   desktopLayout=desktop();render();renderChartOfAccountsTable();route();
  });
- window.addEventListener('online',()=>{if(canRead())load(true).catch(()=>{});});
+ window.addEventListener('online',()=>{if(canRead()&&(!window.startup14257?.onDemand?.()||window.startup14257.requirements(typeof Location69==='undefined'?'':Location69.view).includes('reference')))load(true).catch(()=>{});});
  route();
 }
 window.AccountGroups143180={decorateTable,matches,badge,render,load,prepare,save:saveGroup,idsFor,inGroup,labels,get filterKey(){context();return desktop()?[group,type]:[];},get groups(){return groups;},canEdit,choose,refreshAssignment};

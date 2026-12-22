@@ -2668,7 +2668,7 @@ async function review(){
  }
  const save=document.createElement('button');save.className='je-btn je-btn-emerald';save.textContent='Save reviewed versions';save.onclick=async()=>{try{guard(owner);if(conflict.conflicts.some(x=>!choices[x.id]))throw Error('Choose a version for every conflicting template.');archive(owner,conflict.local);archive(owner,conflict.server);await sync({choices,expected:conflict});await renderTemplateManager();}catch(e){showAppNotification('Template conflict',e.message,true);}};host.append(save);
 }
-window.TemplateCloud275={resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
+window.TemplateCloud275={hasPending(){const owner=TemplateStore.actor();try{guard(owner);return !(state.owner===owner&&(state.conflict||state.blocked))&&!equal(snapshot(),metadata().base);}catch{return false;}},resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
 // Reconnect and session recovery are owned by bookkeepingDelivery516.
 window.addEventListener('idle-sync14341',()=>void sync());
 })();
@@ -3516,7 +3516,7 @@ async function hydrateSupabaseSession(session) {
     // Never paint the default dashboard or a previous account during this transition.
     applyLiveRoleAccess();checkSession();
     if(typeof restoreStartup88==='function')restoreStartup88();
-    checkSession();window.releaseLogin1443?.();
+    checkSession();if(window.startup14257?.onDemand?.())document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();
     if(window.startupData1443)await startupData1443(checkSession);
     else {const referenceReady=loadReferenceDataFromSupabase();await Promise.all([referenceReady.then(()=>loadJournalFromSupabase()),loadBusinessSettingsFromSupabase(),loadSubmissionsFromSupabase(),loadProfilesFromSupabase(),loadLegalDocumentsFromSupabase()]);}
     checkSession();
@@ -3530,15 +3530,15 @@ async function hydrateSupabaseSession(session) {
 
 // One complete hydration per authenticated identity, including extension wrappers.
 let sessionLoad1430=null, sessionReady1430='', sessionEpoch1430=0;
-function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';}
+function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';sessionLoad1430=null;}
 function startSessionLoad1430(session){
  const id=session?.user?.id;if(window.deviceVault14334?.pending)return Promise.resolve();if(!id||passwordRecoveryMode)return Promise.resolve();
- if(sessionLoad1430){
+ if(sessionLoad1430&&sessionLoad1430.epoch===sessionEpoch1430){
   if(sessionLoad1430.id===id)return sessionLoad1430.promise;
-  return sessionLoad1430.promise.then(()=>startSessionLoad1430(session));
+  const epoch=sessionEpoch1430;return sessionLoad1430.promise.then(()=>{if(epoch===sessionEpoch1430)return startSessionLoad1430(session)});
  }
  if(sessionReady1430===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))return Promise.resolve();
- const epoch=sessionEpoch1430,job={id,promise:null};
+ const epoch=sessionEpoch1430,job={id,epoch,promise:null};
  sessionLoad1430=job;
  job.promise=Promise.resolve().then(()=>hydrateSupabaseSession(session)).then(()=>{
   if(epoch===sessionEpoch1430&&liveProfile?.id===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))sessionReady1430=id;
@@ -3563,8 +3563,8 @@ async function initializeSupabaseApp() {
   if(recoveryHint)showPasswordRecoveryForm('Opening the secure recovery session…');
   ojmDb.auth.onAuthStateChange((event,session)=>{
     if(event==='PASSWORD_RECOVERY'){showPasswordRecoveryForm();const button=document.querySelector('#passwordRecoveryForm [type=submit]');if(button)button.disabled=false;return}
-    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode)setTimeout(()=>startSessionLoad1430(session),0);
-    if(event==='SIGNED_OUT'){window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
+    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode){const epoch=sessionEpoch1430;setTimeout(()=>{if(epoch===sessionEpoch1430)startSessionLoad1430(session)},0);}
+    if(event==='SIGNED_OUT'){document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
   });
   // Handle custom recovery templates with token_hash as well as SDK-managed implicit/PKCE links.
   try{
@@ -3595,7 +3595,7 @@ const PeriodReview={selectedMonth:new Date().toISOString().slice(0,7),periods:{}
   status(month=this.selectedMonth){return this.periods[month]?.status||'open'}
 };
 function periodEntries(month=PeriodReview.selectedMonth){return JournalModule.entries.filter(entry=>String(entry.date).slice(0,7)===month)}
-function selectReviewPeriod(month){if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}
+async function selectReviewPeriod(month){const actor=liveProfile?.id,db=ojmDb;try{if(month&&window.yearWindow14333&&!yearWindow14333.covers(month+'-01',yearWindow14333.monthRange(month).to))await yearWindow14333.ensure(month+'-01',month+'-01');if(liveProfile?.id!==actor||ojmDb!==db)return;if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}catch(e){showCenterStatus(e.message,true)}}
 function setupPeriodSelector(month=PeriodReview.selectedMonth){const input=document.getElementById('periodReviewMonth105');if(input&&input.value!==month){input.value=month;input.dispatchEvent(new Event('input',{bubbles:true}))}}
 function renderPeriodReview(){
   const month=PeriodReview.selectedMonth,rows=periodEntries(month),ids=[...new Set(rows.map(row=>row.id))],findings=PeriodReview.findings.filter(item=>item.month===month),status=PeriodReview.status(month);

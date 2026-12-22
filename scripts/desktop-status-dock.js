@@ -168,7 +168,7 @@ function monthlyTrialModel(entries,months,options){
 
 function monthlyTrialReportModel(){
  const s=Reports79,months=summaryPeriod14331.monthRange([s.from.slice(0,7),s.to.slice(0,7)]);
- const entries=reportWindow143195.cachedLedger();
+ const entries=reportWindow143195.comparisonRows(s.from,s.to);
  if(!entries)throw Error('The posted journal for this comparison has not finished loading.');
  const model=monthlyTrialModel(entries,months,{...monthlyTrialPreferences('report'),accounts:null,from:s.from,to:s.to,currency:s.currency,basis:s.basis,direction:reportSort143153('tb').direction});
  model.direction=reportSort143153('tb').direction;return model;
@@ -279,7 +279,7 @@ function openMonthlyTrialBalance(panel,scope){
  const basis=header.querySelector('[name=trialBasis]');basis.value=prefs.basis;
  const status=document.createElement('small');header.querySelector('h2').append(status);
  // Each opening starts with this month; an explicit range survives Refresh only.
- let entries,months=[calendar.current()],allMonths;
+ let entries,months=[calendar.current()],allMonths,allRequested=false;
  function draw(){
   period.textContent=calendar.label(months);period.setAttribute('aria-label','Period · '+period.textContent);
   panel.innerHTML=monthlyTrialTable(monthlyTrialModel(entries,months,prefs),false,true);
@@ -290,10 +290,10 @@ function openMonthlyTrialBalance(panel,scope){
   period.disabled=columns.disabled=basis.disabled=true;accountPicker.hidden=true;panel.textContent='Loading balances…';
   try{
    const offline=!!window.offline14239?.offline();
-   const saved=await reportWindow143195.postedLedger(refresh&&!offline);
+   const pending=window.journalDurable14385?.pending().some(j=>j.status!=='saved'||j.changes?.some(op=>op.status!=='saved'));
+   const saved=allRequested?await reportWindow143195.postedLedger(refresh&&!offline):await reportWindow143195.comparisonLedger(months,refresh&&!offline,{compact:prefs.basis==='original'&&!pending});
    if(!scope.current(request))return;
    entries=saved;status.textContent=offline?'Downloaded journal':'';
-   const pending=window.journalDurable14385?.pending().some(j=>j.status!=='saved'||j.changes?.some(op=>op.status!=='saved'));
    if(pending){
     const w=yearWindow14333.state();
     if(!w.revision14341||yearWindow14333.loading)throw Error('The device journal is incomplete. Refresh when the journal is ready.');
@@ -302,15 +302,13 @@ function openMonthlyTrialBalance(panel,scope){
    }
    let first='',last='';
    for(const entry of entries){const m=entry.date.slice(0,7);if(!first||m<first)first=m;if(m>last)last=m}
-   const previousAll=months===allMonths;
-   allMonths=first?calendar.monthRange([first,last]):[calendar.current()];
-   if(!months||previousAll)months=allMonths;
+   if(allRequested){allMonths=first?calendar.monthRange([first,last]):[calendar.current()];months=allMonths;}
    monthlyTrialAccountPicker(accountPicker,monthlyTrialChoices(entries),prefs.accounts,accounts=>{
     if(!scope.current(request))return;prefs.accounts=accounts;saveMonthlyTrialPreferences(prefs);draw();
    },true);
-   basis.onchange=()=>{if(scope.current(request)){prefs.basis=basis.value;saveMonthlyTrialPreferences(prefs);draw()}};
+   basis.onchange=()=>{if(scope.current(request)){prefs.basis=basis.value;saveMonthlyTrialPreferences(prefs);void load(false,false)}};
    columns.onchange=()=>{if(scope.current(request)){prefs.columns=columns.value;saveMonthlyTrialPreferences(prefs);draw()}};
-   period.onclick=()=>calendar.open(period,months,selected=>{if(scope.current(request)){months=selected.length?selected:allMonths;draw()}});
+   period.onclick=()=>calendar.open(period,months,selected=>{if(scope.current(request)){allRequested=!selected.length;if(!allRequested)months=selected;void load(false,false)}});
    period.disabled=columns.disabled=basis.disabled=false;accountPicker.hidden=false;draw();
    if(check&&!refresh&&!offline&&window.startup14257?.checkBooks){
     const prior=reportWindow143195.savedRevision();
@@ -319,7 +317,7 @@ function openMonthlyTrialBalance(panel,scope){
     }).catch(()=>{if(scope.current(request))status.textContent='Showing device copy · refresh pending';});
    }
   }catch(error){
-   if(scope.current(request))panel.textContent=error.message||'Could not load the journal. Choose Refresh to retry.';
+   if(scope.current(request)){panel.textContent=error.message||'Could not load the journal. Choose Refresh to retry.';period.disabled=columns.disabled=basis.disabled=false;period.onclick=()=>calendar.open(period,months,selected=>{allRequested=!selected.length;if(!allRequested)months=selected;void load(false,false)});basis.onchange=()=>{prefs.basis=basis.value;saveMonthlyTrialPreferences(prefs);void load(false,false)};}
   }
  }
  header.querySelector('[data-refresh]').onclick=()=>load(true);

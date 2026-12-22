@@ -767,3 +767,41 @@ proposal; uncertain outcomes require receipt reconciliation first. Keep one deli
 owner, current permission/period checks, manual schedule approval, explicit closing
 and reconciliation confirmation, original document destinations and non-Bookkeeping
 behavior. See docs/bookkeeping-direct516.md for coverage and validation.
+
+2026-12-22 startup plan (stages one and two, held locally for combined release):
+The user supersedes full permitted desktop/tablet preparation at sign-in. Verify
+identity and permissions first, expose navigation, then read and render the
+selected area and its required shared datasets. Fresh desktop sign-in starts at
+Home when permitted; refresh restores the saved view. Reuse visited datasets
+within the session; an unfinished area's read must not prevent opening another.
+Keep manual full synchronization, saved request delivery, and independent rail
+reads. The dedicated phone shell retains its existing startup contract pending
+separate validation. Stage three owns the current/previous month window and
+historical expansion; stage four owns the online-first/offline fallback policy.
+
+Stage three (held locally): desktop/tablet defaults to the current and previous
+calendar month. Historical filters expand only their relevant data window.
+Compact prior balances are read from the journal RPC and never inserted into
+the editable journal. Reopened books, explicitly selected months, annual/all
+history reports and the year-to-date evidence for LAK reporting are exceptions.
+HR/payroll share one independent selected-period window, retaining employees,
+leave records, cumulative leave usage and the historical payroll index. Keep
+downloaded snapshots for offline recovery; stage four owns retention and
+online-first freshness. Do not guess a carrying rate when prior-period changes
+are unresolved. Phone startup keeps its legacy year default.
+
+Stage four (2026-12-22, combined release candidate): online-first desktop/tablet
+reads; a completed account/workspace/period-scoped download is the offline backup.
+Do not splice cached journal/payroll pages into a new download or treat permission
+denial as a network failure. Keep older explicitly downloaded periods and durable
+outboxes for recovery; no automatic destructive cache pruning. Navigation first
+loads only its dependencies; reconnect revalidates the visible backup-backed area
+and never starts a full-workspace download. Tablet pull-to-refresh is area-scoped.
+Manual full Sync remains explicit. The signed-in user may turn automatic delivery
+on (default) or choose manual only in Data Check / Synchronization. One event-driven
+delivery owner uses a successful database connection check, increasing delays,
+and at most seven automatic attempts for outstanding work, persisted per account.
+Navigation, reload and reconnect cannot reset that cap; manual delivery remains
+available and completion of the pending episode resets it. Retain conflicts for
+review, use the exact saved request and existing server permission/version/receipt
+checks, and never create a new approval or scheduled posting on reconnect.

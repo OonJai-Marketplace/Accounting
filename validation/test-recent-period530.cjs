@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const reads=[],line={id:'J1',date:'2026-12-10',debit:20,credit:0,currency:'USD',accountId:'bank'};
+const opening={accountId:'bank',currency:'USD',balance:100,base_balance:2200000};
+const c={console,Date,Promise,Map,Set,WeakMap,AbortController,structuredClone,appLocalDate:()=> '2026-12-22',document:{readyState:'loading',documentElement:{dataset:{device132:'desktop'}},addEventListener(){},querySelector:()=>({id:'report-tb'})},addEventListener(){},liveProfile:{id:'owner'},AccountingStore:{accounts:[],subAccounts:[]},JournalModule:{entries:[]},Work82:{runs:[]},Reports79:{kind:'tb',from:'2026-12-01',to:'2026-12-31',basis:'original'},reportBooks:{scope:()=> 'activity',reset(){},sync:()=>true},summaryPeriod14331:{current:()=> '2026-12',end:m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).toISOString().slice(0,10)},localStorage:{getItem:()=>null,setItem(){}},comparisonMonths79:()=>null,accountingYears79:(from,to)=>Array.from({length:+to.slice(0,4)-+from.slice(0,4)+1},(_,i)=>{const y=+from.slice(0,4)+i;return {from:i===0?from:y+'-01-01',to:y===+to.slice(0,4)?to:y+'-12-31'}}),ojmDb:{rpc:async(name,p)=>{reads.push([name,p.p_from,p.p_to]);if(name==='payroll_window14334')return {data:{rows:[],carry:[{runId:'old',employeeId:'staff',date:'2026-04-02',month:'2026-04',type:'vacation',days:2}],index:[],revision:'payroll'}};return {data:{rows:line.date>=p.p_from&&line.date<=p.p_to?[line]:[],opening:p.p_from.endsWith('-01-01')?[]:[opening],revision:'journal'}}}}};
+c.window=c;vm.createContext(c);const run=name=>vm.runInContext(fs.readFileSync(name,'utf8'),c);run('src/core/sync/year-window14333.js');run('src/core/sync/payroll-window14334.js');run('src/reports/financial/report-window143195.js');c.loadJournalFromSupabase=async()=>{c.JournalModule.entries=await c.yearWindow14333.read()};
+const plain=v=>JSON.parse(JSON.stringify(v));
+(async()=>{
+ const journal=c.yearWindow14333,payroll=c.payrollWindow14334;
+ assert.deepEqual(plain(journal.defaultRange()),{from:'2026-11-01',to:'2026-12-31'});
+ assert.deepEqual(plain(journal.defaultRange('2027-01-03')),{from:'2026-12-01',to:'2027-01-31'});
+ assert.deepEqual(plain(journal.defaultRange('2028-03-01')),{from:'2028-02-01',to:'2028-03-31'});
+ await c.loadJournalFromSupabase();assert.deepEqual(reads.at(-1),['journal_window14333','2026-11-01','2026-12-31']);
+ assert.equal(journal.openingFor('2026-12-10')[0].balance,100);assert.equal(journal.openingFor('2027-01-10').length,0);
+ const original=journal.state();journal.restore({from:'2026-12-01',to:'2027-01-31',opening:[opening]});assert.equal(journal.openingFor('2026-12-12')[0].balance,100);assert.equal(journal.openingFor('2027-01-10').length,0,'previous-year opening cannot leak into January');journal.restore(original);
+ const count=reads.length;await journal.ensure('2026-11-01');assert.equal(reads.length,count,'already covered');
+ await journal.ensure('2026-04-01');assert.deepEqual(reads.at(-1),['journal_window14333','2026-04-01','2026-04-30']);
+ assert.deepEqual(plain(payroll.period()),{from:'2026-11-01',to:'2026-12-31'},'journal filtering does not change payroll period');
+ await payroll.read(payroll.period().from,payroll.period().to);assert.equal(payroll.used('staff','vacation','2026-01-01'),2,'older leave usage preserved');
+ await journal.ensureDefault();assert.deepEqual(reads.at(-1),['journal_window14333','2026-11-01','2026-12-31']);
+ // Selecting a new period must not advertise uncommitted rows as loaded, or poison a later request when the first download fails.
+ const load=c.loadJournalFromSupabase;let reject;
+ c.loadJournalFromSupabase=()=>new Promise((resolve,r)=>{reject=r;});
+ const failed=journal.ensure('2026-05-01');const rejected=assert.rejects(failed,/interrupted/);
+ assert.equal(journal.covers('2026-05-01'),false);
+ const next=journal.ensure('2026-06-01');c.loadJournalFromSupabase=load;reject(Error('interrupted'));await rejected;await next;
+ assert.equal(journal.covers('2026-06-01'),true);assert.deepEqual(reads.at(-1),['journal_window14333','2026-06-01','2026-06-30']);await journal.ensureDefault();
+ await c.reportWindow143195.preload();assert.deepEqual(reads.at(-1),['journal_window14333','2026-12-01','2026-12-31']);
+ const rows=await c.reportWindow143195.comparisonLedger(['2026-12'],false,{compact:true});assert.equal(rows.reduce((n,r)=>n+r.debit-r.credit,0),120,'opening plus selected activity');assert.equal(rows[0].annualOpening,true);assert(!c.JournalModule.entries.some(r=>r.annualOpening),'opening summaries never enter user journal');
+ await c.reportWindow143195.comparisonLedger(['2026-12'],false,{compact:false});assert.deepEqual(reads.at(-1),['journal_window14333','2026-01-01','2026-12-31'],'reporting rate calculation explicitly loads year-to-date');
+ console.log('PASS two-month defaults, cross-year boundary, historical requests, independent payroll window, leave carry and compact report opening');
+})().catch(e=>{console.error(e);process.exitCode=1});

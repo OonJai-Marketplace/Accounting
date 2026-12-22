@@ -43,7 +43,7 @@ function retry(id,{reviewed=false}={}){const who=actor(),client=typeof ojmDb==='
  }
  if(actor()!==who||ojmDb!==client)return;
  const remaining=pending().find(r=>r.id===id&&r.status!=='server-confirmed');
- if(remaining)throw Error(remaining.message||remaining.action||'This request is still waiting for confirmation.');if(actor()!==who||ojmDb!==client)return;window.idleSync14341?.afterRepair?.();window.offline14239?.refreshDialog();}).finally(()=>flights.delete(key));flights.set(key,task);return task;}
+ if(remaining)throw Error(remaining.message||remaining.action||'This request is still waiting for confirmation.');if(actor()!==who||ojmDb!==client)return;window.idleSync14341?.afterRepair?.();window.bookkeepingDelivery516?.manualFinished?.();window.offline14239?.refreshDialog();}).finally(()=>flights.delete(key));flights.set(key,task);return task;}
 async function retryGroup(ids,source){
  const who=actor(),client=ojmDb;
  async function send(){

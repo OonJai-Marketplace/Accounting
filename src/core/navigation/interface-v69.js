@@ -15,7 +15,7 @@ function restoreStartup88(){
  if(restore&&Array.isArray(saved.openTabs)){openSubUserTabs=saved.openTabs;activeSubUserId=saved.activeSubUserId;}
  window.phoneLanding14225={id:liveProfile?.id,fresh:!!startup88.fresh};
  const savedTarget=window.normalizeReportTarget14262?.(saved?.view)||saved?.view;
- const target=document.documentElement.dataset.device132==='phone'?(personal?'sub-users-workspace':'sub-users-home14229'):restore&&document.getElementById(savedTarget)&&canAccessAppTarget(savedTarget)?savedTarget:(personal?'sub-users-workspace':canAccessAppTarget(preferred)&&document.getElementById(preferred)?preferred:canAccessAppTarget('dashboard')?'dashboard':firstPermittedAppTarget());
+ const target=document.documentElement.dataset.device132==='phone'?(personal?'sub-users-workspace':'sub-users-home14229'):restore&&document.getElementById(savedTarget)&&canAccessAppTarget(savedTarget)?savedTarget:(personal?'sub-users-workspace':canAccessAppTarget('dashboard')?'dashboard':canAccessAppTarget(preferred)&&document.getElementById(preferred)?preferred:firstPermittedAppTarget());
  if(personal&&!restore){openSubUserTabs=[{key:'self',userId:liveProfile.id,permanent:!livePermission?.can_approve}];activeSubUserId='self';window.v49SetView?.(liveProfile.id,'home');}
  if(restore&&savedTarget==='journal'&&target==='journal'){
   const search=document.getElementById('jeSearchInput');

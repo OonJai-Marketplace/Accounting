@@ -86,9 +86,9 @@ function ready(){
  document.addEventListener('change',e=>{if(e.target.id==='jeTransDate')void refresh();});
  window.updateNextEntryIdDisplay=paint;
  const load=window.loadJournalFromSupabase;
- window.loadJournalFromSupabase=async function(...args){const actor=owner(),db=ojmDb;const r=await load.apply(this,args);if(actor&&actor===owner()&&db===ojmDb&&!window.workspaceRequest138?.target){historyOwner=actor;historyDb=db;deviceHistory=null;void refresh(true);}paint();return r;};
+ window.loadJournalFromSupabase=async function(...args){const actor=owner(),db=ojmDb;const r=await load.apply(this,args);if(actor&&actor===owner()&&db===ojmDb&&!window.workspaceRequest138?.target){historyOwner=actor;historyDb=db;deviceHistory=null;if(!window.startup14257?.onDemand?.()||document.getElementById('journal')?.classList.contains('active'))void refresh(true);}paint();return r;};
  window.addEventListener('page113',()=>{if(document.getElementById('journal')?.classList.contains('active'))void refresh();});
- window.addEventListener('online',()=>void refresh());window.addEventListener('offline',paint);
+ window.addEventListener('online',()=>{if(!window.startup14257?.onDemand?.()||document.getElementById('journal')?.classList.contains('active'))void refresh();});window.addEventListener('offline',paint);
  window.addEventListener('focus',()=>{if(document.getElementById('journal')?.classList.contains('active'))paint();});
  paint();
 }

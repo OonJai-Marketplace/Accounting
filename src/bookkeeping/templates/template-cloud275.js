@@ -161,7 +161,7 @@ async function review(){
  }
  const save=document.createElement('button');save.className='je-btn je-btn-emerald';save.textContent='Save reviewed versions';save.onclick=async()=>{try{guard(owner);if(conflict.conflicts.some(x=>!choices[x.id]))throw Error('Choose a version for every conflicting template.');archive(owner,conflict.local);archive(owner,conflict.server);await sync({choices,expected:conflict});await renderTemplateManager();}catch(e){showAppNotification('Template conflict',e.message,true);}};host.append(save);
 }
-window.TemplateCloud275={resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
+window.TemplateCloud275={hasPending(){const owner=TemplateStore.actor();try{guard(owner);return !(state.owner===owner&&(state.conflict||state.blocked))&&!equal(snapshot(),metadata().base);}catch{return false;}},resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
 // Reconnect and session recovery are owned by bookkeepingDelivery516.
 window.addEventListener('idle-sync14341',()=>void sync());
 })();

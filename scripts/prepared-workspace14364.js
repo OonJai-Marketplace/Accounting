@@ -51,7 +51,7 @@ function renderer(id){
  if(id==='local-events'||id==='local-events-account')return ()=>window.localEvents14364?.render();
  return null;
 }
-async function build(initial=true,all=initial&&!window.startup14257?.restoring){if(pendingBuild)return pendingBuild;const who=actor(),db=client();if(!who)return;if(owner!==who||ownerClient!==db){prepared.clear();shelves.clear();owner=who;ownerClient=db}
+async function build(initial=true,all=initial&&!window.startup14257?.restoring&&!window.startup14257?.onDemand?.()){if(pendingBuild){if(initial&&!all){const who=actor(),db=client();return pendingBuild.then(()=>actor()===who&&client()===db?build(initial,all):undefined);}return pendingBuild;}const who=actor(),db=client();if(!who)return;if(owner!==who||ownerClient!==db){prepared.clear();shelves.clear();owner=who;ownerClient=db}
  pendingBuild=Promise.resolve().then(async()=>{building=true;const reportKind=typeof Reports79==='undefined'?null:Reports79.kind;
  try{
   if(initial&&current()==='local-events'&&liveProfile?.role==='admin'&&allowed('local-events'))await window.localEvents14364?.load();
@@ -60,7 +60,7 @@ async function build(initial=true,all=initial&&!window.startup14257?.restoring){
   const initialView=current();
   const ids=all&&!window.startup14257?.interactive?[...document.querySelectorAll('.tab-content[id]')].map(node=>node.id):[initialView];
   // Build the visible screen last so shared controls and report selections end on it.
-  const targets=[...new Set([...ids.filter(id=>id!==initialView),initialView])].filter(allowed).filter(id=>!window.startup14257?.requirements||startup14257.requirements(id).every(name=>startup14257.isPrepared(name)));
+  const targets=[...new Set([...ids.filter(id=>id!==initialView),initialView])].filter(allowed).filter(id=>!window.startup14257?.requirements||startup14257.requirements(id==='accounts-modular-container'?Location69.view:id).every(name=>startup14257.isPrepared(name)));
   for(const id of targets){if(!initial&&window.idleSync14341&&!idleSync14341.allowed())break;if(actor()!==who||client()!==db)throw Error('Account changed while preparing screens.');if(!initial&&valid(id))continue;
    const fn=renderer(id);if(!fn)continue;
    preparingTarget=id;const node=document.getElementById(id),prior=[...document.querySelectorAll('.tab-content.active')];const swapped=!node.classList.contains('active');if(swapped){prior.forEach(n=>n.classList.remove('active'));node.classList.add('active');}restore(id);
@@ -75,7 +75,15 @@ async function build(initial=true,all=initial&&!window.startup14257?.restoring){
 }
 async function finish(){
  const who=actor(),db=client();window.startup14257.preparing=true;
- try{await build(true);if(actor()!==who||client()!==db)return;window.startup14257.prepared=true;}
+ // The navigation shell is visible during preparation. Build only its chosen
+ // screen here; rendering other tabs would briefly expose them while switching.
+ try{
+  for(let attempt=0;attempt<3;attempt++){
+   const selected=current();await build(true,false);
+   if(current()===selected||actor()!==who||client()!==db)break;
+  }
+  if(actor()!==who||client()!==db)return;window.startup14257.prepared=true;
+ }
  finally{window.startup14257.preparing=false;}
  // Resume ordinary saved work only after cached screens are usable.
  if(actor()!==who||client()!==db)return;

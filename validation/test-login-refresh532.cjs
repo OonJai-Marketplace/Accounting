@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const jobs=[];const c={console,Promise,liveProfile:{id:'owner'},document:{getElementById:()=>({classList:{contains:()=>true}})},passwordRecoveryMode:false};c.window=c;vm.createContext(c);
+const source=fs.readFileSync('src/core/startup/authenticated-session-loading.js','utf8');
+vm.runInContext(source.slice(source.indexOf('let sessionLoad1430'),source.indexOf('async function initializeSupabaseApp()')),c);
+c.hydrateSupabaseSession=session=>new Promise(resolve=>jobs.push({session,resolve}));
+(async()=>{const session={user:{id:'owner'}};
+ const old=c.startSessionLoad1430(session);await Promise.resolve();assert.equal(jobs.length,1);
+ assert.equal(c.startSessionLoad1430(session),old,'duplicate auth events share only the current session hydration');
+ c.resetSessionLoad1430();const fresh=c.startSessionLoad1430(session);await Promise.resolve();assert.equal(jobs.length,2,'same-user sign-in after sign-out must not wait for outdated startup');
+ jobs[0].resolve();await old;assert.equal(c.startSessionLoad1430(session),fresh,'outdated hydration cannot mark the new login ready or clear its job');
+ jobs[1].resolve();await fresh;await c.startSessionLoad1430(session);assert.equal(jobs.length,2,'ready session is not hydrated twice');
+ console.log('PASS repeated sign-in, logout during slow loading, same-account re-login and stale completion isolation');
+})().catch(e=>{console.error(e);process.exitCode=1});

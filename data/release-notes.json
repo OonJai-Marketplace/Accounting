@@ -1,9 +1,12 @@
 {
-  "version": "143.527",
+  "version": "143.532",
   "changes": [
-    "Account Balances fits Debit, Credit, and Balance to the longest displayed value and sizes its floating window to those columns.",
-    "Right-side floating windows come to the front when opened, clicked, or selected again; the Account Ledger search box accepts typing while the rest of its header remains draggable.",
-    "General descriptions and line memos keep reference numbers exactly as entered; the journal no longer inserts grouping commas into text.",
-    "Generate Journal identifies an insufficient recorded USD balance instead of asking for a manual book rate."
+    "Sign in first and open desktop/tablet navigation before loading the selected workspace.",
+    "Load only the selected area and its shared dependencies, with the current and previous month as the default detailed journal and payroll window. Older periods remain available on request.",
+    "Prefer the database while connected; use validated downloaded period copies when offline or the connection fails.",
+    "Choose automatic or manual synchronization. Automatic delivery of pending saves uses increasing delays and stops after seven attempts; review conflicts or sync manually in Data Check.",
+    "Tablet pull-to-refresh refreshes the visible area rather than every workspace.",
+    "Protect sign-in and session refresh from a previous interrupted login, and wait for completed period downloads before treating balances as ready.",
+    "Keep journal history independent of unused budget and submitted-entry downloads, and recognize completed synchronization across browser tabs."
   ]
 }

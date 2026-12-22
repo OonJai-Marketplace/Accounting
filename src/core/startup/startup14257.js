@@ -1,17 +1,26 @@
-/* Restore the selected workspace first. Explicit sign-in prepares all permitted areas. */
-(()=>{'use strict';let job,retryTimer14338;
+/* Load the selected workspace and its shared dependencies; full preparation is explicit. */
+(()=>{'use strict';let job,retryTimer14338,shellStatus;
+const onDemand=()=>document.documentElement.dataset.device132!=='phone';
 function requirements(view){
- if(view==='dashboard')return ['reference','journal','business','profiles','payroll','review','home','schedules','workflow'];
- if(view==='report-payroll'||view==='report-financing82'||view==='report-subusers82'||view==='transactions-budget14313')return ['reference','business','payroll'];
+ if(view==='dashboard'){
+  if(!onDemand())return ['reference','journal','business','profiles','payroll','review','home','schedules','workflow'];
+  const tab=window.dashboardWarm112?.state.tab||'Home';
+  return ['reference','journal','business',...(['Home','Overview','Operation'].includes(tab)&&window.access113?.can('transactions-recurring')?['workflow','schedules']:[]),...(tab==='People'&&window.access113?.can('user-entry-review')?['profiles','review','submissions']:[])];
+ }
+ if(view==='report-payroll'||view==='report-financing82'||view==='report-subusers82'||view==='transactions-budget14313')return ['reference','business','profiles','payroll'];
+ if(view==='report-reconciliation')return ['reference','journal','business'];
  if(view.startsWith('report-'))return ['reference','journal','reports','business'];
  if(view==='settings-users'||view==='users-permissions')return ['reference','profiles'];
  if(view==='sub-users-home14229')return ['reference','profiles','home'];
- if(view==='transactions-recurring')return ['reference','schedules','workflow'];
+ if(view==='transactions-recurring')return ['reference','business','journal','schedules','workflow'];
  if(view==='transactions-voided')return ['reference','audit'];
- if(['journal','period-review','transactions-all'].includes(view))return ['reference','journal','business','workflow'];
+ if(['journal','period-review','transactions-all','transactions-new'].includes(view))return ['reference','journal','business','workflow',...(liveProfile?.role==='admin'?['opening']:[])];
  if(['entry-submissions','submissions','user-entry-review'].includes(view))return ['reference','business','profiles','submissions','review'];
  if(view==='document-editor105')return ['business','documents'];
- if(/^(payroll|hr|tax)-/.test(view))return ['reference','business','payroll'];
+ if(view.startsWith('tax-'))return ['reference','business','journal','payroll'];
+ if(/^(payroll|hr)-/.test(view)||['employee-accounts','settings-payroll','settings-tax','settings-integration82'].includes(view))return ['reference','business','payroll'];
+ if(view==='settings-organization14229')return ['reference','profiles','home'];
+ if(view==='sec-other-accounts'||view==='sec-general-ledger')return ['reference','journal','business'];
  if(view==='settings-legal')return ['business','legal'];
  if(view==='sub-users-workspace')return ['reference','profiles','business','review'];
  if(/chart|sub-account|currency/.test(view))return ['reference'];
@@ -27,7 +36,18 @@ async function prepareSchedules(force){
  if(!force&&window.offline14239?.offline())return;
  throw Error('Prepared journal plans could not be loaded');
 }
-function pending(show,message='Loading this area…',retry){document.body.classList.toggle('startup-pending1443',show);let box=document.getElementById('startup1443');if(!box){box=document.createElement('section');box.id='startup1443';box.setAttribute('role','status');box.innerHTML=(window.loading1444?.markup()||'')+'<p></p><button type="button" class="je-btn" hidden>Retry loading</button>';document.body.append(box)}window.idleSync14341?.preparation(show?message:'',retry);box.hidden=!show;box.setAttribute('aria-label',message);const copy=box.querySelector('p');copy.textContent=message;copy.hidden=false;const motion=box.querySelector('.loading-orbit1444');if(motion)motion.hidden=!!retry;const b=box.querySelector('button');b.hidden=!retry;b.onclick=retry||null;budgetShortcut(box,retry)}
+function pending(show,message='Loading this area…',retry){
+ const shell=onDemand()&&document.getElementById('loginGate')?.classList.contains('is-authenticated');
+ document.body.classList.toggle('startup-pending1443',show&&!shell);
+ let box=document.getElementById('startup1443');
+ if(!box){box=document.createElement('section');box.id='startup1443';box.setAttribute('role','status');box.innerHTML=(window.loading1444?.markup()||'')+'<p></p><button type="button" class="je-btn" hidden>Retry loading</button>';document.body.append(box)}
+ window.idleSync14341?.preparation(show?message:'',retry);
+ box.hidden=!show||shell;
+ if(shell){shellStatus?.(show,message,retry);return;}
+ box.setAttribute('aria-label',message);const copy=box.querySelector('p');copy.textContent=message;copy.hidden=false;
+ const motion=box.querySelector('.loading-orbit1444');if(motion)motion.hidden=!!retry;
+ const b=box.querySelector('button');b.hidden=!retry;b.onclick=retry||null;budgetShortcut(box,retry);
+}
 // Offer the existing budget dialogs only after this account's own budget data is ready.
 function budgetAvailable(){
  const id=typeof liveProfile==='undefined'?null:liveProfile?.id;
@@ -46,13 +66,13 @@ function budgetShortcut(box,retry){
   if(owner===liveProfile?.id&&client===ojmDb&&budgetAvailable())window.budgetWorkflow14316.chooseRequest(true);
  };
 }
-function ready(){window.startupData1443=async function(check){clearTimeout(retryTimer14338);const actor=liveProfile.id,fresh=typeof freshLoginRequested!=='undefined'&&freshLoginRequested;const current={actor,loaded:new Map(),done:new Set(),generation:0,refreshNeeded:fresh};job=current;document.querySelectorAll('[data-area-loading]').forEach(n=>{n.removeAttribute('data-area-loading');n.querySelector(':scope > .area-loading-status')?.remove()});window.startup14257.dataReady=false;window.startup14257.interactive=false;window.startup14257.restoring=!fresh;
+function ready(){window.startupData1443=async function(check){clearTimeout(retryTimer14338);const actor=liveProfile.id,fresh=typeof freshLoginRequested!=='undefined'&&freshLoginRequested;const current={actor,loaded:new Map(),done:new Set(),stale:new Set(),generation:0,refreshNeeded:!onDemand()&&fresh};job=current;window.yearWindow14333?.reset();window.payrollWindow14334?.reset();document.querySelectorAll('[data-area-loading]').forEach(n=>{n.removeAttribute('data-area-loading');n.querySelector(':scope > .area-loading-status')?.remove()});window.startup14257.dataReady=false;window.startup14257.interactive=false;window.startup14257.preparing=false;window.startup14257.background=false;window.startup14257.restoring=!fresh;
  const valid=()=>{check();if(job!==current||liveProfile?.id!==actor)throw Error('Session changed')};
  const tasks={opening:()=>window.openingBalances14234?.check(true),reference:async force=>{
   await Promise.all([loadReferenceDataFromSupabase(),window.AccountGroups143180?.prepare(force)]);
   valid();await window.TemplateCloud275?.sync();
- },journal:(force,options)=>loadJournalFromSupabase({cacheFirst:!force,...options}),reports:force=>window.reportWindow143195?.preload(force),business:()=>loadBusinessSettingsFromSupabase(),profiles:()=>loadProfilesFromSupabase(),legal:()=>loadLegalDocumentsFromSupabase(),submissions:()=>loadSubmissionsFromSupabase(),review:()=>loadStaffJournalsForReview(),home:async force=>{const result=await window.Organization14229.loadHome(force);valid();window.TeamHome14227?.usePrepared(result)},audit:async force=>{await loadTransactionAudit(force);await window.workspace138?.prepareAudit(force)},workflow:async force=>{if(force)await window.workflow136?.reload({skipJournal:true});else if(window.workflowReady1443)await window.workflowReady1443;else await window.workflow136?.reload({skipJournal:true});if(window.workflow136?.state.todoError)throw Error(workflow136.state.todoError)},schedules:prepareSchedules,payroll:async force=>{if(liveProfile.role!=='admin')return;await loadWork82(force);if(Work82.error)throw Error(Work82.error);if(!force)try{await payrollTaxSettings.load()}catch(e){valid();showAppNotification('Payroll Settings',e.message,true)}},documents:async force=>{if(!access113.can('document-editor105'))return;await window.documentWorkspace105?.prepare();const r=await window.localFirst14333.loadDocuments(force);if(r.error)throw r.error}};
- const run=(name,force=false,options)=>{if(force)current.loaded.delete(name);if(!current.loaded.has(name)){const promise=Promise.resolve().then(()=>{valid();if(name==='journal'||name==='payroll'||name==='reports')return run('reference')}).then(async()=>{if(force)window.idleSync14341?.areaStatus(name,'refreshing');const before=window.offline14239?.cacheRevision,load=()=>tasks[name](force,options);const result=force&&window.offline14239?.freshReads?await offline14239.freshReads(load):await load();if(force&&before!==window.offline14239?.cacheRevision)throw Error('Showing downloaded '+name+' records; the latest server copy is still pending.');return result}).then(v=>{valid();current.done.add(name);if(force)window.idleSync14341?.areaUpdated(name);return v}).catch(e=>{current.loaded.delete(name);if(force)window.idleSync14341?.areaStatus(name,'failed');throw e});current.loaded.set(name,promise)}return current.loaded.get(name)};
+ },journal:(force,options)=>loadJournalFromSupabase({cacheFirst:!onDemand()&&!force,...options}),reports:force=>window.reportWindow143195?.preload(force),business:()=>loadBusinessSettingsFromSupabase(),profiles:()=>loadProfilesFromSupabase(),legal:()=>loadLegalDocumentsFromSupabase(),submissions:()=>loadSubmissionsFromSupabase(),review:()=>loadStaffJournalsForReview(),home:async force=>{const result=await window.Organization14229.loadHome(force);valid();window.TeamHome14227?.usePrepared(result)},audit:async force=>{await loadTransactionAudit(force);await window.workspace138?.prepareAudit(force)},workflow:async force=>{if(force)await window.workflow136?.reload({skipJournal:true});else if(window.workflowReady1443)await window.workflowReady1443;else await window.workflow136?.reload({skipJournal:true});if(window.workflow136?.state.todoError)throw Error(workflow136.state.todoError)},schedules:prepareSchedules,payroll:async force=>{if(liveProfile.role!=='admin')return;await loadWork82(force);if(Work82.error)throw Error(Work82.error);if(!force)try{await payrollTaxSettings.load()}catch(e){valid();showAppNotification('Payroll Settings',e.message,true)}},documents:async force=>{if(!access113.can('document-editor105'))return;await window.documentWorkspace105?.prepare();const r=await window.localFirst14333.loadDocuments(force);if(r.error)throw r.error}};
+ const run=(name,force=false,options)=>{if(force&&current.loaded.has(name)&&!current.done.has(name))return current.loaded.get(name);if(force){current.loaded.delete(name);current.done.delete(name);}if(!current.loaded.has(name)){const promise=Promise.resolve().then(()=>{valid();if(name==='payroll')return Promise.all([run('reference'),run('business')]);if(name==='reports')return run('journal');if(name==='journal'||name==='schedules')return run('reference')}).then(async()=>{if(force)window.idleSync14341?.areaStatus(name,'refreshing');const before=window.offline14239?.cacheRevision,load=()=>tasks[name](force,options);const result=force&&window.offline14239?.freshReads?await offline14239.freshReads(load):await load();const fallback=before!==window.offline14239?.cacheRevision||onDemand()&&window.offline14239?.offline?.();if(fallback)current.stale.add(name);else current.stale.delete(name);if(force&&fallback&&!options?.allowBackup)throw Error('Showing downloaded '+name+' records; the latest server copy is still pending.');return result}).then(v=>{valid();current.done.add(name);if(force&&!current.stale.has(name))window.idleSync14341?.areaUpdated(name);return v}).catch(e=>{current.loaded.delete(name);if(force)window.idleSync14341?.areaStatus(name,'failed');throw e});current.loaded.set(name,promise)}return current.loaded.get(name)};
  const daily=()=>['reference','business','profiles','workflow',...(liveProfile.role==='admin'?['opening']:[]),...(access113.can('settings-legal')&&liveProfile.role==='admin'?['legal']:[]),...(access113.can('transactions-recurring')&&liveProfile.role==='admin'?['schedules']:[]),...(access113.can('transactions-voided')?['audit']:[]),...(access113.can('user-entry-review')?['submissions']:[]),...(access113.can('user-entry-review')||access113.can('sub-users-workspace')?['review']:[]),...(access113.can('sub-users-home14229')?['home']:[]),...(access113.can('journal')||access113.can('sec-general-ledger')?['journal']:[]),...(Object.keys(reportNames79).some(kind=>access113.can('report-'+kind))?['reports']:[]),...(liveProfile.role==='admin'?['payroll']:[]),...(access113.can('document-editor105')?['documents']:[])];
  async function prepare(force,manual=false){
   const failures=[],names=force?daily():[...new Set([...daily(),...requirements(Location69.view),'workflow'])];
@@ -73,10 +93,27 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
   }
   if(failures.length)throw Error(failures.join(' · '));return true;
  }
+ function journalPeriod(view){
+  if(!onDemand()||!window.yearWindow14333)return null;const recent=yearWindow14333.defaultRange(),range=month=>month?yearWindow14333.monthRange(month,month):recent;
+  if(view==='dashboard'){const month=window.dashboardWarm112?.state.month;return month&&month<recent.from.slice(0,7)||month&&month>recent.to.slice(0,7)?range(month):recent;}
+  if(view==='journal'||view==='transactions-new'){
+   const months=typeof PeriodReview!=='undefined'&&typeof isReopened67==='function'?Object.keys(PeriodReview.periods||{}).filter(isReopened67):[];
+   const editing=typeof JournalModule!=='undefined'&&JournalModule.editingEntryId?JournalModule.entries.find(l=>l.id===JournalModule.editingEntryId)?.date:null;
+   if(editing)months.push(editing.slice(0,7));
+   const dates=[recent.from.slice(0,7),recent.to.slice(0,7),...months].sort();
+   return yearWindow14333.monthRange(dates[0],dates.at(-1));
+  }
+  if(view==='transactions-recurring')return recent;
+  if(view==='period-review')return range(typeof PeriodReview==='undefined'?null:PeriodReview.selectedMonth);
+  if(view.startsWith('tax-'))return range(window.taxReports102?.month);
+  if(['sec-general-ledger','sec-other-accounts','trial-balance','account-balances','accounts-modular-container'].includes(view)&&typeof Accounts69!=='undefined')return {from:Accounts69.from,to:Accounts69.to};
+  return null;
+ }
  const loadArea=view=>{
-  const load=()=>Promise.all(requirements(view).map(name=>run(name)));
-  return window.offline14239?.cachedReads?offline14239.cachedReads(load):load();
+  const load=()=>Promise.all(requirements(view).map(name=>{const refreshBackup=onDemand()&&current.stale.has(name)&&!current.done.has(name)&&window.offline14239?.canRefresh?.()&&!window.offline14239?.offline?.();return run(name,!!refreshBackup,refreshBackup?{allowBackup:true}:undefined)}));
+  return !onDemand()&&window.offline14239?.cachedReads?offline14239.cachedReads(load):load();
  };
+ current.loadFor=view=>{valid();return loadArea(view)};
  let loadingPanel=null;
  function areaStatus(panel,message,retry){
   loadingPanel?.removeAttribute('data-area-loading');loadingPanel?.querySelector(':scope > .area-loading-status')?.remove();
@@ -87,25 +124,44 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
   if(retry){const button=document.createElement('button');button.type='button';button.className='je-btn';button.textContent='Retry';button.onclick=retry;status.append(' ',button);}
   panel.append(status);
  }
+ shellStatus=(show,message,retry)=>areaStatus(show?document.querySelector('.tab-content.active'):null,message,retry);
+ window.addEventListener('workspace-opened421',()=>{if(job===current)areaStatus(null)},{once:true});
  current.activate=async()=>{
-  if(current.initializing||window.startup14257.preparing||job!==current||liveProfile?.id!==actor)return;
-  const view=Location69.view,revision=++current.generation,needed=requirements(view),panel=document.querySelector('.tab-content.active');
-  if(needed.every(n=>current.done.has(n))){areaStatus(null);pending(false);window.startup14257.interactive=true;current.visit?.(view);return;}
-  window.startup14257.interactive=false;
-  const desktop=panel&&innerWidth>640;
-  if(desktop)areaStatus(panel,'Opening your saved workspace…');else pending(true,'Opening your saved workspace…');
+  try{valid()}catch{return;}
+  if(current.initializing||window.startup14257.preparing){if(onDemand())areaStatus(document.querySelector('.tab-content.active'),'Opening this area…');return;}
+  const view=Location69.view,revision=++current.generation,needed=requirements(view),panel=document.querySelector('.tab-content.active'),period=journalPeriod(view),periodMissing=period&&!yearWindow14333.covers(period.from,period.to);
+  const reconnectable=onDemand()&&window.offline14239?.canRefresh?.()&&!window.offline14239?.offline?.();
+  if(reconnectable)for(const name of needed)if(current.stale.has(name)&&current.done.has(name)){current.done.delete(name);current.loaded.delete(name);}
+  const payrollMissing=()=>{const p=window.payrollWindow14334?.period();return onDemand()&&needed.includes('payroll')&&p&&liveProfile.role==='admin'&&(Work82.queryFrom14333!==p.from||Work82.queryTo14333!==p.to||view.startsWith('tax-')&&period&&(period.from<p.from||period.to>p.to));};
+  if(!periodMissing&&!payrollMissing()&&needed.every(n=>current.done.has(n))&&window.startup14257.interactive){areaStatus(null);pending(false);current.visit?.(view);return;}
+  window.startup14257.interactive=false;current.failedView=null;
+  const desktop=panel&&onDemand();
+  if(desktop)areaStatus(panel,'Loading this area…');else pending(true,'Opening your saved workspace…');
   try{
-   await loadArea(view);valid();
+   const before=window.offline14239?.cacheRevision;await loadArea(view);valid();
    if(current.generation!==revision)return;
+   const targetPeriod=journalPeriod(view);
+   if(targetPeriod&&!yearWindow14333.covers(targetPeriod.from,targetPeriod.to)){await yearWindow14333.ensure(targetPeriod.from,targetPeriod.to);valid();if(current.generation!==revision)return;}
+   if(payrollMissing()){if(view.startsWith('tax-')&&targetPeriod)payrollWindow14334.select(targetPeriod.from,targetPeriod.to);await loadWork82();valid();if(Work82.error)throw Error(Work82.error);if(current.generation!==revision)return;}
+   if(before!==window.offline14239?.cacheRevision&&onDemand())for(const name of needed)current.stale.add(name);
    await window.workspaceViews14364?.build(true,false);valid();
-   if(current.generation===revision){areaStatus(null);pending(false);window.startup14257.interactive=true;current.visit?.(view);}
-  }catch(e){if(job===current&&current.generation===revision){const message='This area could not load: '+e.message;
+   if(current.generation===revision){areaStatus(null);pending(false);window.startup14257.interactive=true;
+    if(onDemand()&&!window.startup14257.prepared){window.startup14257.dataReady=true;window.startup14257.prepared=true;window.dispatchEvent(new Event('workspace-opened421'));}
+    current.loadedNow?.(view);window.offline14239?.changed?.();current.connected?.();}
+  }catch(e){if(job===current&&current.generation===revision){current.failedView=view;const message='This area could not load: '+e.message;
    if(desktop)areaStatus(panel,message,()=>current.activate());else pending(true,message,()=>current.activate());}}
  };
  window.releaseLogin1443?.();
  current.refreshDone=new Set();
  current.initializing=true;
  const initial=async()=>{
+  if(onDemand()){
+   current.initializing=true;window.startup14257.prepared=false;
+   pending(true,'Opening this area…');
+   try{await window.localFirst14333?.initialize();valid();current.initializing=false;await current.activate();}
+   catch(e){if(job===current)pending(true,'Could not open your saved workspace: '+e.message,initial);}
+   return;
+  }
   const before=window.offline14239?.cacheRevision;
   window.startup14257.preparing=true;
   window.startup14257.prepared=false;
@@ -130,8 +186,7 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
    if(job===current)pending(true,'Preparation paused: '+e.message,async()=>{await initial();if(window.startup14257.dataReady)await window.workspaceViews14364?.finish()});
   }finally{if(job===current){window.startup14257.preparing=false;window.offline14239?.changed()}}
  };
- await initial();
- let backgroundJob;const background=(manual=false)=>{if(!manual&&!current.refreshNeeded)return Promise.resolve();if(current.initializing||!manual&&window.idleSync14341&&!idleSync14341.allowed())return Promise.resolve();if(job!==current||liveProfile?.id!==actor||navigator.onLine===false)return Promise.resolve();if(backgroundJob)return backgroundJob;if(manual)current.refreshDone.clear();clearTimeout(retryTimer14338);window.startup14257.preparing=true;window.startup14257.background=!manual;window.startup14257.refreshError='';window.offline14239?.changed();backgroundJob=(async()=>{try{const complete=await prepare(true,manual);valid();if(!complete)return;current.refreshDone.clear();window.startup14257.prepared=true;current.refreshedAt=Date.now();current.refreshNeeded=false;window.sessionCache14333?.remember();window.localFirst14333?.setNotice('');return true}catch(e){if(job===current&&liveProfile?.id===actor){window.startup14257.refreshError=e.message;window.localFirst14333?.setNotice('Refreshing saved records is waiting: '+e.message);window.idleSync14341?.request?.()}return false}finally{if(job===current){window.startup14257.preparing=false;window.startup14257.background=false;window.offline14239?.changed()}backgroundJob=null}})();return backgroundJob};
+ let backgroundJob;const background=(manual=false)=>{if(!manual&&(onDemand()||!current.refreshNeeded))return Promise.resolve();if(current.initializing||!manual&&window.idleSync14341&&!idleSync14341.allowed())return Promise.resolve();if(job!==current||liveProfile?.id!==actor||navigator.onLine===false)return Promise.resolve();if(backgroundJob)return backgroundJob;if(manual)current.refreshDone.clear();clearTimeout(retryTimer14338);window.startup14257.preparing=true;window.startup14257.background=!manual;window.startup14257.refreshError='';window.offline14239?.changed();backgroundJob=(async()=>{try{const complete=await prepare(true,manual);valid();if(!complete)return;current.refreshDone.clear();if(!onDemand())window.startup14257.prepared=true;current.refreshedAt=Date.now();current.refreshNeeded=false;window.sessionCache14333?.remember();window.localFirst14333?.setNotice('');return true}catch(e){if(job===current&&liveProfile?.id===actor){window.startup14257.refreshError=e.message;window.localFirst14333?.setNotice('Refreshing saved records is waiting: '+e.message);window.idleSync14341?.request?.()}return false}finally{if(job===current){window.startup14257.preparing=false;window.startup14257.background=false;window.offline14239?.changed();if(onDemand())void current.activate()}backgroundJob=null}})();return backgroundJob};
  window.idleSync14341?.request?.();
  window.startup14257.retryArea=async name=>{
   valid();
@@ -169,7 +224,7 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
     const selected=yearWindow14333.state();
     if(selected.from===period.from&&selected.to===period.to)await run('journal',true,{canPresent});
    }
-   if(report&&current.done.has('reports')&&canPresent()&&await revision('9999-12-31')!==reportWindow143195.savedRevision()&&canPresent()){
+   if(report&&current.done.has('reports')&&canPresent()&&reportWindow143195.revisionEnd?.()&&await revision(reportWindow143195.revisionEnd())!==reportWindow143195.savedRevision()&&canPresent()){
     await run('reports',true);guard();
     if(canPresent())window.renderReports79?.();
    }
@@ -183,12 +238,13 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
   }).finally(()=>{checkFlight=null;});
   return checkFlight;
  };
+ current.loadedNow=view=>{lastView=view;lastCheck=Date.now();};
  current.resume=()=>{
-  if(!available()||!window.startup14257.interactive||sessionFlight)return sessionFlight;
+  if(!available()||(!onDemand()&&!window.startup14257.interactive)||sessionFlight)return sessionFlight;
   sessionFlight=(async()=>{
    await offline14239.confirmConnection();guard();
    await window.bookkeepingDelivery516?.resume('startup');guard();
-   guard();await offline14239.resumeStaff();guard();await localFirst14333.resumeDrafts();
+   if(!onDemand()){guard();await offline14239.resumeStaff();guard();await localFirst14333.resumeDrafts();}
   })().catch(()=>{}).finally(()=>{sessionFlight=null;});
   return sessionFlight;
  };
@@ -204,6 +260,7 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
  // One delayed retry covers a dropped acknowledgment while Wi-Fi still appears online.
  // A persistent failure waits for the next save, reconnect, or sign-in.
  window.startup14257.retryDelivery=()=>{
+  if(onDemand()){window.bookkeepingDelivery516?.retrySoon();return;}
   if(retryTimer||retrying||!available())return;
   retryTimer=setTimeout(async()=>{
    retryTimer=null;if(!available())return;retrying=true;
@@ -211,26 +268,42 @@ function ready(){window.startupData1443=async function(check){clearTimeout(retry
     await offline14239.confirmConnection();guard();
     // Bookkeeping has its own bounded, event-driven delivery owner.
     guard();await offline14239.resumeStaff();guard();await localFirst14333.resumeDrafts();
-   }catch(e){notice('journal',e);}finally{retrying=false;}
+   }catch(e){window.localFirst14333?.setNotice('Saved entries are waiting: '+e.message);}finally{retrying=false;}
   },8000+Math.random()*2000);
  };
  current.connected=()=>{
-  if(!window.startup14257.interactive)return;
+  if(current.initializing||!onDemand()&&!window.startup14257.interactive)return;
   if(!available()||offline14239.offline()){disconnected=true;return;}
   if(opened&&!disconnected)return;
   if(sessionFlight)return;
-  opened=true;disconnected=false;current.visit(Location69.view,true);
-  void current.resume();
+  const recovered=disconnected;opened=true;disconnected=false;
+  if(onDemand()){
+   // Reconnect only loads the failed/backup-backed visible area, never all tabs.
+   if(recovered&&(current.failedView===Location69.view||requirements(Location69.view).some(n=>current.stale.has(n)))&&!unsafeToRedraw())void current.activate();
+   else if(recovered)current.visit(Location69.view,true);
+   void current.resume();return;
+  }
+  if(!window.startup14257.interactive)return;
+  current.visit(Location69.view,true);void current.resume();
+ };
+ window.startup14257.refreshVisible=async()=>{
+  valid();const view=Location69.view,needed=requirements(view);
+  if(!available())throw Error('Reconnect to refresh this area.');
+  // A refresh cannot race a changing journal window or rebuild a different screen.
+  const period=journalPeriod(view);
+  if(period&&!yearWindow14333.covers(period.from,period.to)){await yearWindow14333.ensure(period.from,period.to);valid();if(Location69.view!==view)return;}
+  for(const name of needed){if(Location69.view!==view)return;await run(name,true);valid();}
+  if(Location69.view===view)await current.activate();
  };
  window.startup14257.checkBooks=()=>checkArea(Location69.view,{booksOnly:true,force:true})||Promise.resolve();
- current.revalidate=background;window.startup14257.revalidate=background;return current.done.size>0;
+ current.revalidate=background;window.startup14257.revalidate=background;await initial();return current.done.size>0;
  };
  const change=window.switchTab;window.switchTab=function(...args){const r=change.apply(this,args);void job?.activate?.();return r};const accountChange=window.scrollToAccountModule;window.scrollToAccountModule=function(...args){const r=accountChange.apply(this,args);void job?.activate?.();return r};
  for(const event of ['workspace-opened421','online','offline','connection14239','session-online14333'])window.addEventListener(event,()=>job?.connected?.());
- window.addEventListener('idle-sync14341',()=>{if(job)job.refreshNeeded=true;});
- window.addEventListener('online',()=>{if(job)job.refreshNeeded=true;window.idleSync14341?.request?.()});
+ window.addEventListener('idle-sync14341',()=>{if(job&&!onDemand())job.refreshNeeded=true;});
+ window.addEventListener('online',()=>{if(job&&!onDemand())job.refreshNeeded=true;window.idleSync14341?.request?.()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)job?.visit?.(Location69.view)});
  for(const type of ['input','change'])document.addEventListener(type,event=>{if(event.isTrusted)job?.noteEdit?.()},true);
 }
-window.startup14257={requirements,isPrepared:name=>!!job&&job.actor===liveProfile?.id&&job.done.has(name),needsRefresh:()=>!!job?.refreshNeeded};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
+window.startup14257={requirements,onDemand,activate:()=>job?.activate?.(),loadFor:async view=>{if(!job||job.actor!==liveProfile?.id||!window.canAccessAppTarget?.(view))throw Error('Area unavailable');return job.loadFor(view)},isPrepared:name=>!!job&&job.actor===liveProfile?.id&&job.done.has(name),needsRefresh:()=>!!job?.refreshNeeded};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

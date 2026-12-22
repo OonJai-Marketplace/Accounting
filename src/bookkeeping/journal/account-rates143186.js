@@ -12,9 +12,11 @@ function local(account,date,exclude){
  const windowState=window.yearWindow14333?.state();
  if(!windowState||date<windowState.from||date>windowState.to||window.yearWindow14333?.loading)return {rate:null,status:'Period not loaded on this device',pending:false};
  let quantity=0,value=0,missing=false,pending=false;
- for(const b of windowState.opening||[])if(String(b.accountId)===String(account.id)&&b.currency===(account.currency||account.currency_code)){quantity+=Number(b.balance);if(b.base_balance==null)missing=true;else value+=Number(b.base_balance);}
+ const earlierPending=(window.journalDurable14385?.pending()||[]).some(j=>(j.status!=='saved'||j.changes?.some(o=>o.status!=='saved'))&&[...(j.entries||[]),...(j.changes||[]).flatMap(o=>[o.expected,o.value].filter(Boolean))].some(e=>e.date?.slice(0,4)===date.slice(0,4)&&e.date<windowState.from&&(e.lines||[]).some(l=>String(l.account_id)===String(account.id))));
+ if(earlierPending)return {rate:null,status:'An earlier journal change needs synchronization before its carrying rate can be calculated',pending:true};
+ for(const b of window.yearWindow14333.openingFor(date))if(String(b.accountId)===String(account.id)&&b.currency===(account.currency||account.currency_code)){quantity+=Number(b.balance);if(b.base_balance==null)missing=true;else value+=Number(b.base_balance);}
  for(const l of JournalModule.entries||[]){
-  if(String(l.accountId)!==String(account.id)||l.date<date.slice(0,4)+'-01-01'||l.date>date||exclude&&(l.id===exclude||l.dbEntryId===exclude)||l.voided_at||l.status&&l.status!=='posted')continue;
+  if(String(l.accountId)!==String(account.id)||l.date<windowState.from||l.date<date.slice(0,4)+'-01-01'||l.date>date||exclude&&(l.id===exclude||l.dbEntryId===exclude)||l.voided_at||l.status&&l.status!=='posted')continue;
   pending ||= !!(l.pendingSync||l.local14333);
   quantity+=Number(l.debit||0)-Number(l.credit||0);
   const debit=JournalFX14383.base(l,'debit'),credit=JournalFX14383.base(l,'credit');

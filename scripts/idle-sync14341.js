@@ -43,7 +43,7 @@ function retry(id,{reviewed=false}={}){const who=actor(),client=typeof ojmDb==='
  }
  if(actor()!==who||ojmDb!==client)return;
  const remaining=pending().find(r=>r.id===id&&r.status!=='server-confirmed');
- if(remaining)throw Error(remaining.message||remaining.action||'This request is still waiting for confirmation.');if(actor()!==who||ojmDb!==client)return;window.idleSync14341?.afterRepair?.();window.offline14239?.refreshDialog();}).finally(()=>flights.delete(key));flights.set(key,task);return task;}
+ if(remaining)throw Error(remaining.message||remaining.action||'This request is still waiting for confirmation.');if(actor()!==who||ojmDb!==client)return;window.idleSync14341?.afterRepair?.();window.bookkeepingDelivery516?.manualFinished?.();window.offline14239?.refreshDialog();}).finally(()=>flights.delete(key));flights.set(key,task);return task;}
 async function retryGroup(ids,source){
  const who=actor(),client=ojmDb;
  async function send(){
@@ -112,13 +112,13 @@ function overview(options){restore();const rows=pending(options),waiting=rows.fi
 }
 function outcome(remaining){if(remaining)return 'Partial synchronization';const findings=window.syncAssessment14332?.findings()||[...(window.localFirst14333?.findings()||[]),...(window.syncRecovery14351?.findings()||[])];if(findings.some(f=>f.kind!=='recovery'&&(f.critical||f.kind==='setup')))return 'Synchronization needs attention';return findings.some(f=>['cleanup','recovery'].includes(f.kind)||f.status==='Synced — Cleanup Pending')?'Uploads confirmed — recovery cleanup pending':'Synchronization complete';}
 function stage(text,current=session){if(current){current.stage=text;if(current.actor===actor()){paint();show();}}}
-async function run(automatic=false,{trigger='manual'}={}){if(automatic||!['manual','pull-refresh'].includes(trigger))return;if(flight)return flight;if(!actor()||!window.offline14239||window.startup14257?.preparing||window.workspaceRequest138?.target||automatic&&!allowed())return;
+async function run(automatic=false,{trigger='manual'}={}){if(automatic||!['manual','pull-refresh'].includes(trigger))return;if(trigger==='pull-refresh'&&window.startup14257?.onDemand?.())return window.startup14257.refreshVisible?.();if(flight)return flight;if(!actor()||!window.offline14239||window.startup14257?.preparing||window.workspaceRequest138?.target||automatic&&!allowed())return;
  const id=actor();const execute=async()=>{if(actor()!==id||automatic&&!allowed())return;restore();manual=!automatic;problem='';const before=pending();
  const current={id:crypto.randomUUID(),actor:id,started:new Date().toISOString(),running:true,automatic:false,trigger,updatedAreas:[],refreshAreas:{},acknowledged:trigger!=='manual',total:before.length,initial:before.map(j=>j.id),initialRecords:before.map(j=>({id:j.id,records:j.records,source:j.source})),totalRecords:before.reduce((n,j)=>n+j.records,0),confirmed:0,remaining:before.length,failed:0,uploaded:0,downloaded:0,stage:'Checking saved operations',unresolved:before};session=current;persist();show();paint();
  const proceed=()=>actor()===id&&(!automatic||allowed());
- try{if(navigator.onLine===false)throw Error('Offline — saved operations remain on this device.');
+ try{await window.bookkeepingDelivery516?.manualStart?.();if(navigator.onLine===false)throw Error('Offline — saved operations remain on this device.');
   if(proceed()){stage('Uploading saved records',current);await window.localFirst14333?.sync({automatic,coordinated:true});}
-  if(proceed()){stage('Confirming journal entries',current);await window.offline14239?.sync({automatic,coordinated:true});}
+  if(proceed()){stage('Confirming journal entries',current);await window.offline14239?.sync({automatic,coordinated:true});await window.bookkeepingDelivery516?.manualAdditional?.();}
   if(proceed()){stage('Refreshing workspace data',current);const refreshed=await window.startup14257?.revalidate?.(!automatic,{includeInboxes:trigger==='manual'&&!automatic});if(refreshed===false&&proceed())current.refreshProblem=window.startup14257?.refreshError||'Some records could not refresh. Open details to review.';}
   if(proceed()){await window.entryNumber14257?.refresh(true);stage('Refreshing assigned ledgers',current);await window.AssignedLedger14281?.refresh?.(automatic);}
   if(proceed()){stage('Checking saved copies',current);const cleanup=await window.syncRecovery14351?.cleanup({automatic:true});if(cleanup)current.cleanup=cleanup.message;}
@@ -126,7 +126,7 @@ async function run(automatic=false,{trigger='manual'}={}){if(automatic||!['manua
   const after=pending(),waiting=after.filter(j=>j.status!=='server-confirmed'),remaining=new Set(waiting.map(j=>j.id));current.confirmed=before.filter(j=>!remaining.has(j.id)).length;current.remaining=waiting.length;current.unresolved=waiting;current.failed=after.filter(j=>['conflict','blocked','failed','attention','uncertain'].includes(j.status)).length;
   countRecords(after,current);current.stage=proceed()?'Finished checking eligible operations':'Paused after the current operation; remaining work retained';current.result=outcome(current.remaining);dirty=!proceed();
  }catch(e){problem=e.message;current.stage=e.message;current.result='Synchronization needs attention';current.unresolved=pending().filter(j=>j.status!=='server-confirmed');current.remaining=current.unresolved.length;current.failed=current.unresolved.filter(j=>['conflict','blocked','failed','attention','uncertain'].includes(j.status)).length;countRecords(current.unresolved,current);dirty=true;
- }finally{current.running=false;current.finished=new Date().toISOString();manual=false;if(actor()===id){persist();paint();show();window.dispatchEvent(new Event('sync-assessment14332'));}}
+ }finally{window.bookkeepingDelivery516?.manualFinished?.();current.running=false;current.finished=new Date().toISOString();manual=false;if(actor()===id){persist();paint();show();window.dispatchEvent(new Event('sync-assessment14332'));}}
  };
  flight=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('ojm-sync14351:'+scope()+':'+id,{ifAvailable:true},lock=>{if(lock)return execute();problem='Another tab is synchronizing this account. No duplicate session was started.';paint();}):execute()).finally(()=>{flight=null;paint();});return flight;
 }
@@ -137,7 +137,8 @@ function feedback(){
  restore();const state=window.offline14239?.state()||{},busy=!!(manual||session?.running||state.syncing||window.localFirst14333?.syncing||window.startup14257?.preparing);
  const completed=!!session?.finished&&!needsAttention(session)&&session.result==='Synchronization complete'&&!problem&&!state.pending&&!state.attention;
  const synced=completed&&!busy&&!dirty,when=completed?formatAppDate(session.finished,true):'';
- const message=preparation||problem||(busy?'Syncing…':!state.online?(state.deviceOnline?'Waiting for database · saved on this device':'Offline · saved on this device'):state.attention?'Saved work needs attention':state.pending?state.pending+' waiting for database confirmation':synced?'Synced · '+when:completed?'Last synced · '+when:'Ready to sync');
+ const auto=window.offline14239?.onlineFirst?.()&&window.bookkeepingDelivery516?.retryStatus?.();
+ const message=preparation||problem||(busy?'Syncing…':!state.online?(state.deviceOnline?'Waiting for database · saved on this device':'Offline · saved on this device'):state.attention?'Saved work needs attention':state.pending?auto?.paused?'Automatic retry limit reached · Sync manually':state.pending+' waiting for database confirmation':synced?'Synced · '+when:completed?'Last synced · '+when:'Ready to sync');
  return {busy,synced,completed,message,label:retry?'Retry download':busy?'Syncing…':synced?'Synced':completed?'Sync again':'Sync now',disabled:!!busy&&!retry||!window.offline14239?.canRefresh()||synced};
 }
 function paint(){
@@ -191,12 +192,12 @@ function pending(){
   (window.offlineAudit143174?.pending()||[]).some(j=>waiting(j.status))||
   (window.localFirst14333?.state().jobs||[]).some(j=>j.kind==='reports'&&j.row?.data?.kind==='finance'&&waiting(j.status));
 }
-function retrySoon(){
+function legacyRetrySoon(){
  if(timer||retrySpent||!available(context()))return;
  retrySpent=true;const c=context();
  timer=setTimeout(()=>{timer=null;if(available(c))void resume('retry');},8000+Math.random()*2000);
 }
-async function resume(reason='event'){
+async function legacyResume(reason='event'){
  const c=context();if(!available(c))return;
  if(flight?.actor===c.actor&&flight.client===c.client)return flight.promise;
  if(reason!=='retry'){clearTimeout(timer);timer=null;retrySpent=false;}
@@ -218,11 +219,84 @@ async function resume(reason='event'){
  })().finally(()=>{if(flight===job)flight=null;});
  return job.promise;
 }
+// One account-scoped automatic delivery budget, across reconnect, tab and login.
+// A manual attempt is independent. No timer is left after seven automatic tries.
+const MAX_RETRIES=7,modern=()=>window.offline14239?.onlineFirst?.()===true;
+let autoFlight=null,autoTimer=null,autoContext=null,retryRequested=false;
+const budgets=new Map();
+const budgetKey=c=>'ojm-auto-delivery530:'+c.scope+':'+c.actor;
+const preferences=new Map();
+const preferenceKey=c=>budgetKey(c)+':enabled';
+function enabled(c=context()){const k=preferenceKey(c);try{const saved=localStorage.getItem(k);if(saved!==null)return saved!=='false';}catch{}return preferences.get(k)!==false;}
+function setEnabled(value){const c=context();if(!valid(c))return;value=!!value;preferences.set(preferenceKey(c),value);try{localStorage.setItem(preferenceKey(c),String(value));}catch{}if(!value)clearAuto();else void resume('enabled');window.offline14239?.changed?.();}
+
+function count(c){const k=budgetKey(c);try{const n=Math.max(0,Math.min(MAX_RETRIES,Number(localStorage.getItem(k))||0));budgets.set(k,n);return n;}catch{return budgets.get(k)||0;}}
+function setCount(c,n){const k=budgetKey(c);budgets.set(k,n);try{if(n)localStorage.setItem(k,String(n));else localStorage.removeItem(k);}catch{}window.offline14239?.changed?.();}
+function clearAuto(){clearTimeout(autoTimer);autoTimer=null;autoContext=null;}
+function localPending(){
+ return pending()||
+  (window.localFirst14333?.state?.().jobs||[]).some(j=>waiting(j.status))||
+  (window.offline14239?.queue?.()||[]).some(j=>j.payload?.p_owner===actor()&&!j.payload?.p_edit_ids?.length&&(j.status==='pending'||j.status==='attention'&&j.retryable421))||
+  (window.journalDurable14385?.pending()||[]).some(j=>j.status==='saved'&&j.voucher&&!j.voucherLinked)||
+  window.TemplateCloud275?.hasPending?.();
+}
+async function hasPending(){return !!(localPending()||await window.UpcomingPlans280?.hasPending?.()||await window.vouchers14299?.hasPendingDelivery?.());}
+function arm(c){
+ if(!available(c)||!enabled(c)||autoTimer||count(c)>=MAX_RETRIES||window.idleSync14341?.running)return;
+ autoContext=c;const delay=Math.min(120000,8000*2**Math.max(0,count(c)-1));
+ autoTimer=setTimeout(()=>{autoTimer=null;autoContext=null;if(available(c))void autoResume('retry');},delay);
+ window.offline14239?.changed?.();
+}
+function retrySoon(){
+ if(!modern())return legacyRetrySoon();
+ const c=context();if(!available(c)||!enabled(c))return;
+ if(autoFlight){retryRequested=true;return;}
+ arm(c);
+}
+async function autoResume(reason='event'){
+ const c=context();if(!available(c)||!enabled(c)||document.hidden&&reason!=='retry'||window.idleSync14341?.running)return;
+ if(autoFlight?.actor===c.actor&&autoFlight.client===c.client)return autoFlight.promise;
+ if(autoTimer&&autoContext?.actor===c.actor&&autoContext?.client===c.client&&reason!=='retry')return;
+ clearAuto();const task={...c};autoFlight=task;retryRequested=false;
+ const execute=async()=>{
+  if(!available(c)||!enabled(c)||count(c)>=MAX_RETRIES)return;
+  await window.journalDurable14385?.initialize();await window.offlineAudit143174?.initialize();await window.localFirst14333?.initialize?.();
+  if(!available(c))return;
+  if(!await hasPending()){setCount(c,0);return;}
+  if(count(c)>=MAX_RETRIES)return;
+  setCount(c,count(c)+1);
+  try{await offline14239.confirmConnection(true);}catch(e){if(valid(c)&&transient(e))retryRequested=true;return;}
+  if(!available(c))return;
+  const tasks=[
+   async()=>{if((window.journalDurable14385?.pending()||[]).some(j=>waiting(j.status)||j.status==='saved'&&j.voucher&&!j.voucherLinked))await journalDurable14385.sync({delivery:true});},
+   async()=>{if((window.offlineAudit143174?.pending()||[]).some(j=>waiting(j.status)))await offlineAudit143174.sync();},
+   ()=>window.localFirst14333?.resumeBookkeeping(),
+   ()=>window.offline14239?.resumeStaff(),
+   ()=>window.localFirst14333?.resumeApproved?.(),
+   ()=>window.vouchers14299?.resumePending?.(),
+   ()=>window.TemplateCloud275?.resumePending?.(),
+   ()=>window.UpcomingPlans280?.resumePending?.()
+  ];
+  for(const send of tasks){if(!available(c)||!enabled(c)||window.offline14239?.offline?.())break;try{await send();}catch(e){if(valid(c)&&transient(e))retryRequested=true;}}
+  if(valid(c)&&await hasPending())retryRequested=true;else if(valid(c)&&!retryRequested)setCount(c,0);
+ };
+ task.promise=Promise.resolve().then(()=>navigator.locks?navigator.locks.request('ojm-auto-delivery530:'+c.scope+':'+c.actor,{ifAvailable:true},lock=>lock?execute():undefined):execute()).catch(e=>{if(valid(c)&&transient(e))retryRequested=true;}).finally(()=>{
+  if(autoFlight!==task)return;autoFlight=null;
+  if(valid(c)&&retryRequested)arm(c);
+  window.offline14239?.changed?.();
+ });
+ return task.promise;
+}
+function resume(reason='event'){return modern()?autoResume(reason):legacyResume(reason);}
+function manualStart(){if(!modern())return;clearAuto();return autoFlight?.promise;}
+async function manualAdditional(){if(!modern())return;const c=context();for(const send of [()=>window.vouchers14299?.resumePending?.(),()=>window.TemplateCloud275?.resumePending?.(),()=>window.UpcomingPlans280?.resumePending?.()]){if(!available(c)||window.offline14239?.offline?.())break;await send();}}
+function manualFinished(){if(!modern())return;const c=context();if(valid(c))void hasPending().then(waiting=>{if(valid(c)&&!waiting)setCount(c,0);}).catch(()=>{});}
+function retryStatus(){const c=context(),attempts=c.actor?count(c):0;return {enabled:enabled(c),attempts,max:MAX_RETRIES,paused:attempts>=MAX_RETRIES&&!autoFlight,running:!!autoFlight,scheduled:!!autoTimer};}
 function inBooks(){const panel=document.querySelector('.tab-content.active');return panel?.dataset.module==='transactions'||['journal','user-entry-review','period-review','transactions-recurring','transactions-budget14313','transactions-vouchers14299','transactions-closing14325','transactions-voided'].includes(panel?.id);}
-window.bookkeepingDelivery516={resume,retrySoon,transient,pending,get running(){return !!flight;}};
+window.bookkeepingDelivery516={resume,retrySoon,transient,pending,manualStart,manualAdditional,manualFinished,retryStatus,setEnabled,get running(){return !!flight||!!autoFlight;}};
 window.addEventListener('online',()=>void resume('online'));
 window.addEventListener('session-online14333',()=>void resume('session'));
 window.addEventListener('page113',()=>{const here=inBooks();if(here&&!lastArea)void resume('return');lastArea=here;});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&inBooks())void resume('foreground');});
-window.addEventListener('offline',()=>{clearTimeout(timer);timer=null;});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(modern()||inBooks()))void resume('foreground');});
+window.addEventListener('offline',()=>{clearTimeout(timer);timer=null;clearAuto();});
 })();
