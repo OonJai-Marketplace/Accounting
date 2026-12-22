@@ -43,7 +43,7 @@ const fixture=require('./phase0-browser-fixture.cjs');
   assert.equal(await row.locator('td').nth(1).innerText(),dates[0]);assert.equal(await row.locator('td').nth(3).innerText(),dates[1]);
   await pop.getByRole('button',{name:'Refresh'}).click();await row.waitFor();
   const n=calls.length;
-  await page.keyboard.press('Escape');await pop.waitFor({state:'detached'});
+  await page.mouse.click(3,3);assert(await pop.isVisible());await pop.getByRole('button',{name:'Close'}).click();await pop.waitFor({state:'detached'});
   await page.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('page113'));window.dispatchEvent(new Event('local-work14333'));});
   assert.equal(calls.length,n);
   // A local, unsynchronized edit is already projected into the journal exactly once.

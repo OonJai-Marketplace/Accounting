@@ -104,7 +104,7 @@ async function assertLevel(lane, fraction) {
     await popup.getByRole('button',{name:'Refresh all'}).click();
     await db.filter({hasText:'70%'}).waitFor({state:'attached'});
     assert.match(await db.getAttribute('aria-label'),/Red flag/);
-    await page.keyboard.press('Escape');await popup.waitFor({state:'hidden'});
+    await page.mouse.click(3,3);assert(await popup.isVisible());await popup.getByRole('button',{name:'Close status window'}).click();await popup.waitFor({state:'hidden'});
     await db.click();await popup.getByRole('button',{name:'Close status window'}).click();
     assert.deepEqual(calls,['read','step','step','step','step','step','pins','pins','pins','refresh']);
     await page.locator('#nav-module-documents .nav-header').click();

@@ -36,6 +36,7 @@ const fixture=require('./phase0-browser-fixture.cjs');
   const dock=page.locator('#desktopStatusDock'),dialog=dock.locator('.watch-dialog');
   const tool=name=>dock.getByRole('button',{name,exact:true});
   const dismiss=async box=>{await page.mouse.click(3,3);await box.waitFor({state:'hidden',timeout:4000});};
+  const closeFloating=async box=>{await page.mouse.click(3,3);assert(await box.isVisible(),'Floating windows remain open outside');await box.getByRole('button',{name:'Close',exact:true}).click();await box.waitFor({state:'hidden'});};
   await tool('Account ledger').waitFor();
   assert.equal(calls.length,0);
   await tool('Account ledger').click();
@@ -75,23 +76,23 @@ const fixture=require('./phase0-browser-fixture.cjs');
   for(let i=0;i<20&&calls.length<before+10;i++)await page.waitForTimeout(50);
   assert.equal(calls.length,before+10);
   await dialog.getByRole('button',{name:'Close ledger T9',exact:true}).click();
-  await dismiss(dialog);await tool('Account ledger').click();assert.equal(await dialog.locator('.ledger-tabs379 span').count(),9);await dismiss(dialog);
+  await closeFloating(dialog);await tool('Account ledger').click();assert.equal(await dialog.locator('.ledger-tabs379 span').count(),9);await closeFloating(dialog);
   await tool('Reconciliation differences').click();await dialog.getByText('Awaiting statement').waitFor();
   const recMonth=dialog.getByLabel('Reconciliation month');await recMonth.selectOption('2025-04');
   await dialog.getByText('Fixture bank').waitFor();await dialog.getByText('20.00',{exact:true}).waitFor();
-  await recMonth.selectOption('2026-11');await dialog.getByText('Awaiting statement').waitFor();await dismiss(dialog);
-  {await tool('Foreign account rates').click();assert.equal(await dialog.locator('header [data-edit],header [data-refresh],header .close').count(),3);await dismiss(dialog);}
+  await recMonth.selectOption('2026-11');await dialog.getByText('Awaiting statement').waitFor();await closeFloating(dialog);
+  {await tool('Foreign account rates').click();assert.equal(await dialog.locator('header [data-edit],header [data-refresh],header .close').count(),3);await closeFloating(dialog);}
   await tool('Company calendar').click();
   const calendar=page.getByRole('dialog',{name:'Company calendar',exact:true}),form=page.locator('dialog.hr-dialog14306[open]');
   await calendar.locator('[data-cal-add] + button').waitFor();
-  assert.equal(await calendar.locator('[data-cal-add] + button').textContent(),'Close');
+  assert.equal(await calendar.locator('[data-cal-add] + button').textContent(),'×');
   for(const [selector,type] of [['[data-cal-add]','occasion'],['[data-cal-holiday]','holiday']]){
    await calendar.locator(selector).click();await form.locator('[name=title]').fill('Fixture '+type);
    await form.getByRole('button',{name:'Save',exact:true}).click();await form.waitFor({state:'hidden'});
    assert.equal(saved.at(-1).data.type,type);
   }
   await calendar.locator('[data-cal-add]').click();await dismiss(form);await calendar.waitFor();
-  await dismiss(calendar);
+  await page.mouse.click(3,3);assert(await calendar.isVisible());await calendar.getByRole('button',{name:'Close',exact:true}).first().click();await calendar.waitFor({state:'hidden'});
   const bell=page.locator('#upcomingBell101');
   await bell.click();const notice=page.locator('#headerNotices104');
   await notice.waitFor();await dismiss(notice);

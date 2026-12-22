@@ -228,7 +228,6 @@ function fitMonthlyTrialColumns(panel,months,basis,saved){
  const table=panel.querySelector('.monthly-trial-table');if(!table)return;
  const headers=[...table.tHead.rows[1].cells],fields=headers.length/months.length;
  const keys=headers.map((cell,i)=>[basis,months[Math.floor(i/fields)],cell.textContent.trim()].join('|'));
- const missing=keys.map((key,i)=>saved.columns[key]?null:i).filter(i=>i!==null);
  const rows=[...table.querySelectorAll('tbody tr,tfoot tr')].filter(row=>row.querySelector('th[scope="row"]'));
  let context,changed=false;
  function measure(cell){
@@ -245,14 +244,24 @@ function fitMonthlyTrialColumns(panel,months,basis,saved){
  }
  let accountWidth=labelWidth(table.tHead.rows[0].cells[0]);
  for(const row of rows)accountWidth=Math.max(accountWidth,labelWidth(row.cells[0],row.classList.contains('trial-parent')));
- for(const i of missing){saved.columns[keys[i]]=Math.max(measure(headers[i]),...rows.map(row=>measure(row.cells[i+1])));changed=true;}
+ // A saved width from an earlier filter can be too wide or too narrow for the
+ // current amounts. Fit the visible debit, credit and balance values exactly.
+ const widths=keys.map((key,i)=>{
+  const width=Math.max(measure(headers[i]),...rows.map(row=>measure(row.cells[i+1])));
+  if(saved.columns[key]!==width){saved.columns[key]=width;changed=true}
+  return width;
+ });
  if(!saved.limit){if(!context)context=document.createElement('canvas').getContext('2d');if(context)context.font='12px Arial';saved.limit=Math.max(160,Math.min((context?context.measureText('0').width:6.67)*46,document.documentElement.clientWidth*.38));changed=true;}
  accountWidth=Math.ceil(Math.min(accountWidth,saved.limit));
- const columns=[accountWidth,...keys.map(key=>saved.columns[key])],group=document.createElement('colgroup');
+ const columns=[accountWidth,...widths],group=document.createElement('colgroup');
  group.innerHTML=columns.map(width=>'<col style="width:'+width+'px">').join('');table.prepend(group);
  const tableWidth=columns.reduce((sum,width)=>sum+width,0);
  table.style.setProperty('--trial-table-width',tableWidth+'px');table.classList.add('trial-fitted');
- panel.closest('dialog')?.style.setProperty('--trial-dialog-width',Math.max(390,tableWidth+2)+'px');
+ // The auto-layout table can grow beyond its column hints. Size the window to
+ // the actual rendered content before clipping at the viewport edge.
+ const dialog=panel.closest('dialog');
+ dialog?.style.setProperty('--trial-dialog-width',Math.max(390,table.scrollWidth+2)+'px');
+ if(dialog?.style.left)dialog.style.left=Math.max(8,Math.min(parseFloat(dialog.style.left),innerWidth-dialog.offsetWidth-8))+'px';
  if(changed)try{localStorage.setItem(monthlyTrialPreferenceKey()+':widths',JSON.stringify(saved))}catch{}
 }
 
@@ -314,6 +323,9 @@ function openMonthlyTrialBalance(panel,scope){
   }
  }
  header.querySelector('[data-refresh]').onclick=()=>load(true);
+ const confirmed=()=>{if(dialog.open)void load(true,false)};
+ window.addEventListener('journal-confirmed143523',confirmed);
  dialog.addEventListener('close',()=>{if(dialog.querySelector('.summary-period14331'))calendar.close();if(reportBooks.scope()==='comparison')renderReports79()},{once:true});
- void load(false);
+ dialog.addEventListener('close',()=>window.removeEventListener('journal-confirmed143523',confirmed),{once:true});
+ void load(true,false);
 }

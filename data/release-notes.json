@@ -1,8 +1,8 @@
 {
-  "version": "143.522",
+  "version": "143.523",
   "changes": [
-    "Journal edit review compares exchange and book rates at their stored precision. Data Check can retry a reviewed edit; genuine concurrent changes still require review.",
-    "Account balances keep debit, credit, and balance amounts in separate columns even when saved widths came from a narrower filter.",
-    "The floating account ledger now shows its summary at the top and its latest postings first."
+    "Account Balances fits the current debit, credit and balance values and grows its floating window to the displayed table.",
+    "The right-side tools stay open when working elsewhere and close from their own Close control. Their windows can be moved by dragging the header.",
+    "Account Balances fetches the current posted journal when opened and refreshes after a confirmed journal save."
   ]
 }

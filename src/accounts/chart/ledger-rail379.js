@@ -11,6 +11,25 @@ window.RailTools379=(()=>{
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
  }
+ let front=1250;
+ function float(box,handle,dragSelector){
+  const raise=()=>{box.style.zIndex=String(++front)};
+  box.addEventListener('pointerdown',raise);raise();
+  handle?.addEventListener('pointerdown',event=>{
+   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"]'))return;
+   event.preventDefault();
+   const rect=box.getBoundingClientRect(),startX=event.clientX,startY=event.clientY;
+   handle.setPointerCapture(event.pointerId);
+   const move=e=>{
+    const left=Math.max(8,Math.min(innerWidth-80,rect.left+e.clientX-startX));
+    const top=Math.max(8,Math.min(innerHeight-50,rect.top+e.clientY-startY));
+    box.style.setProperty('left',left+'px');box.style.setProperty('top',top+'px');
+    box.style.setProperty('right','auto');box.style.setProperty('bottom','auto');box.style.margin='0';
+   };
+   const end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end)};
+   handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);
+  });
+ }
  function localRows(a){
   const win=yearWindow14333.state();
   if(!win.revision14341||yearWindow14333.loading)throw Error('The device journal is incomplete. Reconnect to read this ledger.');
@@ -229,29 +248,29 @@ window.RailTools379=(()=>{
   refresh.onclick=()=>read(true);void read(true);
  }
  function install(root,session){
-  let active;
-  function close(){if(active){active.request?.abort();active.dialog.close();active.dialog.remove();active=null;}window.hrCalendar14306?.closeRail?.();}
+  const open=new Map();
+  function close(){for(const state of open.values()){state.request?.abort();state.dialog.close();state.dialog.remove();}open.clear();window.hrCalendar14306?.closeRail?.();}
   for(const button of root.querySelectorAll('[data-rail-tool]'))button.onclick=()=>{
    const id=session(),client=ojmDb,kind=button.dataset.railTool;
    if(!id||window.workspaceRequest138?.target)return;
-   close();
+   if(open.get(kind)?.dialog.open){open.get(kind).dialog.focus();return;}
    if(kind==='calendar'){void hrCalendar14306.openRail();return;}
    const target={ledger:'report-open-gl','trial-months':'report-tb',differences:'report-reconciliation'}[kind];
    if(!target||!canAccessAppTarget(target))return showCenterStatus('Access to this report is required.',true);
-   const box=document.createElement('dialog'),name=button.getAttribute('aria-label'),state={dialog:box};active=state;
+   const box=document.createElement('dialog'),name=button.getAttribute('aria-label'),state={dialog:box};open.set(kind,state);
    box.className='watch-dialog';box.setAttribute('aria-label',name);box.innerHTML='<header><h2>'+esc(name)+'</h2><button class="close" aria-label="Close" type="button">×</button></header><div class="watch-body"></div>';
    if(kind==='trial-months'){
     box.className='monthly-trial-dialog';
     document.body.append(box);
    }else root.append(box);
-   box.showModal();box.querySelector('.close').onclick=()=>box.close();outside(box,()=>box.close());
-   box.addEventListener('close',()=>{state.request?.abort();box.remove();if(active===state){active=null;button.focus();}},{once:true});
-   const scope={begin(){state.request?.abort();return state.request=new AbortController();},current(q){return active===state&&q===state.request&&box.open&&id===session()&&client===ojmDb&&!window.workspaceRequest138?.target;},
+   box.show();float(box,box.querySelector('header'));box.querySelector('.close').onclick=()=>box.close();
+   box.addEventListener('close',()=>{state.request?.abort();box.remove();if(open.get(kind)===state){open.delete(kind);button.focus();}},{once:true});
+   const scope={begin(){state.request?.abort();return state.request=new AbortController();},current(q){return open.get(kind)===state&&q===state.request&&box.open&&id===session()&&client===ojmDb&&!window.workspaceRequest138?.target;},
     async rpc(name,args,q){const result=await client.schema('public').rpc(name,args).abortSignal(q.signal);if(result.error)throw result.error;return result.data;}};
    const show={ledger,differences,'trial-months':openMonthlyTrialBalance}[kind];
    show(box.querySelector('.watch-body'),scope);
   };
   return close;
  }
- return {install,outside};
+ return {install,outside,float};
 })();

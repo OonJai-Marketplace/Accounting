@@ -228,7 +228,6 @@ function fitMonthlyTrialColumns(panel,months,basis,saved){
  const table=panel.querySelector('.monthly-trial-table');if(!table)return;
  const headers=[...table.tHead.rows[1].cells],fields=headers.length/months.length;
  const keys=headers.map((cell,i)=>[basis,months[Math.floor(i/fields)],cell.textContent.trim()].join('|'));
- const missing=keys.map((key,i)=>saved.columns[key]?null:i).filter(i=>i!==null);
  const rows=[...table.querySelectorAll('tbody tr,tfoot tr')].filter(row=>row.querySelector('th[scope="row"]'));
  let context,changed=false;
  function measure(cell){
@@ -245,14 +244,24 @@ function fitMonthlyTrialColumns(panel,months,basis,saved){
  }
  let accountWidth=labelWidth(table.tHead.rows[0].cells[0]);
  for(const row of rows)accountWidth=Math.max(accountWidth,labelWidth(row.cells[0],row.classList.contains('trial-parent')));
- for(const i of missing){saved.columns[keys[i]]=Math.max(measure(headers[i]),...rows.map(row=>measure(row.cells[i+1])));changed=true;}
+ // A saved width from an earlier filter can be too wide or too narrow for the
+ // current amounts. Fit the visible debit, credit and balance values exactly.
+ const widths=keys.map((key,i)=>{
+  const width=Math.max(measure(headers[i]),...rows.map(row=>measure(row.cells[i+1])));
+  if(saved.columns[key]!==width){saved.columns[key]=width;changed=true}
+  return width;
+ });
  if(!saved.limit){if(!context)context=document.createElement('canvas').getContext('2d');if(context)context.font='12px Arial';saved.limit=Math.max(160,Math.min((context?context.measureText('0').width:6.67)*46,document.documentElement.clientWidth*.38));changed=true;}
  accountWidth=Math.ceil(Math.min(accountWidth,saved.limit));
- const columns=[accountWidth,...keys.map(key=>saved.columns[key])],group=document.createElement('colgroup');
+ const columns=[accountWidth,...widths],group=document.createElement('colgroup');
  group.innerHTML=columns.map(width=>'<col style="width:'+width+'px">').join('');table.prepend(group);
  const tableWidth=columns.reduce((sum,width)=>sum+width,0);
  table.style.setProperty('--trial-table-width',tableWidth+'px');table.classList.add('trial-fitted');
- panel.closest('dialog')?.style.setProperty('--trial-dialog-width',Math.max(390,tableWidth+2)+'px');
+ // The auto-layout table can grow beyond its column hints. Size the window to
+ // the actual rendered content before clipping at the viewport edge.
+ const dialog=panel.closest('dialog');
+ dialog?.style.setProperty('--trial-dialog-width',Math.max(390,table.scrollWidth+2)+'px');
+ if(dialog?.style.left)dialog.style.left=Math.max(8,Math.min(parseFloat(dialog.style.left),innerWidth-dialog.offsetWidth-8))+'px';
  if(changed)try{localStorage.setItem(monthlyTrialPreferenceKey()+':widths',JSON.stringify(saved))}catch{}
 }
 
@@ -314,8 +323,11 @@ function openMonthlyTrialBalance(panel,scope){
   }
  }
  header.querySelector('[data-refresh]').onclick=()=>load(true);
+ const confirmed=()=>{if(dialog.open)void load(true,false)};
+ window.addEventListener('journal-confirmed143523',confirmed);
  dialog.addEventListener('close',()=>{if(dialog.querySelector('.summary-period14331'))calendar.close();if(reportBooks.scope()==='comparison')renderReports79()},{once:true});
- void load(false);
+ dialog.addEventListener('close',()=>window.removeEventListener('journal-confirmed143523',confirmed),{once:true});
+ void load(true,false);
 }
 
 /* Desktop accounting shortcuts. Queries start only after the user chooses a tool. */
@@ -330,6 +342,25 @@ window.RailTools379=(()=>{
   let started=false;
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
+ }
+ let front=1250;
+ function float(box,handle,dragSelector){
+  const raise=()=>{box.style.zIndex=String(++front)};
+  box.addEventListener('pointerdown',raise);raise();
+  handle?.addEventListener('pointerdown',event=>{
+   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"]'))return;
+   event.preventDefault();
+   const rect=box.getBoundingClientRect(),startX=event.clientX,startY=event.clientY;
+   handle.setPointerCapture(event.pointerId);
+   const move=e=>{
+    const left=Math.max(8,Math.min(innerWidth-80,rect.left+e.clientX-startX));
+    const top=Math.max(8,Math.min(innerHeight-50,rect.top+e.clientY-startY));
+    box.style.setProperty('left',left+'px');box.style.setProperty('top',top+'px');
+    box.style.setProperty('right','auto');box.style.setProperty('bottom','auto');box.style.margin='0';
+   };
+   const end=()=>{handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',end)};
+   handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',end);
+  });
  }
  function localRows(a){
   const win=yearWindow14333.state();
@@ -549,31 +580,31 @@ window.RailTools379=(()=>{
   refresh.onclick=()=>read(true);void read(true);
  }
  function install(root,session){
-  let active;
-  function close(){if(active){active.request?.abort();active.dialog.close();active.dialog.remove();active=null;}window.hrCalendar14306?.closeRail?.();}
+  const open=new Map();
+  function close(){for(const state of open.values()){state.request?.abort();state.dialog.close();state.dialog.remove();}open.clear();window.hrCalendar14306?.closeRail?.();}
   for(const button of root.querySelectorAll('[data-rail-tool]'))button.onclick=()=>{
    const id=session(),client=ojmDb,kind=button.dataset.railTool;
    if(!id||window.workspaceRequest138?.target)return;
-   close();
+   if(open.get(kind)?.dialog.open){open.get(kind).dialog.focus();return;}
    if(kind==='calendar'){void hrCalendar14306.openRail();return;}
    const target={ledger:'report-open-gl','trial-months':'report-tb',differences:'report-reconciliation'}[kind];
    if(!target||!canAccessAppTarget(target))return showCenterStatus('Access to this report is required.',true);
-   const box=document.createElement('dialog'),name=button.getAttribute('aria-label'),state={dialog:box};active=state;
+   const box=document.createElement('dialog'),name=button.getAttribute('aria-label'),state={dialog:box};open.set(kind,state);
    box.className='watch-dialog';box.setAttribute('aria-label',name);box.innerHTML='<header><h2>'+esc(name)+'</h2><button class="close" aria-label="Close" type="button">×</button></header><div class="watch-body"></div>';
    if(kind==='trial-months'){
     box.className='monthly-trial-dialog';
     document.body.append(box);
    }else root.append(box);
-   box.showModal();box.querySelector('.close').onclick=()=>box.close();outside(box,()=>box.close());
-   box.addEventListener('close',()=>{state.request?.abort();box.remove();if(active===state){active=null;button.focus();}},{once:true});
-   const scope={begin(){state.request?.abort();return state.request=new AbortController();},current(q){return active===state&&q===state.request&&box.open&&id===session()&&client===ojmDb&&!window.workspaceRequest138?.target;},
+   box.show();float(box,box.querySelector('header'));box.querySelector('.close').onclick=()=>box.close();
+   box.addEventListener('close',()=>{state.request?.abort();box.remove();if(open.get(kind)===state){open.delete(kind);button.focus();}},{once:true});
+   const scope={begin(){state.request?.abort();return state.request=new AbortController();},current(q){return open.get(kind)===state&&q===state.request&&box.open&&id===session()&&client===ojmDb&&!window.workspaceRequest138?.target;},
     async rpc(name,args,q){const result=await client.schema('public').rpc(name,args).abortSignal(q.signal);if(result.error)throw result.error;return result.data;}};
    const show={ledger,differences,'trial-months':openMonthlyTrialBalance}[kind];
    show(box.querySelector('.watch-body'),scope);
   };
   return close;
  }
- return {install,outside};
+ return {install,outside,float};
 })();
 
 // Created only when the bank tab is opened. The lookup does not read or write the books.
@@ -759,6 +790,7 @@ window.AccountWatch378=(()=>{
   let active=null;
   function close(){if(active){active.controller?.abort();active.bank?.cancel();if(active.dialog.open)active.dialog.close();active.dialog.remove();active=null;}}
   function open(rates,trigger){
+   if(active?.dialog.open){active.dialog.focus();return;}
    close();const owner=session(),db=ojmDb;
    if(!owner||window.workspaceRequest138?.target)return;
    const dialog=document.createElement('dialog'),state={dialog,controller:null};active=state;
@@ -844,7 +876,7 @@ window.AccountWatch378=(()=>{
     body.querySelector('[data-save]').onclick=()=>{if(valid()&&persist({[group]:[...body.querySelectorAll(':checked')].map(n=>n.value)}))show();};
     body.querySelector('[data-cancel]').onclick=()=>{toolbar.hidden=false;body.replaceChildren(previous);};search.focus();
    }
-   root.append(dialog);dialog.showModal();RailTools379.outside(dialog,close);
+   root.append(dialog);dialog.show();RailTools379.float(dialog,dialog.querySelector('header'));
    dialog.onclose=()=>{if(active===state)close();if(trigger.isConnected)trigger.focus();};
    dialog.querySelector('.close').onclick=close;
    dialog.querySelector('[data-refresh]').onclick=show;dialog.querySelector('[data-edit]').onclick=edit;
@@ -896,7 +928,7 @@ window.AccountWatch378=(()=>{
     .service-actions :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:5px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;color:#194c38;font:700 12px Arial;text-decoration:none}
     .service-actions a{background:#194c38;color:white;border-color:#194c38}.service-actions a:focus-visible{outline:2px solid #c49342;outline-offset:2px}
     .storage-caveat{font-size:11px;color:#705013;margin:5px 0}.summary{max-height:70dvh;overflow-y:auto}
-    dialog{position:fixed;inset:max(8px,calc(100dvh - 648px)) 58px auto auto;margin:0;width:min(438px,calc(100vw - 76px));
+    dialog{position:fixed;inset:max(8px,calc(100dvh - 648px)) 58px auto auto;margin:0;width:min(438px,calc(100vw - 76px));z-index:1250;
       max-height:min(640px,calc(100dvh - 16px));overflow:hidden;border:1px solid #adbcae;border-radius:8px;padding:0;
       background:#fffdf7;color:var(--ink);box-shadow:0 6px 25px #102a222c;font:13px/1.35 Arial,sans-serif}
     dialog[open]{display:flex;flex-direction:column}
@@ -931,6 +963,7 @@ window.AccountWatch378=(()=>{
     .watch-tools button{width:var(--rail-button);height:var(--rail-button);padding:0;border:0;border-radius:7px;background:var(--pine);color:white;font-weight:bold;font-size:12px}
     .watch-tools svg{width:21px;height:21px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7}
     dialog.watch-dialog{inset:12px 58px auto auto;width:min(740px,calc(100vw - 84px));max-height:calc(100dvh - 24px);padding:16px;gap:12px}
+    dialog.watch-dialog>header,.summary .heading{cursor:grab}dialog.watch-dialog>header:active,.summary .heading:active{cursor:grabbing}
     .watch-dialog header,.watch-toolbar,.watch-dialog footer{display:flex;align-items:center;gap:8px}
     .watch-dialog header{justify-content:space-between}.watch-toolbar{justify-content:flex-end;flex-wrap:wrap}.watch-toolbar label{margin-right:auto}
     .watch-toolbar button,.watch-dialog footer button,.watch-dialog select,.watch-dialog input[type=search]{border:1px solid #aec1b3;border-radius:5px;padding:5px 9px;min-height:32px;background:#fff}
@@ -1222,7 +1255,7 @@ window.AccountWatch378=(()=>{
     const button=event.target.closest('button');
     if (button?.closest('.rail')) {
       selected=button.dataset.id || '';openedFrom=button.matches('.db')?'db':selected;stepFocus=null;
-      if (!dialog.open) {dialog.showModal();paint();revealSteps();}return;
+      if (!dialog.open) {dialog.show();paint();revealSteps();}return;
     }
     if (!dialog.open || !dialog.contains(event.target)) return;
     if (button?.matches('.close')) {dialog.close();return;}
@@ -1240,9 +1273,9 @@ window.AccountWatch378=(()=>{
   window.supabaseHealth461.setOpen(()=>{
     if(!owner || session()!==owner)return false;
     selected='';openedFrom='db';stepFocus=null;
-    if(!dialog.open)dialog.showModal();paint();revealSteps();return true;
+    if(!dialog.open)dialog.show();paint();revealSteps();return true;
   });
-  RailTools379.outside(dialog,()=>dialog.close());
+  RailTools379.float(dialog,$('.heading'));
   dialog.addEventListener('close',()=>{
     if (!host.isConnected || session()!==owner) return;
     const target=openedFrom==='db'?$('.db'):[...root.querySelectorAll('.lane')].find(lane=>lane.dataset.id===openedFrom);
