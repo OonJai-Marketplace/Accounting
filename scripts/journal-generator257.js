@@ -194,6 +194,9 @@ function completePart(input){
  const cashNeeds=new Map();
  function carry(l){
   const b=balances[l.a.id];
+  if(fund(l.a)&&l.credit>0&&b&&Number.isFinite(b.quantity)&&b.quantity<l.credit-.005){
+   error('Row '+(l.index+1)+': '+l.a.code+' — '+l.a.name+' has '+displayRate(b.quantity)+' '+l.c+' recorded on this date, less than the '+displayRate(l.credit)+' '+l.c+' payment. Review the dated deposits and payments; no book rate can be derived from an insufficient balance.',l.index,false,'credit');return null;
+  }
   if(l.specified>0)return l.specified;
   if(fund(l.a)&&b?.rate>0)return b.rate;
   if(b?.rate>0&&l.debit>0&&b.quantity<0&&l.debit<=-b.quantity+.005&&
@@ -715,24 +718,6 @@ function definitions(){
  return [{id:'blank',name:'Enter manually — detect template',lines:[{},{}]},...saved];
 }
 function templateRows(t){return (t.lines||[]).map(l=>{const a=l.code?chart().find(a=>String(a.code)===String(l.code)&&G.currency(a)===l.currency):l.accountId?chart().find(a=>a.id===l.accountId):typeof resolveTemplateAccount14397==='function'?resolveTemplateAccount14397(l):null;return {...blank(),account_id:a?.id||'',line_memo:l.memo||'',role:l.role,stage:l.stage,receiptLeg:l.receiptLeg,...(l.calculated?{generated:'output',autoMemo:true}:{}),expectedCurrency:l.currency,expectedSide:l.side,missing:!a&&(l.accountId||l.account||l.code)?String(l.account||l.code||l.accountId):''};});}
-function formatMemoAmounts(text){
- if(!/\d{4}/.test(text))return text;
- const locale=typeof appNumberLocale==='function'?appNumberLocale():'en-US';
- const group=locale==='de-DE'?'.':locale==='fr-FR'?'\u202f':',',decimal=locale==='en-US'?'.':',';
- const codes=new Set(AccountingStore.accounts.map(a=>String(a.code)));
- // Keep links, identifiers, dates and existing punctuation intact. Group the original digits without rounding.
- return text.replace(/https?:\/\/[^\s]+|[\w.,:/#+-]+/gi,(token,index)=>{
-  const match=/^((?:USD|LAK|THB)?)([+-]?)(\d{4,})([.,]\d+)?((?:USD|LAK|THB)?)([.,:]?)$/i.exec(token);
-  if(!match)return token;
-  const [,prefix,sign,whole,fraction='',suffix,punctuation]=match;
-  if(whole[0]==='0'||fraction&&fraction[0]!==decimal)return token;
-  const before=text.slice(0,index),after=text.slice(index+token.length);
-  if(/\b(?:account|acct|code|ref(?:erence)?|id|invoice|receipt|voucher|phone|tel|no\.?|number)\s*[:#-]?\s*$/i.test(before))return token;
-  const money=prefix||suffix||/(?:\b(?:LAK|USD|THB|kip|baht)|[₭$฿])\s*$/i.test(before)||/^\s*(?:\b(?:LAK|USD|THB|kip|baht)\b|[₭$฿])/i.test(after);
-  if(!money&&!fraction&&(/^(19|20)\d{2}$/.test(whole)||codes.has(whole)))return token;
-  return prefix+sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,group)+fraction+suffix+punctuation;
- });
-}
 function entrySource(){
  const snap=typeof snapshotJournal69==='function'?snapshotJournal69():null;
  const memo=$('jeGeneralMemo')?.value||'',date=$('jeTransDate')?.value||'';
@@ -975,7 +960,11 @@ async function suggestBook292(line){
  const previous=bookRequests292.get(line);
  if(previous?.pending&&previous.settling===settling&&previous.date===date&&previous.account===account.id)return;
  const request={pending:true,settling,date,account:account.id};bookRequests292.set(line,request);
- const book=await AccountRates143186.bookRateFor(account,date,JournalModule.editingEntryId||null,settling).catch(()=>null);
+ const exclude=JournalModule.editingEntryId||null;
+ const book=await AccountRates143186.bookRateFor(account,date,exclude,settling).catch(()=>null);
+ const snapshot=!book&&G.fund(account)?await AccountRates143186.snapshot(date,exclude).catch(()=>null):null;
+ const recorded=snapshot?.accounts?.find(r=>String(r.account_id)===String(account.id));
+ const blocked=!book&&G.fund(account)&&(recorded?['negative_asset_balance','no_balance'].includes(recorded.rate_status):AccountRates143186.local(account,date,exclude)?.quantity<=0);
  const apply=()=>{
   if(bookRequests292.get(line)!==request||actor!==who()||date!==state.date||account.id!==line.account_id||!dialog?.open||!state.rows.includes(line)||line.book_rate_lak&&!line.autoBook)return;
   request.pending=false;
@@ -983,7 +972,7 @@ async function suggestBook292(line){
   if(input){
    bindAppRateInput(input,book||'');
    if(!book&&(settling||G.fund(account)&&line.expectedSide==='credit')){
-    input.placeholder='Enter BR';input.title='No recorded book rate for '+account.name+' on '+formatAppDate(date)+'. Enter the documented rate.';
+    input.placeholder=blocked?'Check funds':'Enter BR';input.title=blocked?'No positive recorded '+G.currency(account)+' balance for '+account.name+' on '+formatAppDate(date)+'. Review the dated funding and payments.':'No recorded book rate for '+account.name+' on '+formatAppDate(date)+'. Enter the documented rate.';
    }
   }
   if((line.book_rate_lak||'')===(book||''))return;
@@ -1114,6 +1103,7 @@ function showCheckedBooks(values){
   bookRequests292.delete(line);
   line.book_rate_lak=balance.rate||'';line.autoBook=true;
   bindAppRateInput(input,line.book_rate_lak);
+  if(G.fund(chart().find(a=>a.id===line.account_id))&&Number.isFinite(balance.quantity)&&balance.quantity<=0){input.placeholder='Check funds';input.title='No positive recorded fund balance on '+formatAppDate(state.date)+'. Review the dated funding and payments.';}
  }
  persist();
 }
@@ -1276,15 +1266,6 @@ function open(){
  dialog.querySelector('[data-add]').onclick=()=>{state.rows.push(blank());invalidate();renderRows();};dialog.querySelector('[data-generate]').onclick=()=>void calculate();dialog.querySelector('[data-use]').onclick=()=>void useEntry();dialog.showModal();suggestSourceBooks();if(state.template==='blank'&&state.memo)relatedTemplates(suggestions());
 }
 function ready(){
- const memoFields='#jeGeneralMemo,#jeLinesBody .je-line-memo,#simpleRows1430 [data-simple="memo"],#journalGenerator258 [data-memo],#journalGenerator258 [data-field="line_memo"]';
- const edited=new WeakSet();
- document.addEventListener('input',e=>{if(e.target.matches?.(memoFields))edited.add(e.target);},true);
- document.addEventListener('change',e=>{
-  const field=e.target;
-  if(!edited.delete(field))return;
-  const formatted=formatMemoAmounts(field.value);
-  if(formatted!==field.value){field.value=formatted;field.dispatchEvent(new Event('input',{bubbles:true}));edited.delete(field);}
- },true);
  const button=document.createElement('button');button.type='button';button.id='generateJournal258';button.className='je-btn je-btn-secondary';button.textContent='Generate';button.onclick=open;$('addEntryRow14271')?.after(button);
  const style=document.createElement('style');style.textContent='#journalGenerator258{position:fixed;inset:0;margin:auto;transform:none;max-width:calc(100vw - 24px);width:min(1280px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;overflow:hidden;border:1px solid #b9cfc2;border-radius:8px;padding:0;background:#fff;color:#18392e}#journalGenerator258:not([open]){display:none!important}#journalGenerator258 .generator-template268{position:relative;flex:1 1 17rem;max-width:min(100%,var(--template-width,40ch))}#journalGenerator258 [data-template-options]{position:absolute;top:100%;left:0;right:0;max-height:260px;overflow:auto;z-index:3;background:#fffdf7;border:1px solid #98b3a2;box-shadow:0 6px 18px #0002}#journalGenerator258 [data-template-options][hidden]{display:none}#journalGenerator258 [data-template-options] button{display:block;width:100%;text-align:left;padding:9px;border:0;background:transparent;color:inherit;cursor:pointer;font-size:13px}#journalGenerator258 [data-template-options] button:hover,#journalGenerator258 [data-template-options] button:focus{background:#e4f1e7}#journalGenerator258 [data-matches]{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}#journalGenerator258::backdrop{background:#0006}#journalGenerator258 header,#journalGenerator258 footer{display:flex;align-items:center;gap:8px;justify-content:space-between}#journalGenerator258 h3{margin:0 0 12px}#journalGenerator258 footer{justify-content:flex-end;flex-wrap:wrap;margin-top:14px}#journalGenerator258 .je-btn{height:32px;min-height:32px}#journalGenerator258 .generator-meta258{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px 12px}#journalGenerator258 label{display:flex;flex-direction:column;gap:5px;font-size:13px;min-width:0}#journalGenerator258 .generator-wide258{flex:0 0 100%}#journalGenerator258 input,#journalGenerator258 select,#journalGenerator258 textarea{box-sizing:border-box;width:100%;color:inherit;background:#fff}#journalGenerator258 .generator-rates258{display:contents}#journalGenerator258 .generator-date258{width:8.8rem}#journalGenerator258 .generator-rates258 input{width:calc(11ch + 18px)}#journalGenerator258 p{font-size:13px;line-height:1.4}#journalGenerator258 .generator-table258{overflow:auto}#journalGenerator258 table{border-collapse:collapse;min-width:1070px;width:100%;font-size:12px}#journalGenerator258 th,#journalGenerator258 td{padding:6px;border-bottom:1px solid #d6e1da;text-align:left}#journalGenerator258 th{background:#eff5f1}#journalGenerator258 th:nth-child(2){width:29%}#journalGenerator258 th:nth-child(3){width:20%}#journalGenerator258 td input{border:0;background:transparent;padding:6px;min-width:92px}#journalGenerator258 td:nth-child(n+5) input{text-align:right}#journalGenerator258 td .account-search1428{border:0!important;background:transparent!important;box-shadow:none!important}#journalGenerator258 td select{border:0;background:transparent;min-width:250px}#journalGenerator258 [data-status]{white-space:pre-wrap;color:#235d44}#journalGenerator258 [data-status].has-error258{color:#9f2e24}@media(max-width:650px){#journalGenerator258 .generator-content258{padding:12px}#journalGenerator258 .generator-template268{flex-basis:100%}}';document.head.append(style);
  const context=()=>{button.hidden=!!window.personalJournal1437?.active;const locked=$('loginGate')&&!$('loginGate').classList.contains('is-authenticated');if(dialog&&(owner!==who()||locked||window.personalJournal1437?.active)){close();state=null;verified='';}};

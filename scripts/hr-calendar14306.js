@@ -211,7 +211,7 @@ async function workSchedule(){const actor=liveProfile?.id;if(!await load()||acto
 let railCalendar=null;
 async function openRail(){
  if(!admin()||window.workspaceRequest138?.target||!canAccessAppTarget('hr-calendar'))return;
- if(railCalendar?.open)return;
+ if(railCalendar?.open){window.RailTools379?.raise(railCalendar);railCalendar.focus();return;}
  const actor=liveProfile.id,client=ojmDb,box=document.createElement('dialog');
  railCalendar=box;box.className='rail-calendar379';box.setAttribute('aria-label','Company calendar');
  box.innerHTML='<div data-calendar-content><p role="status">Loading calendar…</p><button class="je-btn je-btn-secondary" data-cal-close type="button" aria-label="Close" title="Close">×</button></div>';

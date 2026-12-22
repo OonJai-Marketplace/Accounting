@@ -257,10 +257,10 @@ function fitMonthlyTrialColumns(panel,months,basis,saved){
  group.innerHTML=columns.map(width=>'<col style="width:'+width+'px">').join('');table.prepend(group);
  const tableWidth=columns.reduce((sum,width)=>sum+width,0);
  table.style.setProperty('--trial-table-width',tableWidth+'px');table.classList.add('trial-fitted');
- // The auto-layout table can grow beyond its column hints. Size the window to
- // the actual rendered content before clipping at the viewport edge.
+ // The fitted table uses these exact widths, including the widest displayed
+ // debit, credit and balance in each month. The viewport caps only the window.
  const dialog=panel.closest('dialog');
- dialog?.style.setProperty('--trial-dialog-width',Math.max(390,table.scrollWidth+2)+'px');
+ dialog?.style.setProperty('--trial-dialog-width',Math.max(390,tableWidth+2)+'px');
  if(dialog?.style.left)dialog.style.left=Math.max(8,Math.min(parseFloat(dialog.style.left),innerWidth-dialog.offsetWidth-8))+'px';
  if(changed)try{localStorage.setItem(monthlyTrialPreferenceKey()+':widths',JSON.stringify(saved))}catch{}
 }
@@ -343,12 +343,21 @@ window.RailTools379=(()=>{
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
  }
- let front=1250;
+ let front=1800;
+ function raise(box){
+  const level=++front;
+  box.style.zIndex=String(level);
+  // The FX and status dialogs live inside the dock's shadow tree. Raise that
+  // stacking context too, so they can sit above page-level rail dialogs.
+  if(box.getRootNode() instanceof ShadowRoot){
+   document.getElementById('workspaceTools108')?.style.setProperty('z-index',String(level),'important');
+  }
+ }
  function float(box,handle,dragSelector){
-  const raise=()=>{box.style.zIndex=String(++front)};
-  box.addEventListener('pointerdown',raise);raise();
+  box.addEventListener('pointerdown',()=>raise(box));raise(box);
+  box.addEventListener('cancel',event=>event.preventDefault());
   handle?.addEventListener('pointerdown',event=>{
-   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"]'))return;
+   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"],[role="searchbox"],[contenteditable]'))return;
    event.preventDefault();
    const rect=box.getBoundingClientRect(),startX=event.clientX,startY=event.clientY;
    handle.setPointerCapture(event.pointerId);
@@ -585,7 +594,7 @@ window.RailTools379=(()=>{
   for(const button of root.querySelectorAll('[data-rail-tool]'))button.onclick=()=>{
    const id=session(),client=ojmDb,kind=button.dataset.railTool;
    if(!id||window.workspaceRequest138?.target)return;
-   if(open.get(kind)?.dialog.open){open.get(kind).dialog.focus();return;}
+   if(open.get(kind)?.dialog.open){raise(open.get(kind).dialog);open.get(kind).dialog.focus();return;}
    if(kind==='calendar'){void hrCalendar14306.openRail();return;}
    const target={ledger:'report-open-gl','trial-months':'report-tb',differences:'report-reconciliation'}[kind];
    if(!target||!canAccessAppTarget(target))return showCenterStatus('Access to this report is required.',true);
@@ -604,7 +613,7 @@ window.RailTools379=(()=>{
   };
   return close;
  }
- return {install,outside,float};
+ return {install,outside,float,raise};
 })();
 
 // Created only when the bank tab is opened. The lookup does not read or write the books.
@@ -790,7 +799,7 @@ window.AccountWatch378=(()=>{
   let active=null;
   function close(){if(active){active.controller?.abort();active.bank?.cancel();if(active.dialog.open)active.dialog.close();active.dialog.remove();active=null;}}
   function open(rates,trigger){
-   if(active?.dialog.open){active.dialog.focus();return;}
+   if(active?.dialog.open){RailTools379.raise(active.dialog);active.dialog.focus();return;}
    close();const owner=session(),db=ojmDb;
    if(!owner||window.workspaceRequest138?.target)return;
    const dialog=document.createElement('dialog'),state={dialog,controller:null};active=state;
@@ -992,7 +1001,7 @@ window.AccountWatch378=(()=>{
     .watch-dialog header>.close{flex:none}
     .watch-dialog header>button:not(.close),.ledger-tabs379 button{min-height:32px;padding:4px 9px;border:1px solid #aec1b3;border-radius:5px;background:#fff}
     .ledger-search379{position:relative;flex:1 1 125px;min-width:0}
-    .ledger-search379 [role=searchbox]{display:block;width:100%;height:32px;padding:6px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;white-space:nowrap;overflow:hidden}
+    .ledger-search379 [role=searchbox]{display:block;width:100%;height:32px;padding:6px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;white-space:nowrap;overflow:hidden;cursor:text}
     .ledger-search379 [role=searchbox]:empty::before{content:attr(data-placeholder);color:#587065;pointer-events:none}
     .ledger-search379 .ledger-matches379{position:absolute;z-index:2;top:100%;left:0;min-width:100%;width:max-content;max-width:min(310px,65vw);background:white;box-shadow:0 3px 8px #193e3226}
     .watch-dialog:has(.ledger-search379){min-height:min(300px,65dvh)}
@@ -1255,7 +1264,7 @@ window.AccountWatch378=(()=>{
     const button=event.target.closest('button');
     if (button?.closest('.rail')) {
       selected=button.dataset.id || '';openedFrom=button.matches('.db')?'db':selected;stepFocus=null;
-      if (!dialog.open) {dialog.show();paint();revealSteps();}return;
+      if (!dialog.open) {dialog.show();paint();revealSteps();}else RailTools379.raise(dialog);return;
     }
     if (!dialog.open || !dialog.contains(event.target)) return;
     if (button?.matches('.close')) {dialog.close();return;}
@@ -1273,7 +1282,7 @@ window.AccountWatch378=(()=>{
   window.supabaseHealth461.setOpen(()=>{
     if(!owner || session()!==owner)return false;
     selected='';openedFrom='db';stepFocus=null;
-    if(!dialog.open)dialog.show();paint();revealSteps();return true;
+    if(!dialog.open)dialog.show();else RailTools379.raise(dialog);paint();revealSteps();return true;
   });
   RailTools379.float(dialog,$('.heading'));
   dialog.addEventListener('close',()=>{

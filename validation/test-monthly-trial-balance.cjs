@@ -29,7 +29,14 @@ const fixture=require('./phase0-browser-fixture.cjs');
   await button.click();
   const table=dialog.getByRole('table'),period=dialog.getByRole('button',{name:/^Period/});
   await table.waitFor();
-  assert.equal(await table.evaluate(n=>getComputedStyle(n).tableLayout),'auto','Saved widths must allow wider values on an unfiltered opening');
+  assert.equal(await table.evaluate(n=>getComputedStyle(n).tableLayout),'fixed','Measured debit, credit and balance widths must control the table');
+  assert(await table.evaluate(n=>{
+   const widths=[...n.querySelectorAll('col')].map(c=>c.getBoundingClientRect().width);
+   return widths.length===4&&[1,2,3].every(i=>{
+    const cells=[...n.querySelectorAll('tbody tr,tfoot tr')].filter(r=>r.querySelector('th[scope=row]')).map(r=>r.cells[i]);
+    return cells.every(cell=>cell.scrollWidth<=cell.clientWidth+1)&&widths[i]<widths[0];
+   });
+  }),'Each numeric column fits its longest value without inheriting the account width');
   assert(await dialog.evaluate(box=>box.querySelector('.monthly-trial-table').scrollWidth<=box.clientWidth+2),'One month of balances should fit the floating window');
   await page.mouse.click(3,3);assert(await dialog.isVisible(),'Working elsewhere must leave Account Balances open');
   const liveDate=await page.evaluate(()=>appLocalDate());

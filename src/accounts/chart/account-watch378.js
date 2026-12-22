@@ -53,7 +53,7 @@ window.AccountWatch378=(()=>{
   let active=null;
   function close(){if(active){active.controller?.abort();active.bank?.cancel();if(active.dialog.open)active.dialog.close();active.dialog.remove();active=null;}}
   function open(rates,trigger){
-   if(active?.dialog.open){active.dialog.focus();return;}
+   if(active?.dialog.open){RailTools379.raise(active.dialog);active.dialog.focus();return;}
    close();const owner=session(),db=ojmDb;
    if(!owner||window.workspaceRequest138?.target)return;
    const dialog=document.createElement('dialog'),state={dialog,controller:null};active=state;

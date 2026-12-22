@@ -257,10 +257,10 @@ function fitMonthlyTrialColumns(panel,months,basis,saved){
  group.innerHTML=columns.map(width=>'<col style="width:'+width+'px">').join('');table.prepend(group);
  const tableWidth=columns.reduce((sum,width)=>sum+width,0);
  table.style.setProperty('--trial-table-width',tableWidth+'px');table.classList.add('trial-fitted');
- // The auto-layout table can grow beyond its column hints. Size the window to
- // the actual rendered content before clipping at the viewport edge.
+ // The fitted table uses these exact widths, including the widest displayed
+ // debit, credit and balance in each month. The viewport caps only the window.
  const dialog=panel.closest('dialog');
- dialog?.style.setProperty('--trial-dialog-width',Math.max(390,table.scrollWidth+2)+'px');
+ dialog?.style.setProperty('--trial-dialog-width',Math.max(390,tableWidth+2)+'px');
  if(dialog?.style.left)dialog.style.left=Math.max(8,Math.min(parseFloat(dialog.style.left),innerWidth-dialog.offsetWidth-8))+'px';
  if(changed)try{localStorage.setItem(monthlyTrialPreferenceKey()+':widths',JSON.stringify(saved))}catch{}
 }

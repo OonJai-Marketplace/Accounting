@@ -11,12 +11,21 @@ window.RailTools379=(()=>{
   box.addEventListener('pointerdown',e=>{started=beyond(e);});
   box.addEventListener('click',e=>{if(started&&beyond(e))close();started=false;});
  }
- let front=1250;
+ let front=1800;
+ function raise(box){
+  const level=++front;
+  box.style.zIndex=String(level);
+  // The FX and status dialogs live inside the dock's shadow tree. Raise that
+  // stacking context too, so they can sit above page-level rail dialogs.
+  if(box.getRootNode() instanceof ShadowRoot){
+   document.getElementById('workspaceTools108')?.style.setProperty('z-index',String(level),'important');
+  }
+ }
  function float(box,handle,dragSelector){
-  const raise=()=>{box.style.zIndex=String(++front)};
-  box.addEventListener('pointerdown',raise);raise();
+  box.addEventListener('pointerdown',()=>raise(box));raise(box);
+  box.addEventListener('cancel',event=>event.preventDefault());
   handle?.addEventListener('pointerdown',event=>{
-   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"]'))return;
+   if(event.button!==0||dragSelector&&!event.target.closest(dragSelector)||event.target.closest('button,input,select,details,a,[role="button"],[role="searchbox"],[contenteditable]'))return;
    event.preventDefault();
    const rect=box.getBoundingClientRect(),startX=event.clientX,startY=event.clientY;
    handle.setPointerCapture(event.pointerId);
@@ -253,7 +262,7 @@ window.RailTools379=(()=>{
   for(const button of root.querySelectorAll('[data-rail-tool]'))button.onclick=()=>{
    const id=session(),client=ojmDb,kind=button.dataset.railTool;
    if(!id||window.workspaceRequest138?.target)return;
-   if(open.get(kind)?.dialog.open){open.get(kind).dialog.focus();return;}
+   if(open.get(kind)?.dialog.open){raise(open.get(kind).dialog);open.get(kind).dialog.focus();return;}
    if(kind==='calendar'){void hrCalendar14306.openRail();return;}
    const target={ledger:'report-open-gl','trial-months':'report-tb',differences:'report-reconciliation'}[kind];
    if(!target||!canAccessAppTarget(target))return showCenterStatus('Access to this report is required.',true);
@@ -272,5 +281,5 @@ window.RailTools379=(()=>{
   };
   return close;
  }
- return {install,outside,float};
+ return {install,outside,float,raise};
 })();

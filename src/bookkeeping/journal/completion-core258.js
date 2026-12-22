@@ -194,6 +194,9 @@ function completePart(input){
  const cashNeeds=new Map();
  function carry(l){
   const b=balances[l.a.id];
+  if(fund(l.a)&&l.credit>0&&b&&Number.isFinite(b.quantity)&&b.quantity<l.credit-.005){
+   error('Row '+(l.index+1)+': '+l.a.code+' — '+l.a.name+' has '+displayRate(b.quantity)+' '+l.c+' recorded on this date, less than the '+displayRate(l.credit)+' '+l.c+' payment. Review the dated deposits and payments; no book rate can be derived from an insufficient balance.',l.index,false,'credit');return null;
+  }
   if(l.specified>0)return l.specified;
   if(fund(l.a)&&b?.rate>0)return b.rate;
   if(b?.rate>0&&l.debit>0&&b.quantity<0&&l.debit<=-b.quantity+.005&&
