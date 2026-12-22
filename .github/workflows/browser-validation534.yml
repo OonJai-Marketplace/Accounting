@@ -17,17 +17,17 @@ jobs:
       - name: Build and verify exact assets
         run: |
           python tools/build-modules.py
-          python tools/build-modules.py --check
-          python tools/refresh-release-manifest.py --check
-          node validation/test-release-integrity143198.cjs
           git config user.name "Release validation"
           git config user.email "actions@users.noreply.github.com"
           git add scripts styles
           git commit -m "Build exact 143.534 browser assets"
+          python tools/build-modules.py --check
+          python tools/refresh-release-manifest.py --check
+          node validation/test-release-integrity143198.cjs
       - name: Focused regression tests
         run: |
           for t in online-delivery531 laptop-wake490 online-read531 startup-preparation267 login-refresh532 bookkeeping-delivery516 settings-online533 payroll-tax-settings; do
-            node validation/test-$t.cjs
+            node validation/test-$t.cjs || exit 1
           done
       - name: Chromium tests (synthetic accounts)
         run: |
