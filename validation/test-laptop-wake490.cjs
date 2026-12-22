@@ -38,7 +38,7 @@ async function checkPanel(){
  const dom=new JSDOM('<body><input id="period" value="2026-10"><input id="draft" value="unsaved edit"></body>',{url:'https://test.invalid',runScripts:'outside-only'});
  const w=dom.window,src=read('src/core/sync/offline14239.js');let scans=0;const measured=[];
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
- Object.assign(w,{actor:()=>'alice',dialog:null,state:()=>({online:false,deviceOnline:true}),canRefresh14338:()=>false,
+ Object.assign(w,{actor:()=>'alice',dialog:null,state:()=>({online:false,deviceOnline:true}),canRefresh14338:()=>false,onlineFirst:()=>true,
   idleSync14341:{bytes:String,feedback:()=>null,overview(options){measured.push(options.measureBytes);return {groups:[],pending:0,synced:0};}},
   dataSize143162:{actor:'',value:null},checkingStorage14335:false,storageCheck14335:'',
   checkForUpdates(){},checkStorage14335(){},recoverConnection(){},measureDeviceData(){scans++;}});
