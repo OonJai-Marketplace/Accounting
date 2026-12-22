@@ -17,6 +17,8 @@ async function loadBusinessSettingsFromSupabase({onlyIfChanged=false,canPresent}
 saveBusinessSettings = async function(event) {
   event?.preventDefault(); const form=document.getElementById('businessSettingsForm'); if(!form?.checkValidity()){form?.reportValidity();return}
   const owner=liveProfile?.id,db=ojmDb;if(!owner||!db)return false;
+  try{await requireOnlineSettings143533()}catch(e){if(liveProfile?.id===owner&&ojmDb===db)showAppNotification('Save Failed',e.message,true);return false}
+  if(liveProfile?.id!==owner||ojmDb!==db)return false;
   const v=collectBusinessSettings();
   const payload={id:true,legal_name:v.legalName,display_name:v.companyName,enterprise_no:v.enterpriseNo,tax_id:v.taxId,business_license:v.businessLicense,industry:v.industry,phone:v.phone,email:v.email,website:v.website,address_line:v.address1,city:v.city,postal_code:v.postalCode,country:v.country,timezone:v.timezone,updated_by:liveProfile.id,updated_at:new Date().toISOString()};
   const {error}=await db.from('business_settings').upsert(payload);if(liveProfile?.id!==owner||ojmDb!==db)return false; if(error){showAppNotification('Save Failed',error.message,true);return false}

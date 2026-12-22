@@ -1,12 +1,8 @@
 {
-  "version": "143.532",
+  "version": "143.533",
   "changes": [
-    "Sign in first and open desktop/tablet navigation before loading the selected workspace.",
-    "Load only the selected area and its shared dependencies, with the current and previous month as the default detailed journal and payroll window. Older periods remain available on request.",
-    "Prefer the database while connected; use validated downloaded period copies when offline or the connection fails.",
-    "Choose automatic or manual synchronization. Automatic delivery of pending saves uses increasing delays and stops after seven attempts; review conflicts or sync manually in Data Check.",
-    "Tablet pull-to-refresh refreshes the visible area rather than every workspace.",
-    "Protect sign-in and session refresh from a previous interrupted login, and wait for completed period downloads before treating balances as ready.",
-    "Keep journal history independent of unused budget and submitted-entry downloads, and recognize completed synchronization across browser tabs."
+    "Independent seven-attempt automatic delivery budgets for pending entered data, including HR/payroll, journal and staff entries, reports and documents. A paused group cannot block another.",
+    "Settings save/reset requires an online connection; shared accounting ID defaults are staged in the editor until confirmed with Save.",
+    "Data retrieval and manual synchronization do not use automatic delivery allowances."
   ]
 }

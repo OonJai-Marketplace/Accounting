@@ -805,3 +805,15 @@ Navigation, reload and reconnect cannot reset that cap; manual delivery remains
 available and completion of the pending episode resets it. Retain conflicts for
 review, use the exact saved request and existing server permission/version/receipt
 checks, and never create a new approval or scheduled posting on reconnect.
+
+2026-12-22 delivery refinement: automatic retry allowances apply solely to
+saved data awaiting database confirmation. Maintain independent seven-attempt
+budgets and backoff for journal, staff entries, finance, HR/payroll (shared
+dependency), documents, reports, vouchers, journal templates and approved
+recurring plans. One coordinator and one timer; one connection check per eligible
+batch. Never let a paused data group block a different group. Do not apply the
+retry cap to database retrieval or explicit manual delivery. Settings saves
+and resets require a verified online connection; shared accounting ID defaults
+stay in the editor until the user confirms Save. Keep existing device display
+preferences device-local, never queue them as shared database writes. Retain
+unsent data, conflict guards and existing phone delivery policy.

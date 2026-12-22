@@ -36,6 +36,13 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
   await page.waitForFunction(()=>Location69.view==='dashboard'&&startup14257.interactive);
   await context.setOffline(false);
   console.log('PASS offline cached navigation and reconnect');
+  await page.evaluate(()=>{switchTab('settings-system')});
+  await page.waitForFunction(()=>Location69.view==='settings-system'&&startup14257.interactive);
+  await context.setOffline(true);
+  const rejected=await page.evaluate(async()=>{const form=document.querySelector('[data-settings-group="system"]'),before=JSON.stringify(ApplicationSettings.system);const result=await saveSettingsGroup({currentTarget:form,preventDefault(){}});return {result,unchanged:JSON.stringify(ApplicationSettings.system)===before}});
+  assert.equal(rejected.result,false,'Offline settings must reject save');assert.equal(rejected.unchanged,true);
+  await context.setOffline(false);await page.evaluate(()=>requireOnlineSettings143533());
+  console.log('PASS settings writes require a live database connection');
   assert.deepEqual(errors,[],'Unexpected JavaScript errors');
   await context.close();
  }finally{release?.();await f.close()}

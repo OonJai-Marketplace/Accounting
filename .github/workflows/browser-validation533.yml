@@ -1,0 +1,41 @@
+name: Validate and assemble independent delivery 143.533
+on:
+  push:
+    branches: [test/browser-validation-143533]
+permissions:
+  contents: write
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Assemble and verify
+        run: |
+          python tools/build-modules.py
+          git add scripts styles
+          git config user.name "Oon Jai release builder"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -m "Build exact 143.533 browser assets"
+          python tools/build-modules.py --check
+          python tools/refresh-release-manifest.py --check
+          node validation/test-release-integrity143198.cjs
+          for t in online-delivery531 settings-online533 online-read531 startup-preparation267 login-refresh532 bookkeeping-delivery516 payroll-tax-settings; do node validation/test-$t.cjs; done
+      - name: Real browser regression
+        run: |
+          export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
+          node validation/test-browser-startup532.cjs
+          node validation/test-phase0-session-browser.cjs
+      - name: Record exact tested tree
+        run: |
+          git diff --exit-code
+          echo "ASSEMBLED_COMMIT=$(git rev-parse HEAD)"
+          echo "ASSEMBLED_TREE=$(git rev-parse HEAD^{tree})"
+          git push origin HEAD:refs/heads/test/browser-validation-143533

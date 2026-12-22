@@ -23,10 +23,18 @@ function collectSettingsForm(form) {
   return result;
 }
 
+async function requireOnlineSettings143533(){
+ const owner=liveProfile?.id,db=ojmDb;
+ if(!owner||!db||navigator.onLine===false)throw Error('Settings require a live database connection. Reconnect before saving.');
+ await window.offline14239?.confirmConnection(true);
+ if(owner!==liveProfile?.id||db!==ojmDb)throw Error('Account changed before saving settings.');
+}
+
 async function saveSettingsGroup(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const group = form.dataset.settingsGroup;
+  try{await requireOnlineSettings143533()}catch(e){showAppNotification('Settings Not Saved',e.message,true);return false}
   if (['payroll','tax'].includes(group)) {
     try { await payrollTaxSettings.save(group, collectSettingsForm(form));window.activity477?.changed('settings'); showAppNotification('Settings Saved', 'Payroll and tax settings are saved to the shared database.', false); return true; }
     catch (error) { showAppNotification('Settings Not Saved', error.message, true); return false; }
@@ -44,10 +52,17 @@ async function saveSettingsGroup(event) {
 
 async function resetSettingsGroup(group) {
   if(!Object.hasOwn(APP_SETTINGS_DEFAULTS,group))return;
+  try{await requireOnlineSettings143533()}catch(e){showAppNotification('Settings Not Reset',e.message,true);return false}
   if (['payroll','tax'].includes(group)) {
     try { await payrollTaxSettings.save(group, JSON.parse(JSON.stringify(APP_SETTINGS_DEFAULTS[group])));window.activity477?.changed('settings'); showAppNotification('Settings Reset', 'Shared settings restored to defaults.', false); }
     catch(error) { showAppNotification('Settings Not Reset',error.message,true); }
     return;
+  }
+  if(group==='accounting'){
+    const form=document.querySelector('.app-settings-form[data-settings-group=accounting]');
+    if(!form)return false;
+    for(const [name,value] of Object.entries(APP_SETTINGS_DEFAULTS.accounting)){const field=form.elements.namedItem(name);if(field){if(field.type==='checkbox')field.checked=Boolean(value);else field.value=value;}}
+    showAppNotification('Review Accounting Defaults','Defaults are in the editor only. Select Save to confirm the shared settings online.',false);return true;
   }
   const next={...ApplicationSettings,[group]:JSON.parse(JSON.stringify(APP_SETTINGS_DEFAULTS[group]))};
   try{localStorage.setItem(APP_SETTINGS_KEY,JSON.stringify(next))}catch(error){showAppNotification('Settings Not Reset',error.message,true);return}
