@@ -26,7 +26,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
   assert(!f.requests.some(r=>/journal_window14333|company_documents105/.test(r)),'payroll refresh may not reload journal or documents');
   console.log('PASS payroll refresh is scoped');
   await page.evaluate(()=>{switchTab('journal')});await page.waitForFunction(()=>Location69.view==='journal'&&startup14257.interactive);
-  await page.locator('#jeSearchInput').fill('Fixture search preserved');await page.evaluate(()=>saveLocation69());
+  await page.locator('#jeSearchInput').click();await page.locator('#jeSearchInput').pressSequentially('Fixture search preserved');await page.evaluate(()=>saveLocation69());
   f.requests.length=0;await page.reload();await page.waitForFunction(()=>window.startup14257?.interactive&&Location69.view==='journal');
   assert.equal(await page.evaluate(()=>liveProfile.id),me.id);
   assert.equal(await page.locator('#jeSearchInput').inputValue(),'Fixture search preserved');
