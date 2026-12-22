@@ -321,10 +321,18 @@ function collectSettingsForm(form) {
   return result;
 }
 
+async function requireOnlineSettings143533(){
+ const owner=liveProfile?.id,db=ojmDb;
+ if(!owner||!db||navigator.onLine===false)throw Error('Settings require a live database connection. Reconnect before saving.');
+ await window.offline14239?.confirmConnection(true);
+ if(owner!==liveProfile?.id||db!==ojmDb)throw Error('Account changed before saving settings.');
+}
+
 async function saveSettingsGroup(event) {
   event.preventDefault();
   const form = event.currentTarget;
   const group = form.dataset.settingsGroup;
+  try{await requireOnlineSettings143533()}catch(e){showAppNotification('Settings Not Saved',e.message,true);return false}
   if (['payroll','tax'].includes(group)) {
     try { await payrollTaxSettings.save(group, collectSettingsForm(form));window.activity477?.changed('settings'); showAppNotification('Settings Saved', 'Payroll and tax settings are saved to the shared database.', false); return true; }
     catch (error) { showAppNotification('Settings Not Saved', error.message, true); return false; }
@@ -342,10 +350,17 @@ async function saveSettingsGroup(event) {
 
 async function resetSettingsGroup(group) {
   if(!Object.hasOwn(APP_SETTINGS_DEFAULTS,group))return;
+  try{await requireOnlineSettings143533()}catch(e){showAppNotification('Settings Not Reset',e.message,true);return false}
   if (['payroll','tax'].includes(group)) {
     try { await payrollTaxSettings.save(group, JSON.parse(JSON.stringify(APP_SETTINGS_DEFAULTS[group])));window.activity477?.changed('settings'); showAppNotification('Settings Reset', 'Shared settings restored to defaults.', false); }
     catch(error) { showAppNotification('Settings Not Reset',error.message,true); }
     return;
+  }
+  if(group==='accounting'){
+    const form=document.querySelector('.app-settings-form[data-settings-group=accounting]');
+    if(!form)return false;
+    for(const [name,value] of Object.entries(APP_SETTINGS_DEFAULTS.accounting)){const field=form.elements.namedItem(name);if(field){if(field.type==='checkbox')field.checked=Boolean(value);else field.value=value;}}
+    showAppNotification('Review Accounting Defaults','Defaults are in the editor only. Select Save to confirm the shared settings online.',false);return true;
   }
   const next={...ApplicationSettings,[group]:JSON.parse(JSON.stringify(APP_SETTINGS_DEFAULTS[group]))};
   try{localStorage.setItem(APP_SETTINGS_KEY,JSON.stringify(next))}catch(error){showAppNotification('Settings Not Reset',error.message,true);return}
@@ -3352,6 +3367,8 @@ async function loadBusinessSettingsFromSupabase({onlyIfChanged=false,canPresent}
 saveBusinessSettings = async function(event) {
   event?.preventDefault(); const form=document.getElementById('businessSettingsForm'); if(!form?.checkValidity()){form?.reportValidity();return}
   const owner=liveProfile?.id,db=ojmDb;if(!owner||!db)return false;
+  try{await requireOnlineSettings143533()}catch(e){if(liveProfile?.id===owner&&ojmDb===db)showAppNotification('Save Failed',e.message,true);return false}
+  if(liveProfile?.id!==owner||ojmDb!==db)return false;
   const v=collectBusinessSettings();
   const payload={id:true,legal_name:v.legalName,display_name:v.companyName,enterprise_no:v.enterpriseNo,tax_id:v.taxId,business_license:v.businessLicense,industry:v.industry,phone:v.phone,email:v.email,website:v.website,address_line:v.address1,city:v.city,postal_code:v.postalCode,country:v.country,timezone:v.timezone,updated_by:liveProfile.id,updated_at:new Date().toISOString()};
   const {error}=await db.from('business_settings').upsert(payload);if(liveProfile?.id!==owner||ojmDb!==db)return false; if(error){showAppNotification('Save Failed',error.message,true);return false}
