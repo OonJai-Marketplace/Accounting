@@ -138,7 +138,7 @@ function feedback(){
  const completed=!!session?.finished&&!needsAttention(session)&&session.result==='Synchronization complete'&&!problem&&!state.pending&&!state.attention;
  const synced=completed&&!busy&&!dirty,when=completed?formatAppDate(session.finished,true):'';
  const auto=window.offline14239?.onlineFirst?.()&&window.bookkeepingDelivery516?.retryStatus?.();
- const message=preparation||problem||(busy?'Syncing…':!state.online?(state.deviceOnline?'Waiting for database · saved on this device':'Offline · saved on this device'):state.attention?'Saved work needs attention':state.pending?auto?.paused?'Some groups reached retry limit · Sync manually':state.pending+' waiting for database confirmation':synced?'Synced · '+when:completed?'Last synced · '+when:'Ready to sync');
+ const message=preparation||problem||(busy?'Syncing…':!state.online?(state.deviceOnline?'Waiting for database · saved on this device':'Offline · saved on this device'):state.attention?'Saved work needs attention':state.pending?auto?.paused?'Retry limit reached · Reconnect or Sync now':state.pending+' waiting for database confirmation':synced?'Synced · '+when:completed?'Last synced · '+when:'Ready to sync');
  return {busy,synced,completed,message,label:retry?'Retry download':busy?'Syncing…':synced?'Synced':completed?'Sync again':'Sync now',disabled:!!busy&&!retry||!window.offline14239?.canRefresh()||synced};
 }
 function paint(){
@@ -223,7 +223,7 @@ async function legacyResume(reason='event'){
 // connection probe per batch; settings writes and workspace reads never use it.
 const MAX_RETRIES=7,modern=()=>window.offline14239?.onlineFirst?.()===true;
 let autoFlight=null,autoTimer=null,autoContext=null,autoDue=0;
-const budgets=new Map(),storageFailed=new Set(),preferences=new Map();
+const budgets=new Map(),storageFailed=new Set(),preferences=new Map(),recoveryStates=new Map();
 const scopeKey=c=>'ojm-auto-delivery531:'+c.scope+':'+c.actor;
 const preferenceKey=c=>'ojm-auto-delivery530:'+c.scope+':'+c.actor+':enabled';
 const budgetKey=(c,g)=>scopeKey(c)+':'+g;
@@ -243,6 +243,22 @@ function setEnabled(value){const c=context();if(!valid(c))return;value=!!value;p
 const empty=()=>({attempts:0,next:0});
 function budget(c,g){const k=budgetKey(c,g);try{if(storageFailed.has(k))return budgets.get(k)||empty();const raw=JSON.parse(localStorage.getItem(k)||'null'),v={attempts:Math.max(0,Math.min(MAX_RETRIES,Number(raw?.attempts)||0)),next:Number(raw?.next)||0};budgets.set(k,v);return v;}catch{return budgets.get(k)||empty();}}
 function saveBudget(c,g,v){const k=budgetKey(c,g);budgets.set(k,v);try{if(v.attempts)localStorage.setItem(k,JSON.stringify(v));else localStorage.removeItem(k);storageFailed.delete(k);}catch{storageFailed.add(k);}window.offline14239?.changed?.();}
+// One durable observed-loss marker per account. Repeated failures do not create
+// extra allowances. Only a real successful database operation outside automated
+// delivery can confirm the restoration; no timer or polling checks for it.
+const recoveryKey=c=>scopeKey(c)+':recovery';
+function recoveryState(c){const k=recoveryKey(c);try{if(storageFailed.has(k))return recoveryStates.get(k)||'';const v=localStorage.getItem(k)||'';recoveryStates.set(k,v);return v;}catch{return recoveryStates.get(k)||'';}}
+function saveRecovery(c,value){const k=recoveryKey(c);recoveryStates.set(k,value);try{if(value)localStorage.setItem(k,value);else localStorage.removeItem(k);storageFailed.delete(k);}catch{storageFailed.add(k);}}
+function markDisconnected(){const c=context();if(modern()&&valid(c)&&recoveryState(c)!=='lost')saveRecovery(c,'lost');}
+function confirmedConnection(external=false){
+ const c=context();if(!modern()||!available(c)||recoveryState(c)!=='lost')return;
+ // A deliverer's own successful probe is not a new connection episode.
+ if(autoFlight&&!external)return;
+ saveRecovery(c,'confirmed');
+ if(!enabled(c))return;
+ if(autoFlight){autoFlight.recheck=true;return;}
+ void autoResume('recovered');
+}
 function clearAuto(){clearTimeout(autoTimer);autoTimer=null;autoContext=null;autoDue=0;}
 let activeGroups=new Map();
 async function collect(c){const list=[];for(const g of groups){if(!valid(c))return [];try{if(await g.pending())list.push(g);else if(budget(c,g.id).attempts)saveBudget(c,g.id,empty());}catch(e){/* A local queue read failure must not block other groups or reset its allowance. */console.warn('Cannot inspect pending '+g.label,e.message);}}if(valid(c))activeGroups.set(scopeKey(c),list.map(g=>g.id));return list;}
@@ -256,23 +272,29 @@ function arm(c,delay=8000){
 }
 function retrySoon(){
  if(!modern())return legacyRetrySoon();
- const c=context();if(!available(c)||!enabled(c))return;
+ const c=context();if(navigator.onLine===false)markDisconnected();if(!available(c)||!enabled(c))return;
  // New save may belong to an unrelated group with a fresh allowance.
  if(autoFlight){autoFlight.recheck=true;return;}arm(c);
 }
 async function autoResume(reason='event'){
- const c=context();if(!available(c)||!enabled(c)||document.hidden&&reason!=='retry'||window.idleSync14341?.running)return;
+ const c=context();if(navigator.onLine===false)markDisconnected();if(!available(c)||!enabled(c)||document.hidden&&!['retry','recovered'].includes(reason)||window.idleSync14341?.running)return;
  if(autoFlight?.actor===c.actor&&autoFlight.client===c.client)return autoFlight.promise;
- if(autoTimer&&reason==='return')return;
+ if(autoTimer&&reason==='return'&&recoveryState(c)!=='confirmed')return;
  clearAuto();const task={...c,recheck:false};autoFlight=task;
  const execute=async()=>{
   if(!available(c)||!enabled(c))return;
   await window.journalDurable14385?.initialize();await window.offlineAudit143174?.initialize();await window.localFirst14333?.initialize?.();
   if(!available(c))return;
-  const list=await collect(c),now=Date.now(),eligible=list.filter(g=>{const v=budget(c,g.id);return v.attempts<MAX_RETRIES&&v.next<=now;});
+  const list=await collect(c);
+  if(!available(c)||!enabled(c))return;
+  // Consume confirmed restoration once, while holding the account's delivery
+  // lock. A second tab/duplicate event cannot renew the same allowance again.
+  const restored=recoveryState(c)==='confirmed';
+  if(restored){for(const g of list)saveBudget(c,g.id,empty());saveRecovery(c,'');}
+  const now=Date.now(),eligible=list.filter(g=>{const v=budget(c,g.id);return v.attempts<MAX_RETRIES&&v.next<=now;});
   if(eligible.length){
    let connected=false;
-   try{await offline14239.confirmConnection(true);connected=available(c);}catch(e){if(!valid(c))return;if(!transient(e))return;}
+   try{if(!restored||window.offline14239?.offline?.())await offline14239.confirmConnection(true);connected=available(c);}catch(e){if(!valid(c))return;if(!transient(e))return;markDisconnected();}
    // A failed connection probe is charged only to groups that actually had
    // eligible pending saves. Each group keeps its own backoff and cap.
    for(const g of eligible){
@@ -285,11 +307,12 @@ async function autoResume(reason='event'){
   }
   if(!valid(c))return;
   const remaining=await collect(c),retry=remaining.map(g=>budget(c,g.id)).filter(v=>v.attempts<MAX_RETRIES);
-  if(retry.length)arm(c,Math.max(0,Math.min(...retry.map(v=>v.next||Date.now()))-Date.now()));
+  if(recoveryState(c)==='confirmed')task.recheck=true;else if(retry.length)arm(c,Math.max(0,Math.min(...retry.map(v=>v.next||Date.now()))-Date.now()));
  };
- task.promise=Promise.resolve().then(()=>navigator.locks?navigator.locks.request(scopeKey(c),{ifAvailable:true},lock=>lock?execute():undefined):execute()).catch(e=>{if(valid(c))console.warn('Saved-data delivery could not start',e.message);}).finally(()=>{
+ task.promise=Promise.resolve().then(()=>navigator.locks?navigator.locks.request(scopeKey(c),recoveryState(c)==='confirmed'?{}:{ifAvailable:true},lock=>lock?execute():undefined):execute()).catch(e=>{if(valid(c))console.warn('Saved-data delivery could not start',e.message);}).finally(()=>{
   if(autoFlight!==task)return;autoFlight=null;
-  if(valid(c)&&task.recheck&&!autoTimer){void collect(c).then(list=>{if(valid(c)&&list.some(g=>budget(c,g.id).attempts<MAX_RETRIES))arm(c);}).catch(()=>{});}
+  if(valid(c)&&enabled(c)&&recoveryState(c)==='confirmed'&&task.recheck){void autoResume('recovered');}
+  else if(valid(c)&&task.recheck&&!autoTimer){void collect(c).then(list=>{if(valid(c)&&list.some(g=>budget(c,g.id).attempts<MAX_RETRIES))arm(c);}).catch(()=>{});}
   window.offline14239?.changed?.();
  });
  return task.promise;
@@ -300,10 +323,11 @@ async function manualAdditional(){if(!modern())return;const c=context();for(cons
 function manualFinished(){if(!modern())return;const c=context();if(valid(c))void collect(c).catch(()=>{});}
 function retryStatus(){const c=context(),rows=c.actor?groups.map(g=>({id:g.id,label:g.label,attempts:budget(c,g.id).attempts,pending:(activeGroups.get(scopeKey(c))||[]).includes(g.id)})).filter(g=>g.pending||g.attempts):[];const pausedGroups=rows.filter(g=>g.attempts>=MAX_RETRIES);return {enabled:enabled(c),attempts:Math.max(0,...rows.map(g=>g.attempts)),max:MAX_RETRIES,paused:pausedGroups.length>0,running:!!autoFlight,scheduled:!!autoTimer,groups:rows,pausedGroups:pausedGroups.map(g=>g.label)};}
 function inBooks(){const panel=document.querySelector('.tab-content.active');return panel?.dataset.module==='transactions'||['journal','user-entry-review','period-review','transactions-recurring','transactions-budget14313','transactions-vouchers14299','transactions-closing14325','transactions-voided'].includes(panel?.id);}
-window.bookkeepingDelivery516={resume,retrySoon,transient,pending,manualStart,manualAdditional,manualFinished,retryStatus,setEnabled,get running(){return !!flight||!!autoFlight;}};
-window.addEventListener('online',()=>void resume('online'));
+window.bookkeepingDelivery516={markDisconnected,confirmedConnection,resume,retrySoon,transient,pending,manualStart,manualAdditional,manualFinished,retryStatus,setEnabled,get running(){return !!flight||!!autoFlight;}};
+// Modern recovery waits for the existing event-driven connection check to confirm the database.
+window.addEventListener('online',()=>{if(!modern())void resume('online');});
 window.addEventListener('session-online14333',()=>void resume('session'));
 window.addEventListener('page113',()=>{const here=inBooks();if(here&&!lastArea)void resume('return');lastArea=here;});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(modern()||inBooks()))void resume('foreground');});
-window.addEventListener('offline',()=>{clearTimeout(timer);timer=null;clearAuto();});
+window.addEventListener('offline',()=>{markDisconnected();clearTimeout(timer);timer=null;clearAuto();});
 })();
