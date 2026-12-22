@@ -87,29 +87,28 @@ function upload(employeeId,contractId='',category='signed'){if(!admin())return;c
 function leaveDayFractions459(data){
  const days=[];for(let day=data.from;day<=data.to;day=M.addDays(day,1))days.push(M.dayInfo(day,data.employeeId,hrCalendar14306.config(),hrCalendar14306.state.rows,ApplicationSettings.payroll).fraction);return days;
 }
+function displayedLeaveDays524(data){
+ if(data.status!=='pending'||!data.hub)return Number(data.days);
+ if(!hrCalendar14306.state.ready)return null;
+ try{return M.leaveDays(data.from,data.to,data.employeeId,hrCalendar14306.config(),hrCalendar14306.state.rows,ApplicationSettings.payroll)}catch{return null;}
+}
 function leaveApprovalData(record){
  const d=record.data,e=employee(d.employeeId);
- if(d.hub){if(!admin())throw Error('Active administrator access required.');}
- else hrCalendar14306.guard(false);
+ if(d.hub&&!admin())throw Error('Active administrator access required.');
+ hrCalendar14306.guard(false);
  if(d.status!=='pending')throw Error('Only pending leave can be approved.');
  if(!e||e.data.active===false||e.data.archived)throw Error('Restore the employee before approving new leave.');
- let days,dayFractions;
- if(d.hub){
-  if(!M.valid(d.from)||!M.valid(d.to)||d.to<d.from||d.from.slice(0,7)!==d.to.slice(0,7))throw Error('Review the leave dates for this payroll month.');
-  dayFractions=Array(Number(d.to.slice(-2))-Number(d.from.slice(-2))+1).fill(1);
-  days=dayFractions.length;
- }else{
-  days=M.leaveDays(d.from,d.to,d.employeeId,hrCalendar14306.config(),hrCalendar14306.state.rows,ApplicationSettings.payroll);
-  dayFractions=leaveDayFractions459(d);
- }
+ if(d.from.slice(0,7)!==d.to.slice(0,7))throw Error('Review the leave dates for this payroll month.');
+ const days=M.leaveDays(d.from,d.to,d.employeeId,hrCalendar14306.config(),hrCalendar14306.state.rows,ApplicationSettings.payroll);
+ const dayFractions=leaveDayFractions459(d);
  if(days<=0)throw Error('This request no longer contains working time. Cancel it or record new dates.');
  if(d.paid==='yes'&&Object.hasOwn(vacationLedger.types||{vacation:true},d.type)){
    const lines=vacationLedger.leaveLines({...d,days,dayFractions}).map(x=>({...x,type:d.type}));
    vacationLedger.check(e,lines,'',d.type);
    if(d.type==='minorSick')vacationLedger.check(e,lines,'','sick');
  }
- const {calendarBasis14306,...details}=d;
- return {...details,...(d.hub?{requestedDateBasis:true}:{}),days,dayFractions,requestedDays14307:d.requestedDays14307??Number(d.days)};
+ const {calendarBasis14306,requestedDateBasis,...details}=d;
+ return {...details,days,dayFractions,requestedCalendarDays:d.requestedCalendarDays??M.leaveSpan(d.from,d.to),approvedAt:new Date().toISOString(),approvedBy:liveProfile.id,approvedByName:liveProfile.full_name||liveProfile.email||'',requestedDays14307:d.requestedDays14307??(d.hub?M.leaveSpan(d.from,d.to):Number(d.days))};
 }
 function prepareLeaveRequest(data,recalculate=false){
  hrCalendar14306.guard(false);const e=employee(data.employeeId);
@@ -158,10 +157,10 @@ function manageLeaveBalance(){
  const staff=orderedEmployees82().filter(e=>e.data.active!==false&&!e.data.archived);
  if(!admin()||!staff.length)return;
  const ledger=window.vacationLedger,today=M.today(),labels=ledger.types;
- let row=staff[0],mode='grant',years=[];
+ let row=staff[0],mode='grant',years=[],continueSaving=false;
  const body=select82('Employee','employeeId',row.id,staff.map(e=>[e.id,e.data.name]))+
   '<div class="leave-mode489" role="group" aria-label="Balance action"><button type="button" data-mode="grant">Add leave days</button><button type="button" data-mode="extension">Extend earned vacation</button></div>'+
-  '<div class="leave-entry489" data-entry></div><div class="leave-preview489" role="status" data-preview></div>'+
+  '<div class="leave-entry489" data-entry></div><div class="leave-preview489" role="status" data-preview></div><p class="leave-saved489" role="status" data-saved></p>'+
   field82('Approval reference or note (optional)','note','','text','maxlength="250"')+
   '<details class="leave-history489"><summary>Balance approvals</summary><div data-history></div></details>';
  const box=dialog('Manage leave balance',body,async form=>{
@@ -169,12 +168,18 @@ function manageLeaveBalance(){
    const f=form.elements,ref=f.note.value.trim(),approvedOn=M.today();
    const input=mode==='grant'?{kind:mode,type:f.type.value,days:f.days.valueAsNumber,from:f.from.value,until:f.until.value}:
     {kind:mode,anniversary:f.year.value,effective:f.effective.value,months:f.months.valueAsNumber,...(f.priorUnused&&!f.priorUnused.disabled?{priorUnused:f.priorUnused.valueAsNumber}:{})};
-   const approval={...ledger.approval(row,input,approvedOn),id:crypto.randomUUID(),by:liveProfile.id,note:ref};
+   const earlier=mode==='extension'?[...(row.data.leaveBalanceApprovals||[])].reverse().find(x=>x.kind==='extension'&&x.anniversary===input.anniversary):null;
+   const approval={...ledger.approval(row,input,approvedOn),id:crypto.randomUUID(),by:liveProfile.id,note:ref,...(earlier?{replaces:earlier.id}: {})};
    const saved=await saveEmployeeChange(row,{...row.data,leaveBalanceApprovals:[...(row.data.leaveBalanceApprovals||[]),approval]});
-   renderLeave();showCenterStatus(saved._pending14333?'Leave balance saved on this device. Database confirmation is pending.':'Leave balance saved for '+row.data.name+'.');
+   const name=row.data.name;row=employee(row.id);renderLeave();
+   if(continueSaving){box.querySelector('[data-saved]').textContent=saved._pending14333?name+': saved on this device; database confirmation is pending.':name+': saved. Choose another employee or continue editing.';paint();return false;}
+   showCenterStatus(saved._pending14333?'Leave balance saved on this device. Database confirmation is pending.':'Leave balance saved for '+name+'.');
  });
  box.classList.add('leave-balance489');
  const form=box.querySelector('form'),panel=box.querySelector('[data-entry]'),preview=box.querySelector('[data-preview]'),save=box.querySelector('[type=submit]');
+ const continueButton=document.createElement('button');continueButton.type='button';continueButton.className='je-btn je-btn-secondary';continueButton.dataset.saveContinue='';continueButton.textContent='Save employee & continue';save.before(continueButton);
+ continueButton.onclick=()=>{continueSaving=true;form.requestSubmit()};
+ save.onclick=()=>{continueSaving=false};
  const fmt=n=>leaveDaysText466(n),date=value=>formatAppDate(value),option=(value,title)=>'<option value="'+esc(value)+'">'+esc(title)+'</option>';
  function updatePreview(){
    const f=form.elements;let message='';
@@ -189,7 +194,9 @@ function manageLeaveBalance(){
        f.priorUnused.closest('label').hidden=!year.needsConfirmation;
        f.priorUnused.disabled=!year.needsConfirmation;
        f.priorUnused.max=year.needsConfirmation?String(year.annual):'';
+       const prior=[...(row.data.leaveBalanceApprovals||[])].reverse().find(x=>x.kind==='extension'&&x.anniversary===year.end);
        message=year.needsConfirmation?'Confirm unused days for '+date(year.end)+'. '+(year.remaining!=null?'Remaining against allowance: '+fmt(year.remaining)+'. ':'')+(year.cached!=null?'Historical availability: '+fmt(year.cached)+'.':''):fmt(year.amount)+' unused earned days at the '+date(year.end)+' anniversary';
+       if(prior)message+=' · Recorded validity: '+prior.months+' months, through '+date(M.addDays(ledger.addMonths(year.end,prior.months),-1))+(ledger.addMonths(year.end,prior.months)<=today?' (expired)':'')+'. A new approval replaces this validity.';
        if(Number.isSafeInteger(months)&&months>0&&months<=1200)message+=' · Last day to use them: '+date(M.addDays(ledger.addMonths(year.end,months),-1));}
    }
    preview.textContent=message;
@@ -209,6 +216,7 @@ function manageLeaveBalance(){
        field82('Months after anniversary','months','','number','min="1" step="1" required')+
        field82('Extension effective from','effective',years[0].end,'date','required min="'+years[0].end+'" max="'+today+'"')+
        field82('Verified unused days at year-end','priorUnused','','number','min="0.001" step="0.001" required');
+     syncExtensionYear();
    }
    const oldHint=box.querySelector('.leave-eligibility489');if(oldHint)oldHint.remove();
    if(!years.length){
@@ -224,15 +232,16 @@ function manageLeaveBalance(){
    if(!entries.length)history.textContent='No balance approvals recorded.';
    for(const x of entries){
      const line=document.createElement('div'),label=document.createElement('strong'),detail=document.createElement('span');
-     label.textContent=x.kind==='grant'?labels[x.type]+' · +'+fmt(x.days)+' days':'Vacation extension · '+x.months+' months';
+     label.textContent=x.kind==='grant'?labels[x.type]+' · +'+fmt(x.days)+' days':'Vacation extension · '+x.months+' months'+(x.replaces?' (updated)':'');
      detail.textContent=x.kind==='grant'?date(x.from)+' – '+date(x.until):'Effective '+date(x.effective||x.approvedOn)+' · Use through '+date(M.addDays(ledger.addMonths(x.anniversary,x.months),-1));
      line.append(label,detail);if(x.note){const note=document.createElement('small');note.textContent=x.note;line.append(note);}history.append(line);
    }
    updatePreview();
  }
  for(const b of box.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.dataset.mode){mode=b.dataset.mode;paint();}};
- form.elements.employeeId.onchange=()=>{row=employee(form.elements.employeeId.value);mode='grant';form.elements.note.value='';paint();};
- panel.addEventListener('input',event=>{if(event.target.name==='year'){form.elements.priorUnused.value='';form.elements.effective.min=event.target.value;form.elements.effective.value=event.target.value;}if(mode==='grant')form.elements.until.min=form.elements.from.value;updatePreview();});
+ form.elements.employeeId.onchange=()=>{row=employee(form.elements.employeeId.value);mode='grant';form.elements.note.value='';box.querySelector('[data-saved]').textContent='';paint();};
+ function syncExtensionYear(){const end=form.elements.year.value,prior=[...(row.data.leaveBalanceApprovals||[])].reverse().find(x=>x.kind==='extension'&&x.anniversary===end);form.elements.months.value=prior?.months||'';form.elements.priorUnused.value=prior?.priorUnused||'';form.elements.effective.min=end;form.elements.effective.value=end;}
+ panel.addEventListener('input',event=>{if(event.target.name==='year')syncExtensionYear();if(mode==='grant')form.elements.until.min=form.elements.from.value;updatePreview();});
  paint();
 }
 
@@ -244,12 +253,12 @@ function renderLeave(){
  if(Work82.owner&&Work82.owner!==liveProfile.id){leaveView466=null;mount82('hr-leave','Leave','','<p>Loading employee records…</p>');return;}
  const rows=[...Work82.leaves].sort((a,b)=>String(b.data.from).localeCompare(String(a.data.from))||employeeOrder82(a,b)),active=orderedEmployees82().filter(e=>e.data.active!==false&&!e.data.archived);
  const balances=section82('Leave Balances · days',leaveTable466(['Employee','Vacation available','Vacation used','Sick used','Personal used','Bereavement used','Current period begins'],active.map(leaveSummary82),[22,14,12,12,12,14,14],'hr-leave-balances466'),active.length?'<button type="button" data-hr-action="balance">Manage leave balance</button>':'');
- const records=section82('Leave Records',leaveTable466(['Employee','Dates','Type','Working days','Status','Action'],rows.map(r=>[esc(employee(r.data.employeeId)?.data.name||'Employee'),esc(formatAppDate(r.data.from)+' – '+formatAppDate(r.data.to)),esc(r.data.type==='absent'?'Time without pay':r.data.type),leaveDayNumber466(r.data.days),esc(r.data.rejected?'rejected':r.data.status),'<button type="button" data-leave-id="'+esc(r.id)+'">Details</button>']),[22,26,16,12,14,10],'hr-leave-records466'));
+ const records=section82('Leave Records',leaveTable466(['Employee','Leave span','Calendar days','Type','Working days','Status','Action'],rows.map(r=>[esc(employee(r.data.employeeId)?.data.name||'Employee'),esc(formatAppDate(r.data.from)+' – '+formatAppDate(r.data.to)),leaveDayNumber466(M.leaveSpan(r.data.from,r.data.to)),esc(r.data.type==='absent'?'Time without pay':r.data.type),leaveDayNumber466(displayedLeaveDays524(r.data)),esc(r.data.rejected?'rejected':r.data.status),'<button type="button" data-leave-id="'+esc(r.id)+'">Details</button>']),[19,23,12,14,12,12,8],'hr-leave-records466')+'<p class="notice82">Calendar days include every date in the span. Working days use the company schedule and holidays; pending Hub requests are recalculated when the calendar loads.</p>');
  mount82('hr-leave','Leave','Requests, approvals and employee leave balances (days).',storageNotice82()+'<section class="block82 hr-hub-inbox466" data-hub-inbox></section>'+balances+records+historicalLeaveHistory200('',true),'<button type="button" data-hr-action="print">Print Leave Report</button><button type="button" data-hr-action="blank">Print Blank Leave Form</button><button type="button" class="primary82" data-hr-action="add">Add Leave Request</button>');
  root.querySelector('.work82').classList.add('hr-leave-work466');hrCalendar14306.paintInbox();bindActions(root,{balance:manageLeaveBalance,add:newLeave459,print:()=>printLeave82(),blank:()=>printLeaveApplication97('')});root.querySelectorAll('[data-leave-id]').forEach(b=>b.onclick=()=>openLeave(b.dataset.leaveId));bindLeaveHistory466(root);
  leaveView466={node:root.querySelector('.hr-leave-work466'),signature};
 }
-function openLeave(id){const row=Work82.leaves.find(r=>r.id===id);if(!row||!admin())return;const d=row.data;let review='';if(d.status==='pending'&&(d.hub||hrCalendar14306.state.ready)){try{const updated=leaveApprovalData(row);if(Number(d.days)!==updated.days)review='<p class="hr-review-note14307">'+(d.hub?'The requested dates cover':'The calendar now counts')+' <strong>'+updated.days+' working day(s)</strong>. Approval will use this updated total; the original '+esc(d.days)+' day(s) remains recorded.</p>'}catch(error){review='<p class="hr-review-note14307">'+esc(error.message)+'</p>'}}const box=dialog('Leave Request','<p><strong>'+esc(employee(d.employeeId)?.data.name||'Employee')+'</strong></p><dl class="hr-detail14306"><dt>Dates</dt><dd>'+esc(formatAppDate(d.from)+' – '+formatAppDate(d.to))+'</dd><dt>Type / status</dt><dd>'+esc(d.type+' · '+(d.rejected?'rejected':d.status))+'</dd><dt>'+ (d.hub?'Requested days':'Working days') +'</dt><dd>'+esc(d.days)+'</dd><dt>Treatment</dt><dd>'+esc(d.paid==='yes'?'Paid':'Unpaid')+'</dd><dt>Reason</dt><dd>'+esc(d.notes)+'</dd><dt>Supervisor consulted / coverage</dt><dd>'+esc(d.coverage459||'Not recorded')+'</dd><dt>Enough leave time</dt><dd>'+esc(d.enoughTime459||'Not recorded')+'</dd><dt>Time off accrued / used</dt><dd>'+esc(d.timeOff459||'Not recorded')+'</dd><dt>Supervisor comments</dt><dd>'+esc(d.supervisorComments459||'—')+'</dd></dl>'+review+'<div class="hr-row-actions14306">'+buttons([['Print Form','print'],...(d.status==='pending'?[['Review notes','notes'],['Approve','approve']]:[]),...(d.status!=='cancelled'?[[d.hub&&d.status==='pending'?'Reject':'Cancel Leave','cancel']]:[]),['Open Leave Tab','tab']])+'</div>');bindActions(box,{notes:()=>{box.close();editLeaveNotes459(id)},print:()=>{box.close();printLeaveApplication97(id)},approve:()=>{box.close();leaveStatus82(id,'approved')},cancel:()=>{box.close();leaveStatus82(id,'cancelled')},tab:()=>{box.close();switchTab('hr-leave')}})}
+function openLeave(id){const row=Work82.leaves.find(r=>r.id===id);if(!row||!admin())return;const d=row.data;let review='';if(d.status==='pending'&&(d.hub||hrCalendar14306.state.ready)){try{const updated=leaveApprovalData(row);if(Number(d.days)!==updated.days)review='<p class="hr-review-note14307">'+'The company calendar counts'+' <strong>'+updated.days+' working day(s)</strong>. Approval will use this updated total; the '+esc(M.leaveSpan(d.from,d.to))+' calendar-day span stays recorded.</p>'}catch(error){review='<p class="hr-review-note14307">'+esc(error.message)+'</p>'}}const box=dialog('Leave Request','<p><strong>'+esc(employee(d.employeeId)?.data.name||'Employee')+'</strong></p><dl class="hr-detail14306"><dt>Dates</dt><dd>'+esc(formatAppDate(d.from)+' – '+formatAppDate(d.to))+'</dd><dt>Type / status</dt><dd>'+esc(d.type+' · '+(d.rejected?'rejected':d.status))+'</dd><dt>Calendar days in span</dt><dd>'+esc(M.leaveSpan(d.from,d.to))+'</dd><dt>Working days</dt><dd>'+esc(leaveDaysText466(displayedLeaveDays524(d)))+'</dd><dt>Treatment</dt><dd>'+esc(d.paid==='yes'?'Paid':'Unpaid')+'</dd><dt>Reason</dt><dd>'+esc(d.notes)+'</dd><dt>Supervisor consulted / coverage</dt><dd>'+esc(d.coverage459||'Not recorded')+'</dd><dt>Enough leave time</dt><dd>'+esc(d.enoughTime459||'Not recorded')+'</dd><dt>Time off accrued / used</dt><dd>'+esc(d.timeOff459||'Not recorded')+'</dd><dt>Supervisor comments</dt><dd>'+esc(d.supervisorComments459||'—')+'</dd></dl>'+review+'<div class="hr-row-actions14306">'+buttons([['Print Form','print'],...(d.status==='pending'?[['Review notes','notes'],['Approve','approve']]:[]),...(d.status!=='cancelled'?[[d.hub&&d.status==='pending'?'Reject':'Cancel Leave','cancel']]:[]),['Open Leave Tab','tab']])+'</div>');bindActions(box,{notes:()=>{box.close();editLeaveNotes459(id)},print:()=>{box.close();printLeaveApplication97(id)},approve:()=>{box.close();leaveStatus82(id,'approved')},cancel:()=>{box.close();leaveStatus82(id,'cancelled')},tab:()=>{box.close();switchTab('hr-leave')}})}
 
 function editLeaveNotes459(id){
  const row=Work82.leaves.find(r=>r.id===id);if(!row||row.data.status!=='pending'||!admin())return;

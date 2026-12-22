@@ -2668,7 +2668,7 @@ async function review(){
  }
  const save=document.createElement('button');save.className='je-btn je-btn-emerald';save.textContent='Save reviewed versions';save.onclick=async()=>{try{guard(owner);if(conflict.conflicts.some(x=>!choices[x.id]))throw Error('Choose a version for every conflicting template.');archive(owner,conflict.local);archive(owner,conflict.server);await sync({choices,expected:conflict});await renderTemplateManager();}catch(e){showAppNotification('Template conflict',e.message,true);}};host.append(save);
 }
-window.TemplateCloud275={resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
+window.TemplateCloud275={hasPending(){const owner=TemplateStore.actor();try{guard(owner);return !(state.owner===owner&&(state.conflict||state.blocked))&&!equal(snapshot(),metadata().base);}catch{return false;}},resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
 // Reconnect and session recovery are owned by bookkeepingDelivery516.
 window.addEventListener('idle-sync14341',()=>void sync());
 })();
@@ -3393,11 +3393,54 @@ function collectLiveJournalGroups() {
   return{grouped,errors,differences};
 }
 
+// A simple foreign receipt or bank-paid expense is entered in its original
+// currency. Complete the carrying-value and FX lines before the journal is
+// saved, using the same calculator as Generate. Never guess a missing fund BR.
+async function completeDirectForeignJournal518(group,date,exclude) {
+  const lines=group.lines,fx=window.JournalCompletion258,rateSource=window.AccountRates143186;
+  if(lines.length!==2||!fx||!rateSource)return lines;
+  const [first,second]=lines,currency=first.currency;
+  if(currency==='LAK'||currency!==second.currency)return lines;
+  const fund=lines.find(l=>fx.fund(l.account)),other=lines.find(l=>l!==fund);
+  if(!fund||!other||fx.technical(other.account))return lines;
+  const receipt=fund.debit>0&&other.credit>0&&fx.type(other.account)==='REVENUE';
+  const payment=fund.credit>0&&other.debit>0&&fx.type(other.account)==='EXPENSE';
+  if(!receipt&&!payment)return lines;
+  const source=lines.map(l=>({account_id:l.account.id,debit:l.debit,credit:l.credit,
+    line_memo:l.memo,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}));
+  const rates=source.map(l=>Number(l.fx_rate_lak));
+  if(rates.some(r=>!Number.isFinite(r)||r<=0))throw Error('Enter a positive '+currency+' valuation rate before posting.');
+  let balances={};
+  if(payment){
+    source.find(l=>l.account_id===other.account.id).book_rate_lak=other.fx_rate_lak;
+    const book=await rateSource.bookRateFor(fund.account,date,exclude);
+    if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
+    source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    balances={[fund.account.id]:{rate:book}};
+  }
+  const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
+  if(completed.errors.length)throw Error(completed.errors[0].message);
+  const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
+  return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
+    memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
+    line_date:date}));
+}
+window.completeDirectForeignJournal518=completeDirectForeignJournal518;
+
 submitJournalEntry = async function() {
   const actor=liveProfile?.id,db=ojmDb,current=()=>liveProfile?.id===actor&&ojmDb===db;if(!actor)return;
   if(liveProfile?.role!=='admin'&&!livePermission?.can_post_directly){showAppNotification('Access Denied','Direct journal posting is not enabled for this user.',true);return}
   const state=collectLiveJournalGroups();if(state.errors.length){showAppNotification('Check Entry',state.errors[0],true);return}if(state.differences.length){showAppNotification('Unbalanced Entry','Each currency must balance before posting.',true);return}
   const groups=Object.entries(state.grouped).filter(([,g])=>g.lines.length>=2);if(!groups.length){showAppNotification('Incomplete','Enter at least two balanced lines.',true);return}
+  if(groups.length===1&&!window.journalBatch1440?.hasPending()){
+    const [date,group]=groups[0],exclude=JournalModule.entries.find(l=>l.id===JournalModule.editingEntryId)?.dbEntryId||null;
+    try{group.lines=await completeDirectForeignJournal518(group,date,exclude)}catch(error){showAppNotification('Check Valuation',error.message,true);return}
+    if(!current())return;
+  }
+  for(const [,group] of groups){
+    const withdrawal=group.lines.find(line=>line.currency!=='LAK'&&window.JournalCompletion258?.fund(line.account)&&line.credit>0&&!(Number(line.book_rate_lak)>0));
+    if(withdrawal){showAppNotification('Check Valuation','The '+withdrawal.currency+' fund carrying rate is unavailable. Use Generate to complete this journal after loading its recorded balance.',true);return}
+  }
   if(JournalModule.editingEntryId){
     if(groups.length!==1){showAppNotification('One Date Required','An edited entry must remain a single balanced transaction date.',true);return}
     const [date,g]=groups[0],oldLines=JournalModule.entries.filter(row=>row.id===JournalModule.editingEntryId);
@@ -3473,7 +3516,7 @@ async function hydrateSupabaseSession(session) {
     // Never paint the default dashboard or a previous account during this transition.
     applyLiveRoleAccess();checkSession();
     if(typeof restoreStartup88==='function')restoreStartup88();
-    checkSession();window.releaseLogin1443?.();
+    checkSession();if(window.startup14257?.onDemand?.())document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();
     if(window.startupData1443)await startupData1443(checkSession);
     else {const referenceReady=loadReferenceDataFromSupabase();await Promise.all([referenceReady.then(()=>loadJournalFromSupabase()),loadBusinessSettingsFromSupabase(),loadSubmissionsFromSupabase(),loadProfilesFromSupabase(),loadLegalDocumentsFromSupabase()]);}
     checkSession();
@@ -3487,15 +3530,15 @@ async function hydrateSupabaseSession(session) {
 
 // One complete hydration per authenticated identity, including extension wrappers.
 let sessionLoad1430=null, sessionReady1430='', sessionEpoch1430=0;
-function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';}
+function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';sessionLoad1430=null;}
 function startSessionLoad1430(session){
  const id=session?.user?.id;if(window.deviceVault14334?.pending)return Promise.resolve();if(!id||passwordRecoveryMode)return Promise.resolve();
- if(sessionLoad1430){
+ if(sessionLoad1430&&sessionLoad1430.epoch===sessionEpoch1430){
   if(sessionLoad1430.id===id)return sessionLoad1430.promise;
-  return sessionLoad1430.promise.then(()=>startSessionLoad1430(session));
+  const epoch=sessionEpoch1430;return sessionLoad1430.promise.then(()=>{if(epoch===sessionEpoch1430)return startSessionLoad1430(session)});
  }
  if(sessionReady1430===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))return Promise.resolve();
- const epoch=sessionEpoch1430,job={id,promise:null};
+ const epoch=sessionEpoch1430,job={id,epoch,promise:null};
  sessionLoad1430=job;
  job.promise=Promise.resolve().then(()=>hydrateSupabaseSession(session)).then(()=>{
   if(epoch===sessionEpoch1430&&liveProfile?.id===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))sessionReady1430=id;
@@ -3520,8 +3563,8 @@ async function initializeSupabaseApp() {
   if(recoveryHint)showPasswordRecoveryForm('Opening the secure recovery session…');
   ojmDb.auth.onAuthStateChange((event,session)=>{
     if(event==='PASSWORD_RECOVERY'){showPasswordRecoveryForm();const button=document.querySelector('#passwordRecoveryForm [type=submit]');if(button)button.disabled=false;return}
-    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode)setTimeout(()=>startSessionLoad1430(session),0);
-    if(event==='SIGNED_OUT'){window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
+    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode){const epoch=sessionEpoch1430;setTimeout(()=>{if(epoch===sessionEpoch1430)startSessionLoad1430(session)},0);}
+    if(event==='SIGNED_OUT'){document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
   });
   // Handle custom recovery templates with token_hash as well as SDK-managed implicit/PKCE links.
   try{
@@ -3552,7 +3595,7 @@ const PeriodReview={selectedMonth:new Date().toISOString().slice(0,7),periods:{}
   status(month=this.selectedMonth){return this.periods[month]?.status||'open'}
 };
 function periodEntries(month=PeriodReview.selectedMonth){return JournalModule.entries.filter(entry=>String(entry.date).slice(0,7)===month)}
-function selectReviewPeriod(month){if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}
+async function selectReviewPeriod(month){const actor=liveProfile?.id,db=ojmDb;try{if(month&&window.yearWindow14333&&!yearWindow14333.covers(month+'-01',yearWindow14333.monthRange(month).to))await yearWindow14333.ensure(month+'-01',month+'-01');if(liveProfile?.id!==actor||ojmDb!==db)return;if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}catch(e){showCenterStatus(e.message,true)}}
 function setupPeriodSelector(month=PeriodReview.selectedMonth){const input=document.getElementById('periodReviewMonth105');if(input&&input.value!==month){input.value=month;input.dispatchEvent(new Event('input',{bubbles:true}))}}
 function renderPeriodReview(){
   const month=PeriodReview.selectedMonth,rows=periodEntries(month),ids=[...new Set(rows.map(row=>row.id))],findings=PeriodReview.findings.filter(item=>item.month===month),status=PeriodReview.status(month);

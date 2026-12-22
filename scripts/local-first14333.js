@@ -169,16 +169,16 @@ async function saveWork(kind,data,record,payload,{createId}={}){const id=actor()
   if(['blocked','conflict'].includes(confirmed?.status))return saved;
   window.bookkeepingDelivery516?.retrySoon();return saved;
  }
- if(navigator.onLine!==false&&!window.offline14239?.offline()){const upload=sync({targetId:job.id,draftsOnly:backgroundRecord(kind,data)});if(backgroundRecord(kind,data)){void upload.catch(()=>{});return saved;}await upload;current();const confirmed=jobs.find(j=>j.id===job.id);if(confirmed?.status==='synced'&&confirmed.receipt)return confirmed.receipt;}
+ if(navigator.onLine!==false&&(window.offline14239?.onlineFirst?.()?window.offline14239.canRefresh():!window.offline14239?.offline())){const upload=sync({targetId:job.id,draftsOnly:backgroundRecord(kind,data)});if(backgroundRecord(kind,data)&&!window.offline14239?.onlineFirst?.()){void upload.catch(()=>{});return saved;}await upload;current();const confirmed=jobs.find(j=>j.id===job.id);if(confirmed?.status==='synced'&&confirmed.receipt)return confirmed.receipt;if(window.offline14239?.onlineFirst?.()&&['pending','uncertain'].includes(confirmed?.status))window.bookkeepingDelivery516?.retrySoon();}
  return saved;
 }
 function transient(e){return !e.code||/^(NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED)/.test(e.code)||/fetch|network|timeout|connection/i.test(e.message||'')||Number(e.status)>=500}
 function depends283(earlier,later){return earlier.row.id===later.row.id||later.kind==='reports'&&later.row.data.requestId14316===earlier.row.id||later.kind==='runs'&&['employees','leaves'].includes(earlier.kind)}
 function selected283(rows,targetId){if(!targetId)return new Set(rows.map(j=>j.id));const selected=new Set([targetId]);for(let i=rows.length-1;i>=0;i--){if(!selected.has(rows[i].id))continue;for(let k=0;k<i;k++)if(!['synced','resolved'].includes(rows[k].status)&&depends283(rows[k],rows[i]))selected.add(rows[k].id)}return selected}
 function sync(options={}){const id=actor(),client=ojmDb;if(options.automatic&&syncChain)return syncChain;const next=(syncChain||Promise.resolve()).catch(()=>{}).then(()=>{assertActor(id);if(ojmDb!==client)throw Error('Connection changed before synchronization.');return syncOnce283(options)});syncChain=next;next.finally(()=>{if(syncChain===next)syncChain=null}).catch(()=>{});return next}
-async function syncOnce283({automatic=false,targetId=null,draftsOnly=false,bookkeepingOnly=false}={}){const id=actor(),client=ojmDb,current=()=>{assertActor(id);if(ojmDb!==client)throw Error('Connection changed during synchronization.')};await initialize();current();if(!id||navigator.onLine===false||window.workspaceRequest138?.target)return;if(automatic&&!jobs.some(j=>['pending','uncertain'].includes(j.status)))return;const execute=async()=>{current();running=true;changed();try{const rows=await edit(id,'outbox');current();jobs=rows||[];
+async function syncOnce283({automatic=false,targetId=null,draftsOnly=false,bookkeepingOnly=false,nonBookkeepingOnly=false}={}){const id=actor(),client=ojmDb,current=()=>{assertActor(id);if(ojmDb!==client)throw Error('Connection changed during synchronization.')};await initialize();current();if(!id||navigator.onLine===false||window.workspaceRequest138?.target)return;if(automatic&&!jobs.some(j=>['pending','uncertain'].includes(j.status)))return;const execute=async()=>{current();running=true;changed();try{const rows=await edit(id,'outbox');current();jobs=rows||[];
  const selected=selected283(jobs,targetId);
- for(const j of jobs.filter(j=>selected.has(j.id)&&(!draftsOnly||!isBookkeeping(j.kind,j.row.data)&&backgroundRecord(j.kind,j.row.data))&&(!bookkeepingOnly||isBookkeeping(j.kind,j.row.data))&&['pending','uncertain'].includes(j.status))){if(actor()!==id||ojmDb!==client||window.workspaceRequest138?.target||navigator.onLine===false||automatic&&window.idleSync14341&&!idleSync14341.allowed())break;
+ for(const j of jobs.filter(j=>selected.has(j.id)&&(!draftsOnly||!isBookkeeping(j.kind,j.row.data)&&backgroundRecord(j.kind,j.row.data))&&(!bookkeepingOnly||isBookkeeping(j.kind,j.row.data))&&(!nonBookkeepingOnly||!isBookkeeping(j.kind,j.row.data))&&['pending','uncertain'].includes(j.status))){if(actor()!==id||ojmDb!==client||window.workspaceRequest138?.target||navigator.onLine===false||automatic&&window.idleSync14341&&!idleSync14341.allowed())break;
  // Saved queue order is authoritative: timestamps can tie or move backwards.
  // A failed parent or earlier employee/leave must be reviewed before dependent payroll.
  const position=jobs.findIndex(p=>p.id===j.id);
@@ -204,7 +204,7 @@ async function syncOnce283({automatic=false,targetId=null,draftsOnly=false,bookk
  await updateJob(id,j.id,{status:'synced',receipt:saved,syncedAt:new Date().toISOString(),deviceVerified143464:false});if(actor()!==id)break;
  window.dispatchEvent(Object.assign(new Event('record-confirmed421'),{detail:{actor:id,kind:j.kind,id:saved.id,version:saved.version}}));
  const currentRecord=Work82[j.kind]?.find(r=>r.id===saved.id);if(currentRecord&&currentRecord.version===saved.version){Work82[j.kind]=Work82[j.kind].map(r=>r.id===saved.id?saved:r);for(const name of ['runRecord','reportRecord','employee'])if(Work82[name]?.id===saved.id&&Work82[name].version===saved.version)Work82[name]=saved;}
- }catch(e){current();await updateJob(id,j.id,{status:e.code==='LOCAL_CONFLICT'?'conflict':transient(e)?'uncertain':'blocked',message:e.message||'Save was interrupted.'});if(transient(e)){if(isBookkeeping(j.kind,j.row.data))window.bookkeepingDelivery516?.retrySoon();else if(draftsOnly)window.startup14257?.retryDelivery?.();}}
+ }catch(e){current();await updateJob(id,j.id,{status:e.code==='LOCAL_CONFLICT'?'conflict':transient(e)?'uncertain':'blocked',message:e.message||'Save was interrupted.'});if(transient(e)){if(isBookkeeping(j.kind,j.row.data))window.bookkeepingDelivery516?.retrySoon();else if(window.offline14239?.onlineFirst?.())window.bookkeepingDelivery516?.retrySoon();else if(draftsOnly)window.startup14257?.retryDelivery?.();if(window.offline14239?.offline())break;}}
  }
  try{await verifyConfirmedCopies(id);current();}catch(e){current();error='The database save is confirmed, but device verification needs attention: '+e.message;errorKind='verification';}
  }finally{running=false;changed()}};
@@ -242,13 +242,30 @@ async function verifyCleanup(jobId){
  changed();
  if(jobs.some(j=>j.id===jobId&&!j.retired14333))throw Error('The refreshed records did not confirm this version. Your saved copy is still on this device.');
 }
-async function snapshot(name,loader,{force=false}={}){const id=actor();await initialize();assertActor(id);if(!id)return loader();const cached=await edit(id,'snapshot:'+name);assertActor(id);if(cached&&name.startsWith('payroll:'))window.payrollWindow14334?.restore?.(cached.value);if(cached&&!force){await retireConfirmed(id,name,cached.started,cached.value);assertActor(id);return structuredClone(cached.value)}try{const started=new Date().toISOString(),cacheRevision=window.offline14239?.cacheRevision,value=await loader();const verifiedStarted=(!window.offline14239?.offline()&&cacheRevision===window.offline14239?.cacheRevision)?started:null;if(actor()!==id)throw Error('Account changed while loading.');await edit(id,'snapshot:'+name,()=>({value,started:verifiedStarted,at:new Date().toISOString()}));await retireConfirmed(id,name,verifiedStarted,value);assertActor(id);return value}catch(e){assertActor(id);if(cached&&(window.offline14239?.offline()||/fetch|network|timeout|connection|temporarily unavailable/i.test(e.message||'')))return structuredClone(cached.value);throw e}}
-// Compare compact IDs and versions, including deletions. Fetch bodies only for changed records.
+async function snapshot(name,loader,{force=false}={}){
+ const id=actor(),client=ojmDb,workspace=window.workspaceRequest138?.target||'',current=()=>{assertActor(id);if(ojmDb!==client||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading.');};
+ await initialize();current();if(!id)return loader();
+ const cached=await edit(id,'snapshot:'+name);current();
+ const onlineFirst=window.offline14239?.onlineFirst?.()??false;
+ if(cached&&name.startsWith('payroll:'))window.payrollWindow14334?.restore?.(cached.value);
+ const fallback=async()=>{if(!cached)throw Error('This complete dataset has not been downloaded yet. Reconnect to load it.');window.offline14239?.markFallback?.(cached.at);current();return structuredClone(cached.value);};
+ if(cached&&!force&&!onlineFirst){await retireConfirmed(id,name,cached.started,cached.value);current();return structuredClone(cached.value);}
+ if(onlineFirst&&window.offline14239?.canRefresh?.()===false)return fallback();
+ const started=new Date().toISOString(),cacheRevision=window.offline14239?.cacheRevision;
+ let value;
+ try{value=await loader();current();}
+ catch(e){current();if(onlineFirst?window.offline14239.connectionFailure(e):cached&&(window.offline14239?.offline()||/fetch|network|timeout|connection|temporarily unavailable/i.test(e.message||'')))return fallback();throw e;}
+ const verifiedStarted=(!window.offline14239?.offline()&&cacheRevision===window.offline14239?.cacheRevision)?started:null;
+ if(onlineFirst&&!verifiedStarted)return fallback();
+ try{await edit(id,'snapshot:'+name,()=>({value,started:verifiedStarted,at:new Date().toISOString()}));current();await retireConfirmed(id,name,verifiedStarted,value);current();}
+ catch(e){current();error='Downloaded records could not be saved for offline use: '+e.message;errorKind='write';changed();if(!onlineFirst)throw e;}
+ return value;
+}
 async function refreshWork(canPresent=()=>true){
- const id=actor(),client=ojmDb,period=window.yearWindow14333?.state();
+ const id=actor(),client=ojmDb,period=window.payrollWindow14334?.period();
  if(!id||liveProfile.role!=='admin'||Work82.owner!==id||!period)return;
  const name='payroll:'+period.from+':'+period.to;
- const check=()=>{assertActor(id);if(client!==ojmDb||window.workspaceRequest138?.target||yearWindow14333.state().from!==period.from||yearWindow14333.state().to!==period.to)throw Error('Workspace or selected year changed.');};
+ const check=()=>{assertActor(id);if(client!==ojmDb||window.workspaceRequest138?.target||payrollWindow14334.period().from!==period.from||payrollWindow14334.period().to!==period.to)throw Error('Workspace or selected year changed.');};
  const prior=await edit(id,'snapshot:'+name);check();if(!prior?.value)return;
  const value={...prior.value},started=new Date().toISOString();let modified=false;
  for(const kind of ['employees','leaves','reports']){
@@ -292,7 +309,7 @@ async function assess(id){const j=jobs.find(j=>j.id===id);if(!j)return;const r=a
 async function checkStorage(){const id=actor();if(!id)return;try{const rows=await edit(id,'outbox');if(rows&&!Array.isArray(rows))throw Error('The device save queue is unreadable. Keep browser data for recovery.');mainLoad(id);const probe=mainPrefix(id)+'check14335',value=crypto.randomUUID();localStorage.setItem(probe,value);if(localStorage.getItem(probe)!==value)throw Error('Device write verification did not match.');localStorage.removeItem(probe);if(actor()!==id)return;jobs=rows||[];if(errorKind!=='write'){error='';errorKind='';}readyJob=Promise.resolve();owner=id;applyWork();changed();if(error)throw Error(error+' Retry Save in the retained editor.');}catch(e){if(actor()===id){error=e.message;changed();}throw e}}
 function ready(){
  const refresh=window.refreshAllTables;window.refreshAllTables=function(...args){projectJournal();return refresh.apply(this,args)};
- const loadWork=window.loadWork82;let workJob,workOwner;window.loadWork82=function(force=false){const id=actor();if(workJob){if(workOwner===id)return workJob;return workJob.then(()=>actor()===id?window.loadWork82(force):undefined)}workOwner=id;const period=window.yearWindow14333?.state(),from=period?.from||new Date().getFullYear()+'-01-01',to=period?.to||new Date().getFullYear()+'-12-31',memoryKey=id+':'+from+':'+to;if(!force&&id&&Work82.owner===id&&Work82.loaded&&!Work82.error&&workWindow===memoryKey)return Promise.resolve();return workJob=(async()=>{await initialize();assertActor(id);Work82.queryFrom14333=from;Work82.queryTo14333=to;const saved=await snapshot('payroll:'+Work82.queryFrom14333+':'+Work82.queryTo14333,async()=>{await loadWork(true);if(Work82.error)throw Error(Work82.error);return {...Object.fromEntries(Object.keys(tableNames).map(k=>[k,structuredClone(Work82[k])])),payrollRevision14351:window.payrollWindow14334?.checkpoint?.(),leaveCarry14334:structuredClone(Work82.leaveCarry14334||[]),payrollIndex14334:structuredClone(Work82.payrollIndex14334||[])}},{force});if(actor()!==id)return;Object.assign(Work82,{leaveCarry14334:[],payrollIndex14334:[]},saved,{owner:id,loaded:true,loading:false,error:''});applyWork();await window.hrCalendar14306?.load();assertActor(id);workWindow=memoryKey;if(!window.startup14257?.background||!window.idleSync14341||idleSync14341.allowed())renderWork82();else window.addEventListener('idle-sync14341',()=>{if(actor()===id)renderWork82()},{once:true})})().catch(e=>{if(actor()===id){Work82.error=e.message;Work82.loading=false;renderWork82();changed()}}).finally(()=>workJob=null)};
+ const loadWork=window.loadWork82;let workJob,workOwner,workPeriod;window.loadWork82=function(force=false){const id=actor(),period=window.payrollWindow14334?.period();if(workJob){if(workOwner===id&&workPeriod===period?.from+':'+period?.to)return workJob;return workJob.then(()=>actor()===id?window.loadWork82(force):undefined)}workOwner=id;workPeriod=period?.from+':'+period?.to;const from=period?.from||new Date().getFullYear()+'-01-01',to=period?.to||new Date().getFullYear()+'-12-31',memoryKey=id+':'+from+':'+to;if(!force&&id&&Work82.owner===id&&Work82.loaded&&!Work82.error&&workWindow===memoryKey)return Promise.resolve();return workJob=(async()=>{await initialize();assertActor(id);Work82.queryFrom14333=from;Work82.queryTo14333=to;const saved=await snapshot('payroll:'+Work82.queryFrom14333+':'+Work82.queryTo14333,async()=>{await loadWork(true);if(Work82.error)throw Error(Work82.error);return {...Object.fromEntries(Object.keys(tableNames).map(k=>[k,structuredClone(Work82[k])])),payrollRevision14351:window.payrollWindow14334?.checkpoint?.(),leaveCarry14334:structuredClone(Work82.leaveCarry14334||[]),payrollIndex14334:structuredClone(Work82.payrollIndex14334||[])}},{force});if(actor()!==id)return;Object.assign(Work82,{leaveCarry14334:[],payrollIndex14334:[]},saved,{owner:id,loaded:true,loading:false,error:''});applyWork();await window.hrCalendar14306?.load();assertActor(id);workWindow=memoryKey;if(!window.startup14257?.background||!window.idleSync14341||idleSync14341.allowed())renderWork82();else window.addEventListener('idle-sync14341',()=>{if(actor()===id)renderWork82()},{once:true})})().catch(e=>{if(actor()===id){Work82.error=e.message;Work82.loading=false;renderWork82();changed()}}).finally(()=>workJob=null)};
  const before=window.openDocumentEditor105;window.openDocumentEditor105=function(options={}){if(options.printPreview&&window.yearWindow14333?.loading){showCenterStatus('Wait for the requested reporting period to finish loading.',true);return;}const count=(window.offline14239?.state().pending||0);if(options.html&&options.printPreview&&count)options={...options,reportNotices270:[...(options.reportNotices270||[]),'Device copy — '+count+' save(s) awaiting database confirmation.']};return before.call(this,options)};
  const profile=window.loadLiveProfile;window.loadLiveProfile=async function(...args){const r=await profile.apply(this,args);await initialize();return r};
  window.addEventListener('storage',event=>{
@@ -308,7 +325,7 @@ function ready(){
  });
  window.addEventListener('save-state14234',()=>{projectJournal()});
 }
-window.localFirst14333={resumeBookkeeping:()=>sync({bookkeepingOnly:true}),budgetSave,budgetNotices,retryBudget,refreshWork,resumeDrafts:()=>sync({draftsOnly:true}),queueSignal:name=>key(actor(),name)+':changed',verifyCleanup,async storageBytes(){const id=actor(),normal=key(id,''),reset=key(id,'snapshot:').slice(0,-9);if(!id)throw Error('Sign in to measure saved data');return window.offline14239.measureStore(await db(),'state',k=>k.startsWith(normal)||k.startsWith(reset));},pruneYears:pruneYears14341,checkStorage,storageError(message){error=message;errorKind='write';changed()},mainLoad,mainSave,mainFinish,signature:()=>[error,notice,jobs.map(j=>[j.id,j.status,j.message])],get syncing(){return running},documents:rows=>latestRows('documents',rows),saveDocument:async(data,record)=>({data:[await saveWork('documents',data,record,{data,version:record?record.version+1:1})],error:null}),setNotice(value){notice=value;changed()},initialize,invalidateConfirmed,loadDocuments,loadDocument,saveWork,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),snapshot,staffFunds,confirmJournalReceipts,projectJournal,findings,retry,assess,state:()=>({jobs:structuredClone(jobs),error,running}),edit,canonical};
+window.localFirst14333={resumeBookkeeping:()=>sync({bookkeepingOnly:true}),budgetSave,budgetNotices,retryBudget,refreshWork,resumeDrafts:()=>sync({draftsOnly:true}),resumeApproved:()=>sync({nonBookkeepingOnly:true}),queueSignal:name=>key(actor(),name)+':changed',verifyCleanup,async storageBytes(){const id=actor(),normal=key(id,''),reset=key(id,'snapshot:').slice(0,-9);if(!id)throw Error('Sign in to measure saved data');return window.offline14239.measureStore(await db(),'state',k=>k.startsWith(normal)||k.startsWith(reset));},pruneYears:pruneYears14341,checkStorage,storageError(message){error=message;errorKind='write';changed()},mainLoad,mainSave,mainFinish,signature:()=>[error,notice,jobs.map(j=>[j.id,j.status,j.message])],get syncing(){return running},documents:rows=>latestRows('documents',rows),saveDocument:async(data,record)=>({data:[await saveWork('documents',data,record,{data,version:record?record.version+1:1})],error:null}),setNotice(value){notice=value;changed()},initialize,invalidateConfirmed,loadDocuments,loadDocument,saveWork,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),snapshot,staffFunds,confirmJournalReceipts,projectJournal,findings,retry,assess,state:()=>({jobs:structuredClone(jobs),error,running}),edit,canonical};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
 })();
 
@@ -326,7 +343,15 @@ const foreground=new Set();
 const name='journal-outbox14385';
 const identity=c=>c.scope+':'+c.actor;
 const active=j=>!j.retired;
-function content(p){return {...(p.p_cash_slip_ref?{cashSlipRef:p.p_cash_slip_ref}:{}),date:p.p_transaction_date,memo:String(p.p_memo||'').trim(),lines:(p.p_lines||[]).map(l=>({...(l.line_date&&l.line_date!==p.p_transaction_date?{line_date:l.line_date}:{}),account_id:l.account_id,description:l.description||String(p.p_memo||'').trim(),currency_code:l.currency_code,debit:Number(l.debit||0),credit:Number(l.credit||0),fx_rate_lak:l.currency_code==='LAK'?1:l.fx_rate_lak==null||l.fx_rate_lak===''?null:Number(l.fx_rate_lak),book_rate_lak:l.book_rate_lak==null||l.book_rate_lak===''?null:Number(l.book_rate_lak)}))}}
+function storedRate(value){
+ if(value==null||value==='')return null;
+ const text=String(value),match=/^(\d+)(?:\.(\d+))?$/.exec(text);
+ if(!match||!match[2]||match[2].length<=10)return Number(value);
+ const fraction=match[2],scaled=BigInt(match[1])*10000000000n+BigInt(fraction.slice(0,10))+(fraction[10]>='5'?1n:0n);
+ return Number(scaled)/1e10;
+}
+function content(p){return {...(p.p_cash_slip_ref?{cashSlipRef:p.p_cash_slip_ref}:{}),date:p.p_transaction_date,memo:String(p.p_memo||'').trim(),lines:(p.p_lines||[]).map(l=>({...(l.line_date&&l.line_date!==p.p_transaction_date?{line_date:l.line_date}:{}),account_id:l.account_id,description:l.description||String(p.p_memo||'').trim(),currency_code:l.currency_code,debit:Number(l.debit||0),credit:Number(l.credit||0),fx_rate_lak:l.currency_code==='LAK'?1:storedRate(l.fx_rate_lak),book_rate_lak:storedRate(l.book_rate_lak)}))}}
+function storedContent(value){return value&&{...value,lines:value.lines.map(l=>({...l,fx_rate_lak:l.currency_code==='LAK'?1:storedRate(l.fx_rate_lak),book_rate_lak:storedRate(l.book_rate_lak)}))};}
 function fromLines(lines){return content({p_cash_slip_ref:lines[0]?.cashSlipRef,p_transaction_date:lines[0]?.postingDate||lines.map(l=>l.date).sort()[0],p_memo:lines[0]?.generalMemo??lines[0]?.memo,p_lines:lines.map(l=>({line_date:l.date,account_id:l.accountId||l.account?.id,description:l.memo,currency_code:l.currency,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}))})}
 function desired(j,index){let value=j.entries[index];for(const op of j.changes||[])if(op.index===index)value=op.kind==='void'?null:op.value;return value}
 function changed(){window.dispatchEvent(new Event('local-work14333'));}
@@ -384,7 +409,7 @@ async function change(lines,kind,value,reason,expected){if(window.workspaceReque
 
  await mutate(c,list=>{let j=list.find(x=>x.id===id);if(!j){j={id,entries:[fromLines(lines)],receipt:[{entry_id:first.dbEntryId,entry_no:first.id}],changes:[],status:'saved',entryCreated:first.created_at||first.createdAt||first.postingDate||first.date,created:new Date().toISOString()};list.push(j)}
  if(j.retired){j.retired=false;j.entries=[fromLines(lines)];j.changes=[];j.receipt=[{entry_id:first.dbEntryId,entry_no:first.id}]}
- const now=desired(j,index);if(!now||canonical(now)!==canonical(op.expected))throw Error('This entry changed in another tab or while editing. Your editor is retained; reopen the latest entry.');
+ const now=desired(j,index);if(!now||canonical(storedContent(now))!==canonical(storedContent(op.expected)))throw Error('This entry changed in another tab or while editing. Your editor is retained; reopen the latest entry.');
  j.changes.push(op);j.status='pending';delete j.message;return list});return op.id}
 async function patch(c,id,fn){return mutate(c,list=>{const j=list.find(j=>j.id===id);if(j)fn(j);return list})}
 async function acknowledgeFinalDeletion(entryId,deleteReceipt){
@@ -480,6 +505,7 @@ async function send(c,{targetId=null,delivery=false}){
  await patch(c,id,j=>{const x=j.changes.find(x=>x.id===op.id);x.status='saved';x.receipt=result;if(result.entry_no)j.receipt[op.index].entry_no=result.entry_no;delete j.message});}
  j=(await read(c)).find(j=>j.id===id);if(j.voucher&&!j.voucherLinked){if(desired(j,0)){const linked=await call(c,'voucher_link14299',{p_id:j.voucher,p_entry_id:j.receipt[0].entry_id});assert(c);window.vouchers14299?.acceptLinked?.(linked);}await patch(c,id,j=>{j.voucherLinked=true;j.voucherSkipped=!desired(j,0)});}
  await patch(c,id,j=>{j.status=j.changes.some(op=>op.status!=='saved')?'pending':'saved';j.message='Database confirmed.'});
+ if(valid(c))window.dispatchEvent(new Event('journal-confirmed143523'));
  if(delivery&&valid(c))paintJournal();
  }catch(e){if(!valid(c))return;await patch(c,id,j=>{if(e.code==='P0335'){j.numberConflict335=true;j.status='conflict';j.message=e.message;return;}j.status=e.code==='40001'?'conflict':e.code==='DEPENDENCY'?'pending':window.bookkeepingDelivery516?bookkeepingDelivery516.transient(e)?'uncertain':'blocked':e.code&&!/NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED|^5\d\d$/.test(e.code)&&!/(fetch|network|timeout)/i.test(e.message||'')?'blocked':'uncertain';j.message=j.status==='conflict'?'Another session changed this entry. Your saved change is retained for review.':j.status==='blocked'?'Saved on this device; database rejected synchronization: '+e.message:'Saved on this device; database confirmation is pending. Retry uses the same reference.'});if(ownRows().find(j=>j.id===id)?.status==='uncertain')window.bookkeepingDelivery516?.retrySoon();if(offline14239.offline())break;}
  }
@@ -530,7 +556,7 @@ async function reconcile(remote,checkpoint=new Map()){const c=context();if(loade
  // A fresh complete cloud snapshot supersedes already-confirmed device copies.
  // Keep the receipt for recovery, but never resurrect a removed or subsequently edited
  // entry. The checkpoint prevents retiring work confirmed during this download.
- const period=window.yearWindow14333?.state();const matches=j.entries.every((_,i)=>{const value=desired(j,i),r=j.receipt[i],date=value?.date||j.entries[i].date;if(period&&(date<period.from||date>period.to))return false;const lines=remote.filter(l=>l.dbEntryId===r.entry_id);return value?lines.length&&canonical(fromLines(lines))===canonical(value):!ids.has(r.entry_id)});const covered=j.entries.every((v,i)=>{const date=desired(j,i)?.date||v.date;return !period||date>=period.from&&date<=period.to});if(matches||covered&&checkpoint.get(j.id)===canonical(j)){j.retired=true;j.retirementReason143195=matches?'Confirmed in journal':'Superseded by fresh company journal';}}return list});}
+ const period=window.yearWindow14333?.state();const matches=j.entries.every((_,i)=>{const value=desired(j,i),r=j.receipt[i],date=value?.date||j.entries[i].date;if(period&&(date<period.from||date>period.to))return false;const lines=remote.filter(l=>l.dbEntryId===r.entry_id);return value?lines.length&&canonical(fromLines(lines))===canonical(storedContent(value)):!ids.has(r.entry_id)});const covered=j.entries.every((v,i)=>{const date=desired(j,i)?.date||v.date;return !period||date>=period.from&&date<=period.to});if(matches||covered&&checkpoint.get(j.id)===canonical(j)){j.retired=true;j.retirementReason143195=matches?'Confirmed in journal':'Superseded by fresh company journal';}}return list});}
 function findings(){const result=pending().map(j=>({id:j.id,kind:'journal',periods:[...new Set([...j.entries,...j.changes.map(o=>o.value).filter(Boolean)].map(v=>v.date.slice(0,7)))],critical:['blocked','conflict','uncertain'].includes(j.status),title:j.entries[0]?.memo||'Journal entry',detail:j.message||'Saved on this device. Waiting to synchronize.',status:j.status,job:j}));if(error)result.push({id:'journal-storage14385',kind:'storage',periods:[],critical:true,title:'Journal device storage',detail:error,status:'blocked'});return result}
 async function acceptNextNumber(id){
  const c=context();await initialize();assert(c);
@@ -547,15 +573,47 @@ async function deliver(id){
  const job=ownRows().find(j=>j.id===id);
  if(['blocked','conflict'].includes(job?.status))throw Error(job.message+' Review or cancel this change in Data Check.');
 }
+async function retryReviewed(id){
+ const c=context();await initialize();assert(c);
+ if(!canCancel(id))throw Error('Only a rejected journal edit can be retried after review.');
+ await offline14239.confirmConnection();assert(c);
+ await sync({targetId:id});assert(c);
+ const job=ownRows().find(j=>j.id===id);
+ if(job&&['blocked','conflict'].includes(job.status))throw Error(job.message||'The database still needs this edit reviewed.');
+ if(job?.changes.some(op=>op.status!=='saved'))throw Error('The journal edit is still waiting for database confirmation.');
+}
 function deliveryMessage(id,label){const j=ownRows().find(j=>j.id===id);return j?.status==='saved'?label+' saved to Supabase.':label+' retained on this device · Pending connection. It will send automatically when connected.';}
 function requestSync(){window.idleSync14341?.request();}
+// Compare the fields the person actually entered. A successful post can refresh
+// balances or validation state before payloads() is called again; those derived
+// changes must not leave an already posted journal in the editor.
+function entryFields(){const editor=document.getElementById('journalEntry98');return JSON.stringify({
+ date:document.getElementById('jeTransDate')?.value,memo:document.getElementById('jeGeneralMemo')?.value,
+ multiple:document.getElementById('jeMultipleDates')?.checked,mode:window.entry1430?.mode,
+ document:document.getElementById('journalDocumentRef')?.value,voucher:document.getElementById('jeVoucher14299')?.value,
+ rates:[...editor.querySelectorAll('input[data-fx-rate14383]')].map(input=>[input.dataset.fxRate14383,input.value]),
+ rows:[...editor.querySelectorAll('#jeLinesBody tr')].map(row=>({account:row.querySelector('.je-line-acc')?.value,
+  memo:row.querySelector('.je-line-memo')?.value,debit:row.querySelector('.je-line-dr')?.value,
+  date:row.querySelector('.je-line-date')?.value,rate:row.dataset.explicitFx291?row.dataset.fxRate14383:null,
+  credits:[...row.querySelectorAll('.je-line-cr')].map(input=>[input.dataset.currency,input.value])}))});}
 function payloads(doc=window.vouchers14299?.readDocument?.(true)){const invalid=document.querySelector('#journalEntry98 .account-search1428:invalid');if(invalid)throw Error('Choose a valid account before posting.');if(window.entry1430?.mode==='single'){entry1430.sync();const error=document.getElementById('simpleRows1430')?.parentElement?.dataset.error;if(error)throw Error(error);}const state=collectLiveJournalGroups();if(state.errors.length)throw Error(state.errors[0]);if(state.differences.length)throw Error('Each currency must balance before posting.');const memo=document.getElementById('jeGeneralMemo').value.trim();if(!memo)throw Error('Enter a general description.');const groups=Object.entries(state.grouped).filter(([,g])=>g.lines.length);if(!groups.length||groups.length>100)throw Error('Provide 1 to 100 posting dates.');return groups.map(([date,g])=>{if(g.lines.length<2||g.lines.some(l=>!l.account?.id))throw Error('Every date needs at least two valid balanced lines.');if(PeriodReview.status(date.slice(0,7))!=='open')throw Error('Only open periods can be saved here.');return {...(doc?.slip?{p_cash_slip_ref:doc.slip}:{}),p_transaction_date:date,p_memo:memo,p_prefix:String(ApplicationSettings.accounting?.journalPrefix||businessInitials()||'OJM').trim(),p_digits:Math.max(3,Math.min(9,Number(ApplicationSettings.accounting?.journalDigits)||6)),p_lines:g.lines.map(l=>({line_date:l.line_date||date,account_id:l.account.id,description:l.memo,currency_code:l.currency,debit:Number(l.debit||0),credit:Number(l.credit||0),fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}))}})}
+async function completedPayloads518(entries,exclude=null){
+ const chart=AccountingStore.accounts||[],byId=new Map(chart.map(a=>[String(a.id),a]));
+ for(const entry of entries){
+  const lines=entry.p_lines.map(l=>({account:byId.get(String(l.account_id)),currency:l.currency_code,memo:l.description,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}));
+  if(lines.some(l=>!l.account))throw Error('Reselect the journal account and try again.');
+  const complete=window.completeDirectForeignJournal518;
+  if(complete){const completed=await complete({lines},entry.p_transaction_date,exclude);
+   entry.p_lines=completed.map(l=>({line_date:l.line_date||entry.p_transaction_date,account_id:l.account.id,description:l.memo,currency_code:l.currency,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}));}
+ }
+ return entries;
+}
 
 function validateRecovery(j){
  if(!j||typeof j.id!=='string'||!Array.isArray(j.entries)||!j.entries.length||j.entries.length>100||!Array.isArray(j.changes)||j.changes.length>10000)throw Error('Incomplete durable journal recovery.');
  const validShape=v=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v.date)&&typeof v.memo==='string'&&Array.isArray(v.lines)&&v.lines.length>=2&&v.lines.length<=500&&v.lines.every(l=>l.account_id&&l.currency_code&&Number.isFinite(l.debit)&&Number.isFinite(l.credit)&&l.debit>=0&&l.credit>=0&&(l.fx_rate_lak==null||Number.isFinite(l.fx_rate_lak)&&l.fx_rate_lak>0)&&(l.book_rate_lak==null||Number.isFinite(l.book_rate_lak)&&l.book_rate_lak>0));
  if(j.entries.some(v=>!validShape(v)))throw Error('Invalid journal content in recovery file.');
- if(j.payload){if(j.payload.p_request_key!==j.id||canonical((j.payload.p_entries||[j.payload]).map(content))!==canonical(j.entries))throw Error('Journal recovery payload does not match its original content.');}
+ if(j.payload){if(j.payload.p_request_key!==j.id||canonical((j.payload.p_entries||[j.payload]).map(content))!==canonical(j.entries.map(storedContent)))throw Error('Journal recovery payload does not match its original content.');}
  else if(!Array.isArray(j.receipt)||j.receipt.length!==j.entries.length||j.receipt.some(r=>!r.entry_id||!r.entry_no))throw Error('Original database entry reference required.');
  const ids=new Set();for(const op of j.changes){if(!op.id||ids.has(op.id)||!Number.isInteger(op.index)||op.index<0||op.index>=j.entries.length||!['revise','void'].includes(op.kind)||!validShape(op.expected)||op.kind==='revise'&&!validShape(op.value)||!op.reason)throw Error('Invalid journal change in recovery file.');ids.add(op.id);}return j;
 }
@@ -589,10 +647,11 @@ function ready(){
   if(doc?.slip)throw Error('This correction workspace uses a separate posting form. Put the monthly slip reference in its general description.');
   return await oldSubmit();
  }
+ await completedPayloads518(entries);assert(c);
  const saved=canonical(entries),payload={p_request_key:budgetKey||crypto.randomUUID(),...(entries.length===1?entries[0]:{p_entries:entries})};
  const voucher=document.getElementById('jeVoucher14299')?.value;
  if(voucher&&entries.length!==1)throw Error('Use one date when linking a voucher.');
- const editor=document.getElementById('journalEntry98');
+ const editor=document.getElementById('journalEntry98'),originalFields=entryFields();
  let edited=false;
  const onEdit=event=>{if(event.isTrusted)edited=true;};
  editor.addEventListener('input',onEdit,true);
@@ -612,18 +671,21 @@ function ready(){
      // may be recalculated before the original editor is cleared; that does not
      // represent a new transaction. Keep real input edits and all entered FX
      // rates in the comparison so an altered draft is never discarded.
-     const reviewed=e=>e.map(p=>({...p,p_lines:p.p_lines.map(({book_rate_lak,...l})=>l)}));
+     const reviewed=e=>e.map(p=>({...p,p_lines:p.p_lines.filter(l=>!window.JournalCompletion258?.technical(AccountingStore.accounts.find(a=>String(a.id)===String(l.account_id)))).map(({book_rate_lak,...l})=>l)}));
      same=canonical(reviewed(current))===canonical(reviewed(entries));
     }
    }
   }catch{}
-  if(same)clearJournalEntry();
+  // The payload comparison can fail after a confirmed post because refreshed
+  // rates or period validation changed. Clear if the entered fields still match
+  // and no actual input occurred while the request was in flight.
+  if(!edited&&editor.isConnected&&(same||entryFields()===originalFields))clearJournalEntry();
  }finally{foreground.delete(payload.p_request_key);editor.removeEventListener('input',onEdit,true);editor.removeEventListener('change',onEdit,true);}
  window.JournalUndo143103?.reset();paintJournal();
  showCenterStatus(deliveryMessage(payload.p_request_key,'Entry'));
  }catch(e){if(valid(c))showAppNotification('Journal save needs attention',e.message+' Your editor is retained.',true)}finally{submitting=false}};
  const oldEdit=window.loadEntryForEdit;window.loadEntryForEdit=async function(id){const c=context(),lines=JournalModule.entries.filter(l=>l.id===id),expected=lines.length?fromLines(lines):null;const result=await oldEdit(id);if(valid(c)&&JournalModule.editingEntryId===id){editing={id,expected,lines:clone(lines),context:c};window.vouchers14299?.setDocument?.(lines[0]?.cashSlipRef);}return result};
- const oldConfirm=window.confirmEntryOverride;window.confirmEntryOverride=async function(){const id=JournalModule.editingEntryId,lines=JournalModule.entries.filter(l=>l.id===id);if(!lines.length)return oldConfirm();if(window.workflow136?.state.sessions.some(s=>String(s.month).slice(0,7)===lines[0].date.slice(0,7)))return oldConfirm();if(submitting)return;const c=context();submitting=true;try{if(!editing||editing.id!==id||!valid(editing.context))throw Error('Reopen the entry before saving this edit.');const entries=payloads();if(document.getElementById('jeVoucher14299')?.value)throw Error('Use Link in Documents to attach an issued voucher or receipt to an existing entry.');if(entries.length!==1)throw Error('An edit must have one transaction date.');const target=locate(editing.lines),jobId=target?.id||'remote:'+editing.lines[0].dbEntryId;foreground.add(jobId);try{await change(editing.lines,'revise',content(entries[0]),journalEditReason(),editing.expected);assert(c);await deliver(jobId);assert(c);}finally{foreground.delete(jobId);}let unchanged=false;try{unchanged=canonical(payloads())===canonical(entries);}catch{}if(unchanged)finalizePostSuccess();project();refreshAllTables();showCenterStatus(deliveryMessage(jobId,'Edit'));}catch(e){if(valid(c))showAppNotification('Edit retained',e.message,true)}finally{submitting=false}};
+ const oldConfirm=window.confirmEntryOverride;window.confirmEntryOverride=async function(){const id=JournalModule.editingEntryId,lines=JournalModule.entries.filter(l=>l.id===id);if(!lines.length)return oldConfirm();if(window.workflow136?.state.sessions.some(s=>String(s.month).slice(0,7)===lines[0].date.slice(0,7)))return oldConfirm();if(submitting)return;const c=context();submitting=true;try{if(!editing||editing.id!==id||!valid(editing.context))throw Error('Reopen the entry before saving this edit.');const entries=payloads();if(document.getElementById('jeVoucher14299')?.value)throw Error('Use Link in Documents to attach an issued voucher or receipt to an existing entry.');if(entries.length!==1)throw Error('An edit must have one transaction date.');await completedPayloads518(entries,lines[0].dbEntryId);assert(c);const target=locate(editing.lines),jobId=target?.id||'remote:'+editing.lines[0].dbEntryId;foreground.add(jobId);try{await change(editing.lines,'revise',content(entries[0]),journalEditReason(),editing.expected);assert(c);await deliver(jobId);assert(c);}finally{foreground.delete(jobId);}let unchanged=false;try{const reviewed=e=>e.map(p=>({...p,p_lines:p.p_lines.filter(l=>!window.JournalCompletion258?.technical(AccountingStore.accounts.find(a=>String(a.id)===String(l.account_id)))).map(({book_rate_lak,...l})=>l)}));unchanged=canonical(reviewed(payloads()))===canonical(reviewed(entries));}catch{}if(unchanged)finalizePostSuccess();project();refreshAllTables();showCenterStatus(deliveryMessage(jobId,'Edit'));}catch(e){if(valid(c))showAppNotification('Edit retained',e.message,true)}finally{submitting=false}};
  const oldVoid=window.voidLiveJournalEntry;window.voidLiveJournalEntry=function(dbId,id){const lines=JournalModule.entries.filter(l=>l.id===id);if(!lines.some(l=>l.localJournal14385))return oldVoid(dbId,id);pendingVoidTransaction={dbId,entryNo:id,actor:actor(),client:ojmDb};document.getElementById('voidTransactionCaption').textContent='The void is sent directly to Supabase. If the connection is unavailable, it is retained for automatic delivery.';document.getElementById('voidTransactionReason').value='';document.getElementById('voidTransactionError').textContent='';openModal('modalVoidTransaction')};
  const oldVoidConfirm=window.confirmVoidTransaction;window.confirmVoidTransaction=async function(){const p=pendingVoidTransaction;if(!p||p.busy)return;const lines=JournalModule.entries.filter(l=>l.id===p.entryNo);if(!lines.length)return oldVoidConfirm();if(window.workflow136?.state.sessions.some(s=>String(s.month).slice(0,7)===lines[0].date.slice(0,7)))return oldVoidConfirm();const c=context();if(p.actor!==c.actor||p.client!==c.client)return; p.busy=true;try{if(PeriodReview.status(lines[0].date.slice(0,7))!=='open')throw Error('Reopen the period before voiding.');const target=locate(lines),jobId=target?.id||'remote:'+lines[0].dbEntryId;foreground.add(jobId);try{await change(lines,'void',null,document.getElementById('voidTransactionReason').value);assert(c);await deliver(jobId);assert(c);}finally{foreground.delete(jobId);}closeVoidTransactionModal();project();refreshAllTables();showCenterStatus(deliveryMessage(jobId,'Void'));if(ownRows().find(j=>j.id===jobId)?.status==='saved'){await loadTransactionAudit();await window.entryNumber14257?.refresh(true);}}catch(e){if(valid(c))document.getElementById('voidTransactionError').textContent=e.message}finally{p.busy=false}};
  const oldProfile=window.loadLiveProfile;window.loadLiveProfile=async function(...args){const r=await oldProfile.apply(this,args);await initialize();await window.offlineAudit143174?.initialize();project();return r};
@@ -644,6 +706,6 @@ async function refreshDevice(onlyChanges=false){
  if(onlyChanges&&JSON.stringify(previous)===JSON.stringify(latest))return;
  rows=latest;loaded=identity(c);paintJournal();
 }
-window.journalDurable14385={deliver,deliveryMessage,canCancel,cancelRejected,creationTimesByReceipt,acceptNextNumber,payloads,validateRecovery,verifyRecovery,restoreRecovery,acknowledgeFinalDeletion,initialize,create,change,sync,project,reconcile,retirementCheckpoint,findings,pending,content,fromLines,refreshDevice,get running(){return !!flight}};
+window.journalDurable14385={deliver,retryReviewed,deliveryMessage,canCancel,cancelRejected,creationTimesByReceipt,acceptNextNumber,payloads,validateRecovery,verifyRecovery,restoreRecovery,acknowledgeFinalDeletion,initialize,create,change,sync,project,reconcile,retirementCheckpoint,findings,pending,content,fromLines,refreshDevice,get running(){return !!flight}};
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

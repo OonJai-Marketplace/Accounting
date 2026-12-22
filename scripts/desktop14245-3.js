@@ -2695,7 +2695,7 @@ async function review(){
  }
  const save=document.createElement('button');save.className='je-btn je-btn-emerald';save.textContent='Save reviewed versions';save.onclick=async()=>{try{guard(owner);if(conflict.conflicts.some(x=>!choices[x.id]))throw Error('Choose a version for every conflicting template.');archive(owner,conflict.local);archive(owner,conflict.server);await sync({choices,expected:conflict});await renderTemplateManager();}catch(e){showAppNotification('Template conflict',e.message,true);}};host.append(save);
 }
-window.TemplateCloud275={resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
+window.TemplateCloud275={hasPending(){const owner=TemplateStore.actor();try{guard(owner);return !(state.owner===owner&&(state.conflict||state.blocked))&&!equal(snapshot(),metadata().base);}catch{return false;}},resumePending,sync,queue,decorate,status,merge,validate,recover,restoreOne,restoreCloud,renderFailure,snapshot,missingContent,recoverMissingRetained};
 // Reconnect and session recovery are owned by bookkeepingDelivery516.
 window.addEventListener('idle-sync14341',()=>void sync());
 })();
@@ -3420,11 +3420,54 @@ function collectLiveJournalGroups() {
   return{grouped,errors,differences};
 }
 
+// A simple foreign receipt or bank-paid expense is entered in its original
+// currency. Complete the carrying-value and FX lines before the journal is
+// saved, using the same calculator as Generate. Never guess a missing fund BR.
+async function completeDirectForeignJournal518(group,date,exclude) {
+  const lines=group.lines,fx=window.JournalCompletion258,rateSource=window.AccountRates143186;
+  if(lines.length!==2||!fx||!rateSource)return lines;
+  const [first,second]=lines,currency=first.currency;
+  if(currency==='LAK'||currency!==second.currency)return lines;
+  const fund=lines.find(l=>fx.fund(l.account)),other=lines.find(l=>l!==fund);
+  if(!fund||!other||fx.technical(other.account))return lines;
+  const receipt=fund.debit>0&&other.credit>0&&fx.type(other.account)==='REVENUE';
+  const payment=fund.credit>0&&other.debit>0&&fx.type(other.account)==='EXPENSE';
+  if(!receipt&&!payment)return lines;
+  const source=lines.map(l=>({account_id:l.account.id,debit:l.debit,credit:l.credit,
+    line_memo:l.memo,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak}));
+  const rates=source.map(l=>Number(l.fx_rate_lak));
+  if(rates.some(r=>!Number.isFinite(r)||r<=0))throw Error('Enter a positive '+currency+' valuation rate before posting.');
+  let balances={};
+  if(payment){
+    source.find(l=>l.account_id===other.account.id).book_rate_lak=other.fx_rate_lak;
+    const book=await rateSource.bookRateFor(fund.account,date,exclude);
+    if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
+    source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    balances={[fund.account.id]:{rate:book}};
+  }
+  const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
+  if(completed.errors.length)throw Error(completed.errors[0].message);
+  const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
+  return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
+    memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
+    line_date:date}));
+}
+window.completeDirectForeignJournal518=completeDirectForeignJournal518;
+
 submitJournalEntry = async function() {
   const actor=liveProfile?.id,db=ojmDb,current=()=>liveProfile?.id===actor&&ojmDb===db;if(!actor)return;
   if(liveProfile?.role!=='admin'&&!livePermission?.can_post_directly){showAppNotification('Access Denied','Direct journal posting is not enabled for this user.',true);return}
   const state=collectLiveJournalGroups();if(state.errors.length){showAppNotification('Check Entry',state.errors[0],true);return}if(state.differences.length){showAppNotification('Unbalanced Entry','Each currency must balance before posting.',true);return}
   const groups=Object.entries(state.grouped).filter(([,g])=>g.lines.length>=2);if(!groups.length){showAppNotification('Incomplete','Enter at least two balanced lines.',true);return}
+  if(groups.length===1&&!window.journalBatch1440?.hasPending()){
+    const [date,group]=groups[0],exclude=JournalModule.entries.find(l=>l.id===JournalModule.editingEntryId)?.dbEntryId||null;
+    try{group.lines=await completeDirectForeignJournal518(group,date,exclude)}catch(error){showAppNotification('Check Valuation',error.message,true);return}
+    if(!current())return;
+  }
+  for(const [,group] of groups){
+    const withdrawal=group.lines.find(line=>line.currency!=='LAK'&&window.JournalCompletion258?.fund(line.account)&&line.credit>0&&!(Number(line.book_rate_lak)>0));
+    if(withdrawal){showAppNotification('Check Valuation','The '+withdrawal.currency+' fund carrying rate is unavailable. Use Generate to complete this journal after loading its recorded balance.',true);return}
+  }
   if(JournalModule.editingEntryId){
     if(groups.length!==1){showAppNotification('One Date Required','An edited entry must remain a single balanced transaction date.',true);return}
     const [date,g]=groups[0],oldLines=JournalModule.entries.filter(row=>row.id===JournalModule.editingEntryId);
@@ -3500,7 +3543,7 @@ async function hydrateSupabaseSession(session) {
     // Never paint the default dashboard or a previous account during this transition.
     applyLiveRoleAccess();checkSession();
     if(typeof restoreStartup88==='function')restoreStartup88();
-    checkSession();window.releaseLogin1443?.();
+    checkSession();if(window.startup14257?.onDemand?.())document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();
     if(window.startupData1443)await startupData1443(checkSession);
     else {const referenceReady=loadReferenceDataFromSupabase();await Promise.all([referenceReady.then(()=>loadJournalFromSupabase()),loadBusinessSettingsFromSupabase(),loadSubmissionsFromSupabase(),loadProfilesFromSupabase(),loadLegalDocumentsFromSupabase()]);}
     checkSession();
@@ -3514,15 +3557,15 @@ async function hydrateSupabaseSession(session) {
 
 // One complete hydration per authenticated identity, including extension wrappers.
 let sessionLoad1430=null, sessionReady1430='', sessionEpoch1430=0;
-function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';}
+function resetSessionLoad1430(){window.negativeFunds475?.stop();window.driveReceiptAlerts?.stop();window.ScanViewer208?.stopLogin();sessionEpoch1430++;sessionReady1430='';sessionLoad1430=null;}
 function startSessionLoad1430(session){
  const id=session?.user?.id;if(window.deviceVault14334?.pending)return Promise.resolve();if(!id||passwordRecoveryMode)return Promise.resolve();
- if(sessionLoad1430){
+ if(sessionLoad1430&&sessionLoad1430.epoch===sessionEpoch1430){
   if(sessionLoad1430.id===id)return sessionLoad1430.promise;
-  return sessionLoad1430.promise.then(()=>startSessionLoad1430(session));
+  const epoch=sessionEpoch1430;return sessionLoad1430.promise.then(()=>{if(epoch===sessionEpoch1430)return startSessionLoad1430(session)});
  }
  if(sessionReady1430===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))return Promise.resolve();
- const epoch=sessionEpoch1430,job={id,promise:null};
+ const epoch=sessionEpoch1430,job={id,epoch,promise:null};
  sessionLoad1430=job;
  job.promise=Promise.resolve().then(()=>hydrateSupabaseSession(session)).then(()=>{
   if(epoch===sessionEpoch1430&&liveProfile?.id===id&&document.getElementById('loginGate')?.classList.contains('is-authenticated'))sessionReady1430=id;
@@ -3547,8 +3590,8 @@ async function initializeSupabaseApp() {
   if(recoveryHint)showPasswordRecoveryForm('Opening the secure recovery session…');
   ojmDb.auth.onAuthStateChange((event,session)=>{
     if(event==='PASSWORD_RECOVERY'){showPasswordRecoveryForm();const button=document.querySelector('#passwordRecoveryForm [type=submit]');if(button)button.disabled=false;return}
-    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode)setTimeout(()=>startSessionLoad1430(session),0);
-    if(event==='SIGNED_OUT'){window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
+    if(event==='SIGNED_IN'&&session&&!passwordRecoveryMode){const epoch=sessionEpoch1430;setTimeout(()=>{if(epoch===sessionEpoch1430)startSessionLoad1430(session)},0);}
+    if(event==='SIGNED_OUT'){document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();window.invalidateRequests1430?.();resetSessionLoad1430();liveProfile=null;DemoAccess.currentUser=null;const error=loginMessageTarget14293();if(error&&!passwordRecoveryMode)error.textContent='';document.getElementById('loginGate')?.classList.remove('is-authenticated')}
   });
   // Handle custom recovery templates with token_hash as well as SDK-managed implicit/PKCE links.
   try{
@@ -3579,7 +3622,7 @@ const PeriodReview={selectedMonth:new Date().toISOString().slice(0,7),periods:{}
   status(month=this.selectedMonth){return this.periods[month]?.status||'open'}
 };
 function periodEntries(month=PeriodReview.selectedMonth){return JournalModule.entries.filter(entry=>String(entry.date).slice(0,7)===month)}
-function selectReviewPeriod(month){if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}
+async function selectReviewPeriod(month){const actor=liveProfile?.id,db=ojmDb;try{if(month&&window.yearWindow14333&&!yearWindow14333.covers(month+'-01',yearWindow14333.monthRange(month).to))await yearWindow14333.ensure(month+'-01',month+'-01');if(liveProfile?.id!==actor||ojmDb!==db)return;if(month)PeriodReview.selectedMonth=month;renderPeriodReview()}catch(e){showCenterStatus(e.message,true)}}
 function setupPeriodSelector(month=PeriodReview.selectedMonth){const input=document.getElementById('periodReviewMonth105');if(input&&input.value!==month){input.value=month;input.dispatchEvent(new Event('input',{bubbles:true}))}}
 function renderPeriodReview(){
   const month=PeriodReview.selectedMonth,rows=periodEntries(month),ids=[...new Set(rows.map(row=>row.id))],findings=PeriodReview.findings.filter(item=>item.month===month),status=PeriodReview.status(month);
@@ -5838,7 +5881,8 @@ changePeriodStatus=async function(next){
   return true;
 };
 async function closeMonthFromAccounts(targetMonth){
-  const actor=liveProfile?.id;const month=targetMonth||document.getElementById('closeMonth67')?.value;if(!month)return;
+  const actor=liveProfile?.id,db=ojmDb;const month=targetMonth||document.getElementById('closeMonth67')?.value;if(!month)return;
+  try{await window.yearWindow14333?.ensure(month+'-01',month+'-01')}catch(e){showCenterStatus(e.message,true);return}if(liveProfile?.id!==actor||ojmDb!==db)return;
   const rows=periodEntries(month);if(!rows.length){showAppNotification('No Entries','There are no posted entries in this month.',true);return}
   const currencies=[...new Set(rows.map(r=>r.currency))];
   if(currencies.some(c=>Math.abs(rows.filter(r=>r.currency===c).reduce((n,r)=>n+Number(r.debit)-Number(r.credit),0))>0.005)){showAppNotification('Unbalanced Month','Resolve the currency balances before closing.',true);return}
@@ -6117,7 +6161,7 @@ function restoreStartup88(){
  if(restore&&Array.isArray(saved.openTabs)){openSubUserTabs=saved.openTabs;activeSubUserId=saved.activeSubUserId;}
  window.phoneLanding14225={id:liveProfile?.id,fresh:!!startup88.fresh};
  const savedTarget=window.normalizeReportTarget14262?.(saved?.view)||saved?.view;
- const target=document.documentElement.dataset.device132==='phone'?(personal?'sub-users-workspace':'sub-users-home14229'):restore&&document.getElementById(savedTarget)&&canAccessAppTarget(savedTarget)?savedTarget:(personal?'sub-users-workspace':canAccessAppTarget(preferred)&&document.getElementById(preferred)?preferred:canAccessAppTarget('dashboard')?'dashboard':firstPermittedAppTarget());
+ const target=document.documentElement.dataset.device132==='phone'?(personal?'sub-users-workspace':'sub-users-home14229'):restore&&document.getElementById(savedTarget)&&canAccessAppTarget(savedTarget)?savedTarget:(personal?'sub-users-workspace':canAccessAppTarget('dashboard')?'dashboard':canAccessAppTarget(preferred)&&document.getElementById(preferred)?preferred:firstPermittedAppTarget());
  if(personal&&!restore){openSubUserTabs=[{key:'self',userId:liveProfile.id,permanent:!livePermission?.can_approve}];activeSubUserId='self';window.v49SetView?.(liveProfile.id,'home');}
  if(restore&&savedTarget==='journal'&&target==='journal'){
   const search=document.getElementById('jeSearchInput');
@@ -7513,7 +7557,7 @@ function saveLeave82(){const form=document.getElementById('leaveForm82'),d=form8
  const duration=(Date.parse(d.to)-Date.parse(d.from))/86400000+1;
  const requests=ids.map(employeeId=>{const e=Work82.employees.find(e=>e.id===employeeId);if(!e||e.data.active===false||e.data.archived)throw Error('Select active employees only.');
  if(Work82.leaves.some(r=>r.data.employeeId===employeeId&&r.data.status!=='cancelled'&&d.from<=r.data.to&&d.to>=r.data.from))throw Error('Overlapping leave for '+e.data.name+'. No new requests were saved.');
- let data={...d,employeeId,status:'pending'};if(window.hrWorkspace14306?.prepareLeaveRequest)data=hrWorkspace14306.prepareLeaveRequest(data,true);
+ let data={...d,employeeId,status:'pending',submittedAt:new Date().toISOString()};if(window.hrWorkspace14306?.prepareLeaveRequest)data=hrWorkspace14306.prepareLeaveRequest(data,true);
  if(!Number.isFinite(Number(data.days))||Number(data.days)<=0||Number(data.days)>duration)throw Error('Review working days for '+e.data.name+'.');return {name:e.data.name,data};});
  const saved=[],waiting=[];window.leaveBatchSaving82=true;
  try{for(const request of requests){guard();const result=await saveWork82('leaves',request.data);guard();saved.push(request.name);if(result._pending14333)waiting.push(request.name);const option=[...form.elements.employeeId.options].find(o=>o.value===request.data.employeeId);if(option)option.selected=false;syncLeaveEmployees82(form)}}
@@ -7522,7 +7566,7 @@ function saveLeave82(){const form=document.getElementById('leaveForm82'),d=form8
  window.hrWorkspace14306?.finishLeaveBatch?.();renderWork82();showCenterStatus(waiting.length?'Leave for '+waiting.join(', ')+': waiting for database confirmation. '+(saved.length-waiting.length)+' confirmed. Open Synchronization; do not enter these requests again.':saved.length+' leave request'+(saved.length===1?'':'s')+' saved to company records for review.');
 })}
 
-function leaveStatus82(id,status){runAction82(async()=>{const r=Work82.leaves.find(x=>x.id===id);if(!r)return;if(window.payrollWindow14334?.finalized(r.data.month,r.data.employeeId)||Work82.runs.some(run=>run.data.status==='finalized'&&run.data.month===r.data.month&&run.data.rows.some(x=>x.employeeId===r.data.employeeId)))throw Error('That month has finalized payroll. Record the correction in a new payroll period.');const data=status==='approved'&&window.hrWorkspace14306?hrWorkspace14306.leaveApprovalData(r):r.data;const decision=data.hub&&status==='cancelled'&&r.data.status==='pending'?{hub:true,rejected:true,employeeId:data.employeeId,type:data.type,from:data.from,to:data.to,month:data.month,status}:{...data,status};await saveWork82('leaves',decision,r);renderWork82()})}
+function leaveStatus82(id,status){runAction82(async()=>{const r=Work82.leaves.find(x=>x.id===id);if(!r)return;if(window.payrollWindow14334?.finalized(r.data.month,r.data.employeeId)||Work82.runs.some(run=>run.data.status==='finalized'&&run.data.month===r.data.month&&run.data.rows.some(x=>x.employeeId===r.data.employeeId)))throw Error('That month has finalized payroll. Record the correction in a new payroll period.');const data=status==='approved'&&window.hrWorkspace14306?hrWorkspace14306.leaveApprovalData(r):r.data;const decision=data.hub&&status==='cancelled'&&r.data.status==='pending'?{hub:true,rejected:true,employeeId:data.employeeId,type:data.type,from:data.from,to:data.to,month:data.month,status,hrSubmittedAt:data.hrSubmittedAt||'',requestedCalendarDays:data.requestedCalendarDays||0}:{...data,status};await saveWork82('leaves',decision,r);renderWork82()})}
 
 function closeLeavePeriod200(e,contract,outcome){
  const start=e.data.renewal||contract.start,end=outcome.date,types=['vacation','sick','personal','bereavement'],used={},allowance={},remainingAgainstAllowance={};
@@ -7618,7 +7662,7 @@ function print82(title,content,period='',options={}){
 }
 function payrollVoucher82(run,x){const leave=(run.leaveSnapshot||Work82.leaves.filter(r=>r.data.status==='approved'&&r.data.month===run.month).map(r=>r.data)).filter(r=>r.employeeId===x.employeeId);return `<article class="voucher82">${run.isSample?'<p data-report-notice270 class="notice82 warn82"><strong>SAMPLE — NOT FOR PAYMENT</strong></p>':''}<h2>Salary Payment Voucher · ${esc82(run.month)}</h2><p>${esc82(run.reference)}</p><p data-report-notice270>${run.status==='finalized'?'FINALIZED CALCULATION':'DRAFT — NOT FINALIZED'}</p><p><strong>${esc82(x.employee.name)}</strong> · ${esc82(x.employee.code)} · ${esc82(x.employee.position)}</p>${table82(['Description','Amount','Currency'],[['Contract salary',money82(x.contract),esc82(x.currency)],['LAK per 1 '+esc82(x.currency),formatAppRate(x.rate),'LAK'],['Overtime',money82(x.overtime),'LAK'],['Taxable allowance',money82(x.allowance),'LAK'],['Late time deduction',money82(x.late),'LAK'],['Unpaid days deduction ('+money82(x.unpaidDays)+' days)',money82(x.absence),'LAK'],['Other internal deductions',money82(x.penalty+x.other),'LAK'],['Gross earnings',money82(x.gross),'LAK'],['Employee SSO',money82(x.employeeSso),'LAK'],['Employee PIT',money82(x.employeePit),'LAK'],['Net pay',money82(x.net),'LAK'],['Reimbursement',money82(x.reimbursement),'LAK'],['Paid holiday / leave (already included)',money82(x.paidLeaveValue),'LAK'],['Less cash advance recovery',money82(x.cashAdvance??x.advance),'LAK'],['Less loan repayment',money82(x.loanRecovery),'LAK'],['Final amount to pay','<strong>'+money82(x.paidAmount)+'</strong>',esc82(x.currency)]])}<p>Rate date: ${esc82(run.rateDate?formatAppDate(run.rateDate):'')} · Source: ${esc82(run.rateSource||'LAK contract — no conversion')}<br>Approved leave: ${esc82(leave.map(l=>l.type+' '+l.days+' days ('+(l.paid==='yes'?'paid':'unpaid')+')').join('; ')||'None recorded')}. Paid leave is included in monthly salary.<br>Supporting reference: ${esc82(run.rows.find(r=>r.employeeId===x.employeeId)?.input.note||'—')}</p><p>I acknowledge receipt of __________________ ${esc82(x.currency)} on __________________.</p><div class="signatures82"><div>Employee signature</div><div>Authorized by</div><div>Witness / paid by</div></div><p data-report-notice270>Printing this voucher does not mark the salary paid or post a journal entry.</p></article>`}
 function printPayroll82(vouchers=false){try{if(!Work82.run)throw Error('Open a payroll run first.');if(Work82.run.status!=='finalized')updateRun82();const r=Work82.run,results=runResults82();const body=vouchers?results.map(x=>payrollVoucher82(r,x)).join(''):`<p>${esc82(r.reference)}</p><p data-report-notice270>${r.status==='finalized'?'FINALIZED':'DRAFT — NOT FINALIZED'}</p>${payrollSummary82(results)}${attendanceReport82(r)}${section82('Applied Settings',configSummary82(r.config||payrollConfig82()))}<p>Rate date: ${esc82(r.rateDate?formatAppDate(r.rateDate):'')} · Source: ${esc82(r.rateSource||'No currency conversion')}<br>${esc82(r.notes)}</p><div class="signatures82"><div>Prepared by: ${esc82(r.finalizedBy||liveProfile.full_name||liveProfile.email)}</div><div>Reviewed / approved by</div></div>`;print82(vouchers?'Salary Vouchers':'Payroll Register',body,r.month)}catch(e){showCenterStatus(e.message,true)}}
-function printLeave82(){const rows=[...Work82.leaves].sort((a,b)=>employeeOrder82(a,b)||a.data.from.localeCompare(b.data.from));print82('Employee Leave Report',section82('Current Entitlements',table82(['Employee','Vacation available','Vacation used','Sick used','Personal used','Bereavement used','Period begins'],orderedEmployees82().map(leaveSummary82)))+historicalLeaveHistory200()+section82('Leave Records',table82(['Employee','Dates','Type','Days','Paid','Informed / form','Status','Reason / reference'],rows.map(r=>{const d=r.data;return[esc82(Work82.employees.find(e=>e.id===d.employeeId)?.data.name||'Former employee'),esc82(formatAppDate(d.from)+' – '+formatAppDate(d.to)),esc82(d.type),leaveDayNumber466(d.days),d.paid==='yes'?'Yes':'No',(d.informed?'Yes':'No')+' / '+(d.formReceived?'Yes':'No'),esc82(d.status),esc82(d.notes+' · '+d.reference)]}))),today82())}
+function printLeave82(){const rows=[...Work82.leaves].sort((a,b)=>employeeOrder82(a,b)||a.data.from.localeCompare(b.data.from));print82('Employee Leave Report',section82('Current Entitlements',table82(['Employee','Vacation available','Vacation used','Sick used','Personal used','Bereavement used','Period begins'],orderedEmployees82().map(leaveSummary82)))+historicalLeaveHistory200()+section82('Leave Records',table82(['Employee','Leave span','Calendar days','Type','Working days','Paid','Informed / form','Status','Reason / reference'],rows.map(r=>{const d=r.data;return[esc82(Work82.employees.find(e=>e.id===d.employeeId)?.data.name||'Former employee'),esc82(formatAppDate(d.from)+' – '+formatAppDate(d.to)),leaveDayNumber466(HRCalendarModel14306.leaveSpan(d.from,d.to)),esc82(d.type),leaveDayNumber466(displayedLeaveDays524(d)),d.paid==='yes'?'Yes':'No',(d.informed?'Yes':'No')+' / '+(d.formReceived?'Yes':'No'),esc82(d.status),esc82(d.notes+' · '+d.reference)]}))),today82())}
 function printOperational82(){try{const d=Work82.reportRecord?.data.kind==='subuser'?Work82.reportRecord.data:buildSubReport82();if(d&&!reportBooks.closedRange(d.from,d.to))throw Error('Choose dates in closed books.');if(d)print82(d.type==='petty'?'Petty Cash Liquidation':'Daily Shift Cover Sheet',subReportHtml82(d,true),d.from+' to '+d.to)}catch(e){showCenterStatus(e.message,true)}}
 function printFinance82(){try{const d=buildFinance82();if(d)print82(d.mode==='request'?'Budget Request':'Financing Utilization',financeHtml82(d),d.date)}catch(e){showCenterStatus(e.message,true)}}
 async function newFinance82(){if(!await ui117.confirm('Start a new financing report? Save the current report first if needed.'))return;Object.assign(Finance82,{reference:'',date:today82(),recipient:'',purpose:'',mode:'request',notes:'',reviewer:'',lines:[],movements:[],conversions:[]});Work82.reportRecord=null;Work82.report=null;renderWork82()}
@@ -7661,7 +7705,7 @@ function renderSettingsAudit82(){mount82('settings-integration82','Settings Inte
 function linkSsoFields82(){if(!desktop80.matches)return;const form=document.querySelector('[data-settings-group="payroll"]');if(!form)return;for(const [field,key]of [['employeeSsoRate','ssoEmployeeRate'],['employerSsoRate','ssoEmployerRate']]){const n=form.elements.namedItem(field);if(n){n.value=ApplicationSettings.tax[key];n.readOnly=true;n.title='Maintained in Statutory Settings'}}if(!document.getElementById('ssoSource82')){const p=document.createElement('p');p.id='ssoSource82';p.className='notice82 only-desktop82';p.textContent='SSO rates are maintained in Statutory Settings. Payroll uses those rates and the statutory contribution ceiling.';form.prepend(p)}}
 const saveSettingsBefore82=saveSettingsGroup;saveSettingsGroup=function(event){const form=event.currentTarget,group=form.dataset.settingsGroup;if(desktop80.matches&&['tax','payroll'].includes(group)){try{const draft=structuredClone(ApplicationSettings);draft[group]={...draft[group],...collectSettingsForm(form)};payrollConfig82(draft)}catch(e){event.preventDefault();showAppNotification('Review Settings',e.message,true);return false}}const result=saveSettingsBefore82(event);if(result===false)return false;linkSsoFields82();if(['tax','payroll'].includes(group)&&Work82.run?.status==='draft'){Work82.run.reviewed=false;const review=document.querySelector('#runMeta82 [name=reviewed]');if(review)review.checked=false;updateRun82()}return result};
 const printBefore82=printDesktopReport79;printDesktopReport79=function(kind){if(!desktop80.matches)return printBefore82(kind);print82(reportNames79[kind],`<p>Posted journal · ${esc82(formatAppDate(Reports79.from))} – ${esc82(formatAppDate(Reports79.to))}</p>`+reportContent79(kind,true)+(Reports79.notes[kind]?'<h3>Notes / findings</h3><p>'+esc82(Reports79.notes[kind])+'</p>':''),Reports79.from+' to '+Reports79.to)};
-const switchWorkBefore82=switchTab;switchTab=function(id,...args){if(Work82.run?.status==='draft'&&document.querySelector('#payroll-entries.active,#payroll-deductions.active'))updateRun82();const result=switchWorkBefore82(id,...args);if(desktop80.matches){if(/^(payroll-|hr-)/.test(id)||['report-subusers82','report-financing82','transactions-budget14313','report-payroll','settings-payroll','settings-integration82'].includes(id))renderWork82();if(['payroll-overview','payroll-employees','payroll-entries','payroll-deductions','payroll-history','report-subusers82','report-financing82','transactions-budget14313','report-payroll'].includes(id)&&!window.startup14257?.isPrepared('payroll'))loadWork82();if(id==='settings-payroll')linkSsoFields82()}return result};
+const switchWorkBefore82=switchTab;switchTab=function(id,...args){if(Work82.run?.status==='draft'&&document.querySelector('#payroll-entries.active,#payroll-deductions.active'))updateRun82();const result=switchWorkBefore82(id,...args);if(desktop80.matches){if(/^(payroll-|hr-)/.test(id)||['report-subusers82','report-financing82','transactions-budget14313','report-payroll','settings-payroll','settings-integration82'].includes(id))renderWork82();if(['payroll-overview','payroll-employees','payroll-entries','payroll-deductions','payroll-history','report-subusers82','report-financing82','transactions-budget14313','report-payroll'].includes(id)&&!window.startup14257?.onDemand?.()&&!window.startup14257?.isPrepared('payroll'))loadWork82();if(id==='settings-payroll')linkSsoFields82()}return result};
 const logoutWorkBefore82=logoutDemoUser;logoutDemoUser=async function(){Object.assign(Work82,{owner:null,loaded:false,loading:false,error:'',employees:[],leaves:[],runs:[],reports:[],run:null,runRecord:null,employee:null,report:null,reportRecord:null,busy:false});Object.assign(SubReport82,{user:'',fund:'',days:[],reference:'',notes:'',opening:0,reviewer:''});Object.assign(Finance82,{lines:[],movements:[],reference:'',notes:'',recipient:'',purpose:'',reviewer:''});document.querySelectorAll('.desktop82,.print-frame82').forEach(n=>n.remove());return logoutWorkBefore82()};
 function responsiveWork82(){document.querySelectorAll('.nav-links .only-desktop82').forEach(n=>n.hidden=!desktop80.matches);if(desktop80.matches){linkSsoFields82();renderWork82()}else{const f=document.querySelector('[data-settings-group="payroll"]');for(const key of ['employeeSsoRate','employerSsoRate'])if(f?.elements[key]){f.elements[key].readOnly=false;f.elements[key].value=ApplicationSettings.payroll[key]}}}
 for(const [parent,id,label]of [['reports','report-subusers82','Sub-user Reports'],['reports','report-financing82','Budget & Financing Reports']]){const p=APP_PERMISSION_TREE.find(p=>p.id===parent);if(p&&!p.children.some(c=>c[0]===id))p.children.push([id,label])}
@@ -8469,7 +8513,7 @@ function historyView(id){
  const salaryHistory=id==='payroll-history', report=!salaryHistory;
  const closed=r=>(r.data.status==='finalized'||r.data.correction277)&&!r.data.isSample;
  const historyRuns=salaryHistory?Work82.runs.filter(closed):Work82.runs.filter(r=>reportBooks.closed(r.data.month));
- const requested=historyMonth14341.choose(id,historyRuns.map(r=>r.data.month));
+ const requested=historyMonth14341.choose(id,[...historyRuns.map(r=>r.data.month),...(Work82.payrollIndex14334||[]).filter(r=>salaryHistory?r.status==='finalized':reportBooks.closed(r.month)).map(r=>r.month)]);
  const selected=report&&!reportBooks.closed(requested)?reportBooks.closedMonths().at(-1)||'':requested;
  const monthRuns=historyRuns.filter(r=>r.data.month===selected);
  const query=report&&ui.search.trim().toLowerCase();
@@ -8761,17 +8805,17 @@ mountSettings();
     const kind=data.type==='minorSick'?'sick':data.type;
     const reason=kind==='personal'?['Personal leave',data.notes].filter(Boolean).join(' — '):data.notes;
     const rule='border-bottom:1px solid #535c56;box-sizing:border-box;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap';
-    const label=value=>'<strong style="font-size:13pt;font-weight:700">'+value.toUpperCase()+'</strong>';
+    const label=value=>'<strong style="font-size:10pt;font-weight:700">'+value.toUpperCase()+'</strong>';
     const valueLine=value=>'<span style="flex:1;min-height:6mm;padding:0 1mm;'+rule+'">'+text(value)+'</span>';
     const row=(name,body)=>'<div style="display:flex;align-items:baseline;gap:3mm;margin:7mm 0">'+label(name)+body+'</div>';
-    const tick=(checked,caption)=>'<span style="white-space:nowrap"><span style="display:inline-block;width:4.5mm;height:4.5mm;box-sizing:border-box;border:1px solid #344038;text-align:center;vertical-align:middle;line-height:4mm;font-family:Arial;font-size:11pt">'+(checked?'✓':'')+'</span> '+caption+'</span>';
+    const tick=(checked,caption)=>'<span style="white-space:nowrap"><span style="display:inline-block;width:4.5mm;height:4.5mm;box-sizing:border-box;border:1px solid #344038;text-align:center;vertical-align:middle;line-height:4mm;font-family:Arial;font-size:9pt">'+(checked?'✓':'')+'</span> '+caption+'</span>';
     const yesNo=value=>'<span style="display:flex;gap:5mm;align-items:baseline;font-weight:700">'+tick(value==='yes','Yes')+tick(value==='no','No')+'</span>';
     const declaration=(message,value)=>'<div style="display:flex;align-items:baseline;gap:4mm;margin:4mm 0;font-weight:700"><span style="flex:1">'+message+'</span>'+yesNo(value)+'</div>';
     const writing=(name,value,extra=true)=>'<div style="margin:7mm 0">'+label(name)+'<div style="min-height:10mm;padding:1mm 0;'+rule+'">'+text(value)+'</div>'+(extra?'<div style="min-height:9mm;'+rule+'"></div>':'')+'</div>';
     const signature=(name,signedDate)=>'<div style="display:flex;align-items:baseline;gap:3mm;margin:2mm 0">'+label(name)+'<span style="flex:1;min-height:18mm;'+rule+'"></span>'+label('Date:')+'<span style="width:32mm;min-height:6mm;'+rule+'">'+text(date(signedDate))+'</span></div>';
     const types=[['Sick',kind==='sick'],['Vacation',kind==='vacation'],['Time without pay',['absent','unpaid'].includes(kind)],['Bereavement',kind==='bereavement'],['Other',['personal','other'].includes(kind)]];
-    return '<div data-leave-form-page="1" style="font-family:Arial;font-size:12pt;line-height:1.3;color:#151715;overflow-wrap:anywhere">'+
-      '<div style="text-align:left;font-family:Georgia;font-size:34pt;line-height:1.1;margin:0 0 9mm"><strong>Leave Request Form</strong></div>'+
+    return '<div data-leave-form-page="1" style="font-family:Arial;font-size:10pt;line-height:1.3;color:#151715;overflow-wrap:anywhere">'+
+      '<div style="text-align:left;font-family:Georgia;font-size:20pt;line-height:1.1;margin:0 0 9mm"><strong>Leave Request Form</strong></div>'+
       row('Employee’s name:',valueLine(employee.name))+
       row('Dates requested:',label('From:')+valueLine(date(data.from))+label('To:')+valueLine(date(data.to)))+
       label('Type of absence:')+'<div style="display:flex;justify-content:space-between;gap:2mm;margin:4mm 0;font-weight:700">'+types.map(([caption,checked])=>tick(checked,caption)).join('')+'</div>'+
@@ -8785,14 +8829,21 @@ mountSettings();
   function printLeaveApplication(id) {
     const record=(Work82.leaves||[]).find(item=>item.id===id),data=record?.data||{};
     const employee=Work82.employees.find(item=>item.id===data.employeeId)?.data||{};
-    return openLeavePrint(data,employee);
+    return openLeavePrint(data,employee,record);
   }
   window.printHubLeaveRequest=function(r){
     const data={...r.form_details,employeeId:r.employee_id,type:r.kind,from:r.starts,to:r.ends,days:1+(Date.parse(r.ends)-Date.parse(r.starts))/86400000,notes:r.reason,status:'pending'};
-    return openLeavePrint(data,{name:r.submitted_name});
+    return openLeavePrint({...data,hrSubmittedAt:r.form_details?.hrSubmittedAt||r.received},{name:r.submitted_name});
   };
-  function openLeavePrint(data,employee){
-    return window.openDocumentEditor105({title:'Leave Request Form',category:'Human Resources',employeeId:data.employeeId||'',printPreview:true,leaveRequest459:true,source:'hr-leave',reportSignatories275:{reportSignatories275:true,enabled:false,signers:[]},html:leaveRequestHtml459(data,employee),settings:{paper:'A4',orientation:'portrait',font:'Times New Roman',size:10.5,line:1.24,top:13,right:10,bottom:12,left:10,headerGap:2,footerGap:2,showBusinessName:false,pageNumbers:false,headerPlacement:'none',footerPlacement:'none',applyHeader:false,applyFooter:false,headerImage:'',footerImage:''}});
+  function leaveStamp524(value){
+    const d=new Date(value||'');return Number.isNaN(+d)?'Not recorded':new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Vientiane',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d)+' (Laos time)';
+  }
+  function openLeavePrint(data,employee,record){
+    const submitted=leaveStamp524(data.hrSubmittedAt||data.submittedAt||record?.created_at);
+    const approved=data.status==='approved'?leaveStamp524(data.approvedAt):'Pending';
+    const approver=data.status==='approved'?(data.approvedByName||'Not recorded'):'—';
+    const leaveAudit524=record||data.hrSubmittedAt?'Request sent: '+submitted+'  ·  Approved: '+approved+'  ·  Approved by: '+approver:'';
+    return window.openDocumentEditor105({title:'Leave Request Form',category:'Human Resources',employeeId:data.employeeId||'',printPreview:true,leaveRequest459:true,leaveAudit524,source:'hr-leave',reportSignatories275:{reportSignatories275:true,enabled:false,signers:[]},html:leaveRequestHtml459(data,employee),settings:{paper:'A4',orientation:'portrait',font:'Times New Roman',size:10,line:1.24,top:28,right:18,bottom:24,left:18,headerGap:2,footerGap:2,showBusinessName:false,pageNumbers:false,headerPlacement:'none',footerPlacement:'none',applyHeader:false,applyFooter:false,headerImage:'',footerImage:''}});
   }
   window.getActiveRecurringWarnings = function () {
     if(!window.PrivateReminders14229?.ready())return [];
@@ -9425,7 +9476,7 @@ let payrollOpenEpoch99=0;
 window.openPayroll99=async function(){
  const actor=liveProfile?.id,db=ojmDb,epoch=++payrollOpenEpoch99,current=()=>actor===liveProfile?.id&&db===ojmDb&&epoch===payrollOpenEpoch99;await loadWork82();if(!current()||Work82.error)return;
  const month=document.getElementById('overviewPayrollMonth97')?.value||appLocalDate().slice(0,7);
- await window.yearWindow14333?.ensure(month+'-01',month+'-01');if(!current())return;await loadWork82();if(!current()||Work82.error)return;payroll95.selectMonth(month);syncPayrollRoster99();switchTab('payroll-entries');renderWork82();
+ window.payrollWindow14334?.select(month+'-01',month+'-01');await window.yearWindow14333?.ensure(month+'-01',month+'-01');if(!current())return;await loadWork82();if(!current()||Work82.error)return;payroll95.selectMonth(month);syncPayrollRoster99();switchTab('payroll-entries');renderWork82();
 };
 function calendar(run){const [y,m]=run.month.split('-').map(Number);return Array.from({length:new Date(y,m,0).getDate()},(_,i)=>({day:i+1,date:run.month+'-'+String(i+1).padStart(2,'0'),weekday:new Date(y,m-1,i+1).getDay()}))}
 function nonWork(run){return (run.status==='finalized'||run.correction277)?(run.nonWorkDays99||run.settingsSnapshot?.payroll?.nonWorkDays99||[]):(ApplicationSettings.payroll.nonWorkDays99||[])}
@@ -9465,7 +9516,7 @@ window.renderAttendance99=function(run,readonly=false){
  const dates=calendar(run),computed=calculations(run),rules=(run.status==='finalized'||run.correction277)?(run.legendSnapshot95||[]):payroll95.legends();
  return `<div class="attendance-toolbar99"><span><label for="hrAttendanceMonth101">Month</label> <input type="month" id="hrAttendanceMonth101" value="${esc(run.month)}" onchange="changeHrAttendanceMonth101(this.value)"> · Click a name to highlight its row; select a day to edit attendance.</span>${readonly?'':'<button type="button" class="je-btn je-btn-secondary" onclick="updateRun82();switchTab(\'settings-payroll\')">Penalty settings</button>'}<button type="button" class="je-btn je-btn-secondary" onclick="openAttendanceLegend101()">Legend</button></div><div class="attendance-scroll99"><table class="attendance-grid99" data-selection-key143154="${esc(attendanceSelectionKey143154(run))}" style="--days99:${dates.length}"><thead><tr><th scope="col">Employee</th>${dates.map(d=>{const schedule=window.hrCalendar14306?.day(d.date,'',run),off=schedule?schedule.work===false:nonWork(run).includes(d.weekday);return `<th scope="col" class="${schedule?.holiday?'holiday238':off?'nonwork99':''}" title="${esc(daysOfWeek[d.weekday]+(schedule?.holiday?' · Holiday · '+schedule.label:''))}">${d.day}</th>`}).join('')}</tr></thead><tbody>${run.rows.map((row,i)=>({row,i})).sort((a,b)=>payroll95.order(a.row,b.row)).map(({row,i})=>`<tr data-employee-id="${esc(row.employeeId)}" class="${attendanceSelection143154.get(attendanceSelectionKey143154(run))===row.employeeId?'attendance-selected143154':''}"><th scope="row" title="${esc(row.employee.name)}"><button type="button" class="attendance-name143154" data-employee-id="${esc(row.employeeId)}" aria-pressed="${attendanceSelection143154.get(attendanceSelectionKey143154(run))===row.employeeId}" onclick="highlightAttendance143154(this)">${esc(shortName(row.employee.name))}</button></th>${dates.map(day=>{const s=status(run,row,day);return `<td class="${s.off?'nonwork99':''}"><button type="button" class="attendance-cell101" style="--dot-color:${esc(s.color)}" title="${esc(row.employee.name+' · '+formatAppDate(day.date)+' · '+s.label+(s.minutes?' · '+s.minutes+' minutes':''))}" aria-label="${esc(row.employee.name+' '+formatAppDate(day.date)+' '+s.label)}" ${readonly||s.kind==='Not yet employed'?'disabled':`onclick="payDay95(${i},'${day.date}')"`}><i class="attendance-dot99" aria-hidden="true"></i></button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>${summary(run,dates,computed)}`;
 };
-window.changeHrAttendanceMonth101=async function(month){const actor=liveProfile?.id,db=ojmDb,epoch=++payrollOpenEpoch99,current=()=>actor===liveProfile?.id&&db===ojmDb&&epoch===payrollOpenEpoch99;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return;await window.yearWindow14333?.ensure(month+'-01',month+'-01');if(!current())return;await loadWork82();if(!current()||Work82.error)return;payroll95.selectMonth(month);syncPayrollRoster99();renderWork82();renderHr99()};
+window.changeHrAttendanceMonth101=async function(month){const actor=liveProfile?.id,db=ojmDb,epoch=++payrollOpenEpoch99,current=()=>actor===liveProfile?.id&&db===ojmDb&&epoch===payrollOpenEpoch99;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return;window.payrollWindow14334?.select(month+'-01',month+'-01');await window.yearWindow14333?.ensure(month+'-01',month+'-01');if(!current())return;await loadWork82();if(!current()||Work82.error)return;payroll95.selectMonth(month);syncPayrollRoster99();renderWork82();renderHr99()};
 window.openAttendanceLegend101=function(){document.getElementById('attendanceLegend101')?.remove();const rules=Work82.run?.status==='finalized'?(Work82.run.legendSnapshot95||[]):payroll95.legends();const box=document.createElement('div');box.id='attendanceLegend101';box.className='pay-overlay95';box.innerHTML=`<section class="pay-dialog95 attendance-legend-dialog101" role="dialog" aria-modal="true" aria-labelledby="attendanceLegendTitle101"><header><h3 id="attendanceLegendTitle101">Attendance Legend</h3><button type="button" aria-label="Close">×</button></header><div class="attendance-legend-list101">${[['#22a06b','Present'],['#94a3a0','Not yet employed'],['#94a3a0','Regular day off / future workday / historical unrecorded'],['#c39131','Public or company holiday'],['#f59e0b','Late'],['#dc2626','Absent'],...rules.filter(r=>r.code!=='A').map(r=>[r.color,r.description])].map(([color,label])=>`<div><i style="background:${esc(color)}"></i><span>${esc(label)}</span></div>`).join('')}<div><i class="muted-dot101"></i><span>Amber holidays can be upcoming; future days are excluded from counts</span></div></div><p>Set working days, hours and holidays in HR → Calendar. Change attendance legend colors in Settings → Payroll.</p></section>`;document.body.append(box);box.querySelector('header button').onclick=()=>box.remove();box.addEventListener('click',e=>{if(e.target===box)box.remove()});box.querySelector('header button').focus()};
 window.renderPayrollAttendanceSummary101=function(run){const computed=calculations(run);const lines=run.rows.flatMap(row=>(row.input.attendance||[]).filter(a=>(run.status==='finalized'||!beforeEmployment234(row.employee,a.date))&&(String(a.mark95??a.late??0)!=='0'||a.note||a.override95)).map(a=>{const daily=computed.get(row.employeeId)?.find(x=>x.date===a.date);let rule={rule:null,minutes:0};try{rule=payroll95.parseMark(a.mark95??a.late??0,(run.status==='finalized'||run.correction277)?(run.legendSnapshot95||[]):payroll95.legends())}catch(_){}return `<tr><td>${esc(formatAppDate(a.date))}</td><td>${esc(row.employee.name)}</td><td>${esc(rule.rule?.description||a.note||'Late')} · ${esc(rule.minutes||0)} minutes</td><td>${daily?money(daily.amount)+' ₭':'Pending'}</td></tr>`}));return `<section class="pay-attendance-summary101"><h4>Attendance deductions</h4><div class="data-table82"><table><thead><tr><th>Date</th><th>Employee</th><th>Reason / minutes</th><th>Deduction</th></tr></thead><tbody>${lines.join('')||'<tr><td colspan="4">No attendance deductions recorded for this month.</td></tr>'}</tbody></table></div></section>`};
 window.printPayrollBody99=function(run){
@@ -9825,6 +9876,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function statutoryBalances(){
     const accounts=typeof AccountingStore!=='undefined'?AccountingStore.accounts||[]:[],groups=new Map(),balances=new Map(),start=state.month+'-01',year=state.month.slice(0,4)+'-01-01';
     const cents=v=>Math.round(Number(v||0)*100);
+    for(const b of window.yearWindow14333?.openingFor(start)||[]){const a=accounts.find(a=>String(a.id)===String(b.accountId));if(!a||a.isTechnical||String(a.baseType||a.type).toUpperCase()!=='LIABILITY')continue;const group=groupOf({account:a.name});if(!group)continue;const currency=b.currency,key=group+'|'+currency,net=-cents(b.balance);if(!groups.has(key))groups.set(key,{group,currency,opening:0,credits:0,reductions:0,expense:0,due:0,advance:0});groups.get(key).opening+=net;balances.set(key+'|'+a.id,{key,net});}
     for(const line of postedLines()){
       const date=String(line.date||'').slice(0,10);if(date<year||date.slice(0,7)>state.month)continue;
       const a=accounts.find(a=>line.accountId&&a.id===line.accountId||line.accountCode&&a.code===line.accountCode||a.name===line.account&&a.currency===line.currency);
@@ -9868,7 +9920,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function payrollTable(rows,kind){const pit=kind==='PIT',rounding=pit&&rows.some(r=>r.pitRounding308);return table(['Employee','Payroll reference','Tax basis · LAK',`Employee ${kind} · LAK`,`Employer ${kind} · LAK`,...(rounding?['PIT rounding · LAK']:[]),`Total ${kind} · LAK`],rows.map(row=>[row.employee,row.reference,number(pit?row.taxable:row.ssoBase),number(pit?row.employeePit:row.employeeSso),number(pit?row.employerPit:row.employerSso),...(rounding?[number(row.pitRounding308)]:[]),number(pit?row.pit:row.employeeSso+row.employerSso)]))}
   function totals(rows,key){const labels={employeePit:'Employee PIT',employerPit:'Employer PIT',employeeSso:'Employee SSO',employerSso:'Employer SSO'};const sum=total(rows,key);return `<div class="tax-total102"><span>${escape(labels[key]||key)}</span><strong>₭ ${number(sum)}</strong></div>`}
   function render(){const active=id();if(!views[active])return;const host=document.getElementById(active);if(!host)return;if(typeof liveProfile==='undefined'||liveProfile?.role!=='admin'){host.innerHTML=card(views[active],'<p>Administrator access is required for tax and payroll records.</p>');return}
-    if(!state.monthChosen){const months=((typeof JournalModule!=='undefined'&&JournalModule.entries)||[]).filter(l=>!l.pendingSync&&!l.local14333&&!l.voided_at&&(!l.status||l.status==='posted')).map(l=>String(l.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)).sort();if(months.length)state.month=months.at(-1)}
+    if(!state.monthChosen)state.month=appLocalDate().slice(0,7);
     state.exports=[];
     const payroll=payrollRows(),journal=journalRows();let content='';
     if(active==='tax-overview'){
@@ -9913,10 +9965,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   }
   function downloadCsv(){render();if(liveProfile?.role!=='admin')return;if(!state.exports.some(block=>block.rows.length))return window.showCenterStatus?.('No current table rows to export.',true);const lines=state.exports.flatMap((block,index)=>[...(index?[[]]:[]),block.headers,...block.rows]);const csv=lines.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=id()+'-'+state.month+'.csv';Promise.resolve(window.exportCenter14337?exportCenter14337.fromLink(link):link.click()).finally(()=>setTimeout(()=>URL.revokeObjectURL(url),60000)).catch(()=>{})}
-  async function refresh(force){const actor=liveProfile?.id,db=ojmDb,month=state.month,request=++refreshRequest14370,current=()=>liveProfile?.id===actor&&ojmDb===db&&request===refreshRequest14370&&state.month===month;state.loading=true;state.error='';render();try{if(typeof ojmDb!=='undefined'&&ojmDb){await window.yearWindow14333?.ensure(month+'-01',month+'-01');if(!current())return;await window.loadWork82?.(Boolean(force));if(!current())return;if(typeof Work82!=='undefined'&&Work82.error)state.error=Work82.error;if(force)await window.loadJournalFromSupabase?.()}}catch(error){if(current())state.error='Some records could not be loaded: '+(error.message||error)}finally{if(request===refreshRequest14370)state.loading=false;if(current())render()}}
+  async function refresh(force){const actor=liveProfile?.id,db=ojmDb,month=state.month,request=++refreshRequest14370,current=()=>liveProfile?.id===actor&&ojmDb===db&&request===refreshRequest14370&&state.month===month;state.loading=true;state.error='';render();try{if(typeof ojmDb!=='undefined'&&ojmDb){window.payrollWindow14334?.select(month+'-01',month+'-01');await window.yearWindow14333?.ensure(month+'-01',month+'-01');if(!current())return;await window.loadWork82?.(Boolean(force));if(!current())return;if(typeof Work82!=='undefined'&&Work82.error)state.error=Work82.error;if(force)await window.loadJournalFromSupabase?.()}}catch(error){if(current())state.error='Some records could not be loaded: '+(error.message||error)}finally{if(request===refreshRequest14370)state.loading=false;if(current())render()}}
   const previous=window.switchTab;
-  window.switchTab=function(target,...args){const result=previous.call(this,target,...args);if(views[target]&&!window.workspaceViews14364?.reuseView(target)){render();if(!window.startup14257?.isPrepared('payroll'))refresh(false)}return result};
-  window.taxReports102={render,refresh,groupOf,payrollRows,journalRows,statutoryBalances};
+  window.switchTab=function(target,...args){const result=previous.call(this,target,...args);if(views[target]&&!window.workspaceViews14364?.reuseView(target)){render();if(!window.startup14257?.onDemand?.()&&!window.startup14257?.isPrepared('payroll'))refresh(false)}return result};
+  window.taxReports102={get month(){return state.month},render,refresh,groupOf,payrollRows,journalRows,statutoryBalances};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{if(views[id()])refresh(false)},{once:true});else if(views[id()])refresh(false);
 })()
 ;
@@ -10129,7 +10181,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  window.getNotices14311=notices;
  window.refreshNotices1443=updateBell;
  function install(){const header=document.getElementById('transactionsHeading98'),menu=document.querySelector('.sidebar-user-footer'),toolbar=$('topTools101');if(!header||!menu||!toolbar)return;const trigger=$('headerAccountTrigger'),avatar=$('headerAccountInitials'),copy=menu.querySelector('.sidebar-user-copy');menu.id='topHeaderProfile104';menu.classList.add('top-header-profile104');trigger.replaceChildren(avatar,copy);trigger.setAttribute('aria-label','Open account menu');menu.querySelector('.header-account-identity')?.remove();menu.querySelectorAll('#global-csv-btn,#global-print-btn,.module-export-divider').forEach(node=>node.remove());header.append(toolbar,menu);
-  const bell=$('upcomingBell101');bell.innerHTML+='<span id="headerNoticeBadge104" hidden></span>';bell.onclick=()=>{const panel=$('headerNotices104');panel.hidden=!panel.hidden;if(!panel.hidden&&liveProfile?.role==='admin'){void window.hrCalendar14306?.loadInbox();window.driveReceiptAlerts?.start(true);}bell.setAttribute('aria-expanded',String(!panel.hidden));updateBell()};bell.setAttribute('aria-expanded','false');
+  const bell=$('upcomingBell101');bell.innerHTML+='<span id="headerNoticeBadge104" hidden></span>';bell.onclick=()=>{const panel=$('headerNotices104');panel.hidden=!panel.hidden;if(!panel.hidden&&liveProfile?.role==='admin'){void window.hrCalendar14306?.loadInbox();window.driveReceiptAlerts?.start(true);if(window.startup14257?.onDemand?.()){const owner=liveProfile.id;const targets=['hr-calendar','transactions-recurring','user-entry-review'].filter(t=>canAccessAppTarget(t));void Promise.allSettled(targets.map(t=>startup14257.loadFor(t))).then(results=>{if(liveProfile?.id===owner){updateBell();if(results.some(r=>r.status==='rejected'))showCenterStatus('Some notifications could not load. Reopen notifications to retry.',true);}});}}bell.setAttribute('aria-expanded',String(!panel.hidden));updateBell()};bell.setAttribute('aria-expanded','false');
   const panel=document.createElement('section');panel.id='headerNotices104';panel.className='header-notices104';panel.hidden=true;panel.innerHTML='<header><strong>Notifications</strong><button type="button" aria-label="Close notifications">×</button></header><div id="headerNoticeList104"></div><button type="button" data-hope-inbox183>Word of Hope inbox</button>';header.append(panel);panel.querySelector('[data-hope-inbox183]').onclick=()=>{window.WordOfHope183?.open();panel.hidden=true;bell.setAttribute('aria-expanded','false')};panel.querySelector('header button').onclick=()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false')};panel.addEventListener('click',async e=>{const button=e.target.closest('[data-target]'),target=button?.dataset.target;if(!target)return;const row=groupedNotices143173(notices()).find(n=>readKey143119(n)===button.dataset.noticeKey143125);if(target==='receipt-drive-problems'){if(await window.driveReceiptAlerts?.open()&&row)markRead143119([row]);panel.hidden=true;bell.setAttribute('aria-expanded','false');updateBell();return;}if(row?.fundOwner475){if(window.negativeFunds475?.open(row.fundOwner475)){markRead143119([row]);panel.hidden=true;bell.setAttribute('aria-expanded','false');}updateBell();return;}if(row?.budgetReportId){try{if(await window.budgetSaveStatus472?.open(row.budgetReportId)){markRead143119([row]);panel.hidden=true;bell.setAttribute('aria-expanded','false');}}catch(error){window.showCenterStatus?.(error.message,true)}updateBell();return;}if(target==='supabase-status461'){panel.hidden=true;bell.setAttribute('aria-expanded','false');window.supabaseHealth461?.open();return;}if(target==='word-of-hope'){window.WordOfHope183?.open();panel.hidden=true;bell.setAttribute('aria-expanded','false');return;}if(target==='sync-status'){const opened=window.offline14239?.open();if(!opened)return;if(row)markRead143119([row]);panel.hidden=true;bell.setAttribute('aria-expanded','false');updateBell();return;}if(target==='website-update'){window.websiteUpdates143103?.open();if(row)markRead143119([row]);panel.hidden=true;bell.setAttribute('aria-expanded','false');updateBell();return;}if(row?.planId280){panel.hidden=true;bell.setAttribute('aria-expanded','false');try{if(await window.UpcomingPlans280?.open(row.planId280))markRead143119([row]);}catch(error){window.showCenterStatus?.(error.message,true)}updateBell();return;}const destination=target;switchTab(destination);if(row?.scheduleId)window.openScheduleSource91?.(row.scheduleId);if(row?.newsSection)window.localEvents14310?.selectSection(row.newsSection);if(!document.getElementById(destination)?.classList.contains('active'))return;const sync=e.target.closest('[data-sync-finding]');if(sync)window.syncAssessment14332?.focus(sync.dataset.syncFinding,sync.dataset.syncPeriod);const eventId=e.target.closest('[data-hr-event14306]')?.dataset.hrEvent14306;if(eventId)window.hrCalendar14306?.open(eventId);if(row)markRead143119([row]);panel.hidden=true;bell.setAttribute('aria-expanded','false');updateBell()});
   document.addEventListener('click',e=>{if(!e.target.closest('#headerNotices104,#upcomingBell101')){panel.hidden=true;bell.setAttribute('aria-expanded','false')}},true);
   if($('websiteUpdateCheck143103'))$('websiteUpdateCheck143103').onclick=()=>window.offline14239?.checkForUpdates();
@@ -10141,7 +10193,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.addEventListener('sync-assessment14332',updateBell);
   window.addEventListener('save-state14234',updateBell);
   const load=window.loadWork82;if(typeof load==='function')window.loadWork82=async function(...args){const result=await load.apply(this,args);updateHeaderProfile104();return result};
-  const signed=window.hydrateSupabaseSession;if(typeof signed==='function')window.hydrateSupabaseSession=async function(...args){const result=await signed.apply(this,args);updateHeaderProfile104();updateBell();if(typeof liveProfile!=='undefined'&&liveProfile?.role==='admin'){window.loadWork82?.().then(updateHeaderProfile104).catch(()=>{});window.loadSchedules91?.().then(updateBell).catch(()=>{})}return result};
+  const signed=window.hydrateSupabaseSession;if(typeof signed==='function')window.hydrateSupabaseSession=async function(...args){const result=await signed.apply(this,args);updateHeaderProfile104();updateBell();if(typeof liveProfile!=='undefined'&&liveProfile?.role==='admin'&&!window.startup14257?.onDemand?.()){window.loadWork82?.().then(updateHeaderProfile104).catch(()=>{});window.loadSchedules91?.().then(updateBell).catch(()=>{})}return result};
   const warnings=window.renderRecurringWarnings;if(typeof warnings==='function')window.renderRecurringWarnings=function(...args){const result=warnings.apply(this,args);updateBell();return result};
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
