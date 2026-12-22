@@ -99,14 +99,14 @@ function recoverConnection(force=false){
      const result=await client.rpc('current_access14228').setHeader('x-ojm-database-only','1');
      if(!current())return;
      window.supabaseHealth461?.record(id,result);
-     if(result.error){connectionIssue(result.error.message||'Database connection unconfirmed');}
-     else{reachable=true;connectionError='';}
+     if(result.error){connectionIssue(result.error.message||'Database connection unconfirmed',connectionFailure({...result.error,status:result.status}));}
+     else{reachable=true;connectionError='';window.bookkeepingDelivery516?.confirmedConnection?.(true);}
    }catch{/* The request path retains the connection error and locally saved work. */}
    finally{if(wakeCheck===task){wakeCheck=null;changed();}}
  })();
  changed();return task.promise;
 }
-function connectionIssue(message){reachable=false;connectionError=message||'Connection interrupted';changed()}
+function connectionIssue(message,observed=true){reachable=false;connectionError=message||'Connection interrupted';if(observed)window.bookkeepingDelivery516?.markDisconnected?.();changed()}
 async function readCopy(key){if(!key)return null;try{if(memory.has(key))return memory.get(key);const row=await stored('readonly',key);if(row){memory.set(key,row);if(memory.size>100)memory.delete(memory.keys().next().value)}return row}catch{return null}}
 function fromCopy(row){cacheRevision14333++;lastRead=row.at;changed();return new Response(row.body,{status:row.status,headers:{...row.headers,'X-OJM-Cached':row.at}})}
 // Desktop/tablet prefer the database. An explicitly offline session is different
@@ -124,7 +124,7 @@ function offline(){return navigator.onLine===false||!reachable||(window.sessionC
 async function freshReads(loader){freshReadDepth14338++;try{return await loader()}finally{freshReadDepth14338--}}
 async function cachedReads(loader){cacheReadDepth14359++;try{return await loader()}finally{cacheReadDepth14359--}}
 function canRefresh14338(){return navigator.onLine!==false&&!window.sessionCache14333?.localMode&&!window.deviceVault14334?.offline}
-async function confirmConnection(force=false){if(!canRefresh14338())throw Error('Reconnect and sign in online to confirm this save.');if(reachable&&!force)return;const owner=actor(),client=ojmDb;const result=await client.rpc('current_access14228').setHeader('x-ojm-database-only','1');if(actor()!==owner||ojmDb!==client)throw Error('Account changed while checking the connection.');if(result.error)throw result.error;reachable=true;connectionError='';changed();}
+async function confirmConnection(force=false){if(!canRefresh14338())throw Error('Reconnect and sign in online to confirm this save.');if(reachable&&!force)return;const owner=actor(),client=ojmDb;const result=await client.rpc('current_access14228').setHeader('x-ojm-database-only','1');if(actor()!==owner||ojmDb!==client)throw Error('Account changed while checking the connection.');if(result.error)throw result.error;reachable=true;connectionError='';window.bookkeepingDelivery516?.confirmedConnection?.();changed();}
 function request(promise){let timer;return Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>{const error=Object.assign(Error('The database response was not confirmed. Retained device requests will retry with the same reference.'),{code:'NETWORK_TIMEOUT14241'});connectionIssue(error.message);reject(error)},20000))]).finally(()=>clearTimeout(timer))}
 function identity(headers){try{const t=(headers.get('authorization')||'').replace(/^Bearer /i,'').split('.')[1];const p=JSON.parse(atob(t.replace(/-/g,'+').replace(/_/g,'/')));return p.sub&&(p.exp*1000>Date.now()||window.sessionCache14333?.allowed(p.sub))?p.sub:''}catch{return ''}}
 function errorResponse(message,code='OFFLINE14239'){return new Response(JSON.stringify({message,code}),{status:503,headers:{'Content-Type':'application/json'}})}
@@ -143,7 +143,8 @@ window.fetch=async function(input,options={}){
  if(window.OJM_SUPABASE_URL&&url.origin===new URL(window.OJM_SUPABASE_URL).origin&&url.pathname.startsWith('/auth/v1/'))return fetchWithDeadline(req,12000);
  if(!window.OJM_SUPABASE_URL||url.origin!==new URL(window.OJM_SUPABASE_URL).origin||!url.pathname.startsWith('/rest/v1/'))return nativeFetch(input,options);
  if(url.pathname==='/rest/v1/document_download_passwords14312')return nativeFetch(input,options);
- const rpc=url.pathname.split('/rpc/')[1],id=identity(req.headers);let read=req.method==='GET'||req.method==='HEAD'||readRPC.has(rpc);if(rpc==='audit_month1434'&&req.method==='POST'){try{if((await req.clone().json()).p_confirm)read=false}catch{read=false}}
+ const rpc=url.pathname.split('/rpc/')[1],id=identity(req.headers),recoveryActor=actor(),recoveryEpoch=networkEpoch,recoveryClient=typeof ojmDb==='undefined'?null:ojmDb,automaticDelivery=!!window.bookkeepingDelivery516?.running;
+ const verified=()=>{if(!automaticDelivery&&id&&id===recoveryActor&&actor()===recoveryActor&&recoveryEpoch===networkEpoch&&ojmDb===recoveryClient&&navigator.onLine!==false)window.bookkeepingDelivery516?.confirmedConnection?.();};let read=req.method==='GET'||req.method==='HEAD'||readRPC.has(rpc);if(rpc==='audit_month1434'&&req.method==='POST'){try{if((await req.clone().json()).p_confirm)read=false}catch{read=false}}
  // Journal number reuse dependencies are checked per request by the journal sender.
  // Database-authoritative exception: never consult or populate response snapshots.
  const directTables=['audit_log','record_deletions108'];
@@ -158,7 +159,7 @@ window.fetch=async function(input,options={}){
   const referenceKey=id&&req.method==='GET'&&['accounts','sub_accounts','currencies'].includes(url.pathname.split('/').pop())&&!req.headers.has('range')&&!url.searchParams.has('limit')&&!url.searchParams.has('offset')?prefix(id)+'read:'+req.method+':'+url.href+'::'+(req.headers.get('accept')||'')+':workspace:'+(req.headers.get('x-ojm-workspace')||''):'';
   if(navigator.onLine===false||!statusRead&&(window.sessionCache14333?.localMode||window.deviceVault14334?.offline))return errorResponse('Connect to the database to confirm this operation. No cached result is used.');
   const requestEpoch=networkEpoch,requestActor=actor();
-  try{const headers=new Headers(req.headers);headers.delete('x-ojm-database-only');const response=await fetchWithDeadline(req,15000,{headers,cache:'no-store'});if(response.status>=500||response.status===429){if(networkEpoch===requestEpoch&&actor()===requestActor)connectionIssue('The database service is temporarily unavailable');}if(response.ok){if(networkEpoch===requestEpoch&&actor()===requestActor&&navigator.onLine!==false){reachable=true;connectionError='';changed();}
+  try{const headers=new Headers(req.headers);headers.delete('x-ojm-database-only');const response=await fetchWithDeadline(req,15000,{headers,cache:'no-store'});if(response.status>=500||response.status===429){if(networkEpoch===requestEpoch&&actor()===requestActor)connectionIssue('The database service is temporarily unavailable');}if(response.ok){if(networkEpoch===requestEpoch&&actor()===requestActor&&navigator.onLine!==false){reachable=true;connectionError='';changed();verified();}
    // Confirmed reference reads also replace their browsing copy for offline reopening.
    if(referenceKey){const body=await response.clone().text();JSON.parse(body);remember(referenceKey,{body,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});}
   }return response}
@@ -190,7 +191,7 @@ window.fetch=async function(input,options={}){
   if(measured)window.idleSync14341.measure(0,new TextEncoder().encode(text||'').length);
   if(read&&response.ok&&text!==null)JSON.parse(text);
   if(response.status>=500||response.status===429){connectionIssue('The database service is temporarily unavailable');const row=read?await previous:null;if(row)return fromCopy(row)}
-  else{reachable=true;connectionError=''}
+  else{reachable=true;connectionError='';if(response.ok)verified();}
   if(response.ok&&destructive){await invalidateSnapshots(id);await window.localFirst14333?.invalidateConfirmed();}
   if(response.ok&&read&&key&&!completePage&&text!==null)remember(key,{body:text,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});
   changed();return new Response(text,{status:response.status,statusText:response.statusText,headers:response.headers});
@@ -315,7 +316,7 @@ function renderDialog(){
  const stateRow=add('div','',main,'sync-state143162');stateRow.dataset.tone=!s.online||needsReview||automatic?.paused?'attention':busy?'working':'ready';add('strong',status,stateRow).setAttribute('role','status');
  if(busy||session?.finished)add('span',busy?session?.stage||'Refreshing records':'Last sync '+formatAppDate(session.finished,true),stateRow);
  if(automatic){const label=add('label','',main),toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=automatic.enabled;toggle.onchange=()=>window.bookkeepingDelivery516.setEnabled(toggle.checked);label.append(toggle,document.createTextNode(' Automatically sync pending saves when connected'));}
- if(automatic&&(overview.pending||automatic.running||automatic.scheduled||automatic.paused))add('p',!automatic.enabled?'Manual sync only. Saved work is retained until you choose Sync now.':automatic.paused?'Retry limit reached for '+automatic.pausedGroups.join(', ')+'. Other groups can still synchronize. Use Sync now for paused items.':automatic.running?'Automatic synchronization · up to '+automatic.attempts+' of 7 per group':automatic.scheduled?'Automatic retry scheduled · up to '+automatic.attempts+' of 7 per group. You can also sync manually.':'Pending saves will retry when the database connection returns.',main);
+ if(automatic&&(overview.pending||automatic.running||automatic.scheduled||automatic.paused))add('p',!automatic.enabled?'Manual sync only. Saved work is retained until you choose Sync now.':automatic.paused?'Retry limit reached for '+automatic.pausedGroups.join(', ')+'. Other groups can still synchronize. Paused items resume after a verified reconnection, or use Sync now.':automatic.running?'Automatic synchronization · up to '+automatic.attempts+' of 7 per group':automatic.scheduled?'Automatic retry scheduled · up to '+automatic.attempts+' of 7 per group. You can also sync manually.':'Pending saves will retry when the database connection returns.',main);
  if(busy)add('progress','',stateRow).setAttribute('aria-label','Synchronization in progress');
  const stats=add('div','',main,'sync-stats143162');for(const [label,value] of [['Uploaded',String(overview.synced)],['Waiting',String(overview.pending)],['Data transferred',window.idleSync14341?.bytes((session?.uploaded||0)+(session?.downloaded||0))||'0 bytes']]){const card=add('div','',stats);add('strong',value,card);add('span',label,card);}
  const openReview=id=>{dialog.close();window.switchTab?.('transactions-closing14325');const f=items.find(row=>row.id===id);if(f)window.syncAssessment14332?.focus(id,f.periods?.[0])};
@@ -353,7 +354,7 @@ function renderDialog(){
 }
 
 function paint(doc=document,phone=false){if(visibleActor!==actor()){visibleActor=actor();dialog?.close();lastRead=null}const online=!offline(),label=online?'Online':navigator.onLine===false?'Offline':'Limited connection';const hosts=phone?[doc.querySelector('.top')]:[...doc.querySelectorAll('.area-banner113,.dash-hero112')];for(const host of hosts.filter(Boolean)){let b=host.querySelector('.connection14239');if(!b){b=doc.createElement('button');b.type='button';b.className='connection14239';b.onclick=open;if(phone)host.insertBefore(b,host.querySelector('.profile'));else host.append(b)}const text=label;if(b.textContent!==text)b.textContent=text;const state=online?'online':navigator.onLine===false?'offline':'limited',aria=text+(window.autoSync14256?'. Connection and manual sync':'. Connection and saved-entry status');if(b.dataset.state!==state)b.dataset.state=state;if(b.getAttribute('aria-label')!==aria)b.setAttribute('aria-label',aria);}}
-const SHELL_VERSION='143.533';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
+const SHELL_VERSION='143.534';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
 function shellStatus(data){shellReady=data.ready===true&&data.version===SHELL_VERSION;if(data.ready&&String(data.version).localeCompare(SHELL_VERSION,undefined,{numeric:true})>0&&availableShell!==data.version){availableShell=data.version;window.showCenterStatus?.('Website update '+data.version+' is ready. Open System to review and apply it.');}if(shellReady&&/^(Offline files|Offline reopening)/.test(storageError))storageError='';changed()}
 async function checkForUpdates(){
  if(checkingUpdate)return;

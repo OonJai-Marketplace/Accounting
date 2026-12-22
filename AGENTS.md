@@ -817,3 +817,11 @@ and resets require a verified online connection; shared accounting ID defaults
 stay in the editor until the user confirms Save. Keep existing device display
 preferences device-local, never queue them as shared database writes. Retain
 unsent data, conflict guards and existing phone delivery policy.
+
+2026-12-22 reconnection refinement (supersedes the earlier reconnect cap rule):
+Renew each pending saved-data group allowance once after an observed connection
+loss and verified external database recovery. Browser online flags, reloads,
+repeated events and automatic delivery probes alone cannot renew allowances.
+Use existing reconnect/return events and authenticated normal database responses;
+never introduce connectivity polling. At the cap stop until reconnection or
+explicit manual sync. No changes to phone legacy delivery or settings policy.
