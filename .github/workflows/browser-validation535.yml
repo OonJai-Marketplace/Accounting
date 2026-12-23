@@ -1,0 +1,43 @@
+name: Validate 143.535
+on:
+  push:
+    branches: [test/browser-validation-143535]
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright@1.58.2 jsdom@26
+      - run: npx playwright install --with-deps chromium
+      - name: Build and verify exact assets
+        run: |
+          python tools/build-modules.py
+          git config user.name "Release validation"
+          git config user.email "actions@users.noreply.github.com"
+          git add scripts styles
+          git commit -m "Build exact 143.535 browser assets"
+          python tools/build-modules.py --check
+          python tools/refresh-release-manifest.py --check
+          node validation/test-release-integrity143198.cjs
+      - name: Focused regression tests
+        run: |
+          for t in online-delivery531 laptop-wake490 online-read531 startup-preparation267 login-refresh532 settings-online533 trial-filter-isolation; do
+            node validation/test-$t.cjs || exit 1
+          done
+      - name: Chromium navigation and account balances
+        run: |
+          export CHROMIUM_PATH="$(node -p 'require("playwright").chromium.executablePath()')"
+          export FIXTURE_TIMEZONE=Asia/Vientiane
+          node validation/test-navigation-balances535.cjs
+          node validation/test-browser-startup532.cjs
+          node validation/test-phase0-session-browser.cjs
+      - name: Publish validated tree to test branch
+        run: |
+          echo "ASSEMBLED_TREE=$(git rev-parse HEAD^{tree})"
+          echo "ASSEMBLED_COMMIT=$(git rev-parse HEAD)"
+          git push origin HEAD:refs/heads/test/browser-validation-143535

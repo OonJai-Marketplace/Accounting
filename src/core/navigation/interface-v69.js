@@ -3,7 +3,19 @@ const Location69={hydrating:false,ready:false,view:'dashboard',lastWrite:0,userN
 function locationKey69(id=liveProfile?.id){return `ojm_location_69_${id||'local'}`}
 function readLocation69(id){try{return JSON.parse(localStorage.getItem(locationKey69(id))||'null')}catch{return null}}
 
-function saveLocation69(scroll){if(!Location69.ready||!liveProfile)return;try{localStorage.setItem(locationKey69(),JSON.stringify({view:document.getElementById('accounts-modular-container')?.classList.contains('active')?(document.getElementById('accounts-modular-container').dataset.accountView14231||Location69.view):Location69.view,scroll:typeof scroll==='number'?scroll:appWorkspaceScroller()?.scrollTop||0,lastActivity:SessionTimeoutManager.lastActivity,openTabs:openSubUserTabs,activeSubUserId,journalSearch:document.getElementById('jeSearchInput')?.value||''}));}catch{}}
+// Persist the real authorized panel, not an old requested alias or temporary
+// preparation target. Refreshing data must never overwrite the chosen route.
+function visibleLocation69(){
+ const panel=document.querySelector('.tab-content.active');
+ if(!panel)return '';
+ return panel.id==='accounts-modular-container'?(panel.dataset.accountView14231||Location69.view):panel.id;
+}
+function saveLocation69(scroll){
+ if(!Location69.ready||!liveProfile||window.workspaceViews14364?.rendering)return;
+ const view=visibleLocation69();if(!view||!canAccessAppTarget(view))return;
+ Location69.view=view;
+ try{localStorage.setItem(locationKey69(),JSON.stringify({view,scroll:typeof scroll==='number'?scroll:appWorkspaceScroller()?.scrollTop||0,lastActivity:SessionTimeoutManager.lastActivity,openTabs:openSubUserTabs,activeSubUserId,journalSearch:document.getElementById('jeSearchInput')?.value||'',dashboardTab:window.dashboardWarm112?.state.owner===liveProfile.id?window.dashboardWarm112.state.tab:undefined}));}catch{}
+}
 function recentLocation69(record){return !!record}
 const hydrateBefore69=hydrateSupabaseSession;
 let hydration69=null,hydratedUser69='',startup88=null;
@@ -21,9 +33,11 @@ function restoreStartup88(){
   const search=document.getElementById('jeSearchInput');
   if(search&&typeof saved.journalSearch==='string')search.value=saved.journalSearch;
  }
- if(target?.startsWith('sec-'))scrollToAccountModule(target);else switchTab(target||'dashboard');Location69.view=window.normalizeReportTarget14262?.(target)||target;
+ if(target?.startsWith('sec-'))scrollToAccountModule(target);else switchTab(target||'dashboard');
+ Location69.view=visibleLocation69()||window.normalizeReportTarget14262?.(target)||target;
+ if(restore&&target==='dashboard'&&window.dashboardWarm112?.tabs.includes(saved.dashboardTab))window.dashboardWarm112.restoreTab?.(saved.dashboardTab);
  if(personal&&!restore)window.personalJournal1437?.show(String(liveProfile.id),'home');
- Location69.ready=true;window.access113?.enforce();
+ Location69.ready=true;saveLocation69();window.access113?.enforce();
  requestAnimationFrame(()=>{if(!Location69.userNavigated&&restore&&appWorkspaceScroller())appWorkspaceScroller().scrollTop=saved.scroll||0});
 }
 hydrateSupabaseSession=async function(session){
@@ -89,12 +103,12 @@ function setupHeaders69(){
 }
 document.addEventListener('toggle',e=>{const detail=e.target;if(detail.tagName!=='DETAILS'||!detail.open||detail.matches('.settings-stack-section143176,.settings-stack-prefix143176'))return;detail.parentElement.querySelectorAll(':scope > details[open]').forEach(other=>{if(other!==detail)other.open=false})},true);
 document.addEventListener('DOMContentLoaded',()=>{
- const previousSwitch=window.switchTab;window.switchTab=function(target){saveLocation69();const result=previousSwitch(target);if(document.getElementById(target)?.classList.contains('active')){Location69.view=target;saveLocation69(0)}polish69();return result};
- const previousAccount=window.scrollToAccountModule;window.scrollToAccountModule=function(target){saveLocation69();const result=previousAccount(target);if(document.getElementById(target)&&!document.getElementById(target).hidden){Location69.view=target;requestAnimationFrame(()=>{const scroller=appWorkspaceScroller();if(scroller)scroller.scrollTop=0;saveLocation69()})}return result};
+ const previousSwitch=window.switchTab;window.switchTab=function(target,...args){saveLocation69();const result=previousSwitch.call(this,target,...args);const actual=visibleLocation69();if(actual&&canAccessAppTarget(actual)){Location69.view=actual;saveLocation69(0)}polish69();return result};
+ const previousAccount=window.scrollToAccountModule;window.scrollToAccountModule=function(target){saveLocation69();const result=previousAccount(target);if(document.getElementById(target)&&!document.getElementById(target).hidden){Location69.view=visibleLocation69()||target;saveLocation69(0);requestAnimationFrame(()=>{const scroller=appWorkspaceScroller();if(scroller)scroller.scrollTop=0;saveLocation69()})}return result};
  setupHeaders69();CurrencyStore.render();polish69();
  let scheduled=false;const pending=new Set();new MutationObserver(records=>{for(const r of records){const target=r.target.nodeType===1?r.target:r.target.parentElement;if(!target)continue;const context=target.closest('table,#reminderUnit,#recurringReminderRows select,.recurring-reminder-row select,.reminder-row select,.v56-balance-formula>strong');if(context)pending.add(context);for(const node of r.addedNodes)if(node.nodeType===1)pending.add(node)}if(scheduled||!pending.size)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;const roots=new Set(pending);pending.clear();for(const root of roots){let parent=root.parentElement;while(parent&&!roots.has(parent))parent=parent.parentElement;if(root.isConnected&&!parent)polish69(root)}})}).observe(document.body,{childList:true,subtree:true});
  for(const name of ['pointerdown','keydown','scroll'])document.addEventListener(name,()=>{if(Date.now()-Location69.lastWrite<1000)return;Location69.lastWrite=Date.now();saveLocation69()},true);
- document.addEventListener('change',()=>polish69());window.addEventListener('pagehide',saveLocation69);window.addEventListener('beforeprint',()=>sizeCurrencyTables69(true));
+ document.addEventListener('change',()=>polish69());window.addEventListener('pagehide',()=>saveLocation69());window.addEventListener('beforeprint',()=>sizeCurrencyTables69(true));
 });
 
 // A navigation choice made while sign-in data is loading wins over the saved route.
