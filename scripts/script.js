@@ -3917,10 +3917,14 @@ function renderTransactionReviewTable(tbody, records, actionMode='none'){
   // Sort complete entries before paginating their lines.
   const screenOrder=typeof isPrintMode==='undefined'||!isPrintMode;
   const activeJournal=tbody.id==='tblJournalHistoryBody';
-  if(activeJournal&&tbody.closest('table'))tbody.closest('table').dataset.journalPostingOrder306='1';
+  const reopenedBook=tbody.id.startsWith('reopenBody');
+  if((activeJournal||reopenedBook)&&tbody.closest('table'))tbody.closest('table').dataset.journalPostingOrder306='1';
   const recorded=row=>String(row.created_at||row.createdAt||row.date||'');
   const ids=Object.keys(groups);
-  if(activeJournal&&screenOrder){
+  if(reopenedBook&&screenOrder){
+    // Correction previews and saved entries share the same immutable displayed ID.
+    ids.sort((a,b)=>String(groups[b][0].entryNumber||b).localeCompare(String(groups[a][0].entryNumber||a),undefined,{numeric:true})||b.localeCompare(a));
+  }else if(activeJournal&&screenOrder){
     const deviceTimes=window.journalDurable14385?.creationTimesByReceipt?.();
     const times=new Map();
     for(const id of ids){

@@ -44,7 +44,7 @@ function stagedBookRows(){let rows=JournalModule.entries.map(r=>({...r}));
   if(op.kind==='void')rows=rows.filter(r=>r.dbEntryId!==p.p_entry_id);
   else{const old=rows.find(r=>r.dbEntryId===p.p_entry_id),id=op.kind==='revise'?old?.id||p.p_entry_id:'DRAFT-'+op.id.slice(0,8);
    if(op.kind==='revise')rows=rows.filter(r=>r.dbEntryId!==p.p_entry_id);
-   rows.push(...(p.p_lines||[]).map(l=>{const account=AccountingStore.accounts.find(x=>x.id===l.account_id);return {id,dbEntryId:op.kind==='revise'?p.p_entry_id:null,date:l.line_date||p.p_transaction_date,accountId:l.account_id,account:account?.name||'Account',accountCode:account?.code,currency:l.currency_code,debit:Number(l.debit||0),credit:Number(l.credit||0),memo:l.description||'',generalMemo:p.p_memo,archived:false,staged136:true};}));
+   rows.push(...(p.p_lines||[]).map(l=>{const account=AccountingStore.accounts.find(x=>x.id===l.account_id);return {id,entryNumber:old?.entryNumber||id,created_at:old?.created_at||old?.createdAt||op.created_at||book.created_at,postingDate:p.p_transaction_date,dbEntryId:op.kind==='revise'?p.p_entry_id:null,date:l.line_date||p.p_transaction_date,accountId:l.account_id,account:account?.name||'Account',accountCode:account?.code,currency:l.currency_code,debit:Number(l.debit||0),credit:Number(l.credit||0),memo:l.description||'',generalMemo:p.p_memo,archived:false,staged136:true};}));
   }
  }
  return rows;
