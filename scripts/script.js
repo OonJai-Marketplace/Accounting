@@ -3533,6 +3533,9 @@ async function hydrateSupabaseSession(session) {
     // Never paint the default dashboard or a previous account during this transition.
     applyLiveRoleAccess();checkSession();
     if(typeof restoreStartup88==='function')restoreStartup88();
+    // The fresh-login landing decision is consumed here; late data completion
+    // or a subsequent refresh is not a second fresh login.
+    window.deviceVault14334?.consumeFresh();
     checkSession();if(window.startup14257?.onDemand?.())document.documentElement.classList.remove('session-checking1444');window.releaseLogin1443?.();
     if(window.startupData1443)await startupData1443(checkSession);
     else {const referenceReady=loadReferenceDataFromSupabase();await Promise.all([referenceReady.then(()=>loadJournalFromSupabase()),loadBusinessSettingsFromSupabase(),loadSubmissionsFromSupabase(),loadProfilesFromSupabase(),loadLegalDocumentsFromSupabase()]);}

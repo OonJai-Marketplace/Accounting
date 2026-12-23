@@ -1668,7 +1668,7 @@ function welcome(business,first,filters){
 const graphs=window.createLedgerGraphs({owner,allowed,state,money,esc,valueFor,flowAccount,groups,render,model:getModel});
 function selectDashboardTab(tab){
  if(!tabs.includes(tab)||tab==='Graphs'&&!allowed('sec-chart-accounts'))return;
- state.tab=tab;render();if(window.startup14257?.onDemand?.())void window.startup14257.activate();
+ state.tab=tab;render();window.saveLocation69?.();if(window.startup14257?.onDemand?.())void window.startup14257.activate();
  if(tab==='Documents')void readDocumentIndex();
  if(tab==='Graphs')void graphs.prepareRange();
 }
@@ -1728,7 +1728,7 @@ window.syncDocumentExpand112=()=>updateDock();
 function refresh(){if(!host.classList.contains('active'))return;render()}
 function install(){profileDock();addDock();render();new MutationObserver(updateDock).observe(host,{attributes:true,attributeFilter:['class']});document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&state.present)presentation(false)});host.addEventListener('click',e=>{const shortcut=e.target.closest('[data-dash-open]');if(shortcut)return selectDashboardTab(shortcut.dataset.dashOpen);if(e.target.closest('[data-doc-list]')&&allowed('document-editor105')&&admin82())return openDocumentEditor105({list:true});const t=e.target.closest('[data-tab112],[data-go112],[data-map112]');if(!t)return;if(t.dataset.tab112){selectDashboardTab(t.dataset.tab112)}else if(t.dataset.map112)accountDetails(t.dataset.map112);else if(t.dataset.go112)navigate(t.dataset.go112)});host.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-go112]')){e.preventDefault();navigate(e.target.dataset.go112)}});host.addEventListener('change',e=>{if(e.target.matches('[data-month112]')){state.month=e.target.value||monthNow();const selected=state.month,actor=owner();render();if(state.tab==='Graphs'){void graphs.prepareRange();return;}window.yearWindow14333?.ensure(selected,selected).then(()=>{if(owner()===actor&&state.month===selected)refresh()}).catch(error=>showCenterStatus(error.message,true))}if(e.target.matches('[data-currency112]')){state.currency=e.target.value;render()}});const previous=window.switchTab;if(typeof previous==='function')window.switchTab=function(id,...rest){const r=previous.call(this,id,...rest);if(id==='dashboard'&&(dirty477||state.owner!==owner()||!window.workspaceViews14364?.reuseView(id))){render();addDock()}else updateDock();return r};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.present)presentation(false);if(e.key==='Escape'&&byId('document-editor105')?.classList.contains('expanded108')){byId('document-editor105').classList.remove('expanded108');updateDock()}});for(const name of ['workspace-data477','local-work14333','companysettings14320','account-access477'])window.addEventListener(name,requestRefresh477);window.addEventListener('workspace-opened421',()=>{if(dirty477)requestRefresh477();});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dirty477)requestRefresh477();});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
-window.dashboardWarm112={tabs,render,amount,linesFor,state,mapDialog:accountDetails};
+window.dashboardWarm112={tabs,render,amount,linesFor,state,restoreTab:tab=>{if(tabs.includes(tab)&&(tab!=='Graphs'||allowed('sec-chart-accounts'))){if(state.owner!==owner())render();state.tab=tab;render();}},mapDialog:accountDetails};
 })();
 
 ;
