@@ -73,7 +73,7 @@ html body .report-fields299>label [data-period]:disabled {opacity:1;color:inheri
 @media(max-width:440px){html body .report-dialog299 .report-fields299{grid-template-columns:minmax(0,1fr)}}
 dialog.monthly-trial-dialog {
  position:fixed;inset:12px 58px auto auto;z-index:1300;
- box-sizing:border-box;width:min(var(--trial-dialog-width,500px),calc(100vw - 70px));max-width:none;max-height:calc(100dvh - 32px);
+ box-sizing:border-box;width:min(var(--trial-dialog-width,500px),calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 32px);
  margin:0;padding:0;border:1px solid #adc3b6;border-radius:9px;background:#fffdf7;color:#193e32;
  box-shadow:0 6px 25px #102a2233;
 }
@@ -81,7 +81,8 @@ dialog.monthly-trial-dialog {
 .monthly-trial-dialog::backdrop{background:#10372822}
 .monthly-trial-dialog>header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid #cbd9cf}
 .monthly-trial-dialog>header h2{margin:0 auto 0 0;font-size:18px}
-.monthly-trial-dialog>.watch-body{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.monthly-trial-dialog>.watch-body{min-height:0;min-width:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;padding:6px 8px 8px;}
+.monthly-trial-dialog .monthly-trial-scroll{flex:0 1 auto;min-width:0;scrollbar-gutter:stable;}
 dialog.monthly-trial-dialog:has(.monthly-trial-filter[open]){min-height:min(350px,87dvh)}
 .monthly-trial-dialog>header{padding:6px 10px;gap:6px}
 .monthly-trial-dialog>header h2 small{display:block;font-size:10px;font-weight:400}
@@ -146,7 +147,9 @@ html body dialog.monthly-trial-dialog .monthly-trial-table tbody tr.trial-parent
 .monthly-trial-dialog :is(.trial-category,.trial-currency)>th>span{position:sticky;left:5px}
 @media(max-width:600px){.monthly-trial-dialog>header h2{font-size:16px}}
 html body dialog.monthly-trial-dialog .monthly-trial-scroll .monthly-trial-table.trial-fitted{width:var(--trial-table-width)!important;min-width:var(--trial-table-width)!important;table-layout:fixed!important}
-html body dialog.monthly-trial-dialog .monthly-trial-table.trial-fitted tbody th[scope=row]{overflow:hidden!important;text-overflow:ellipsis;white-space:nowrap!important}
+html body dialog.monthly-trial-dialog .monthly-trial-table.trial-fitted :is(tbody,tfoot) th[scope=row]{max-width:none;white-space:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;text-overflow:clip;}
+html body dialog.monthly-trial-dialog .monthly-trial-table.trial-fitted th[scope=row] .trial-account-label{display:block;white-space:normal;overflow-wrap:anywhere;}
+html body dialog.monthly-trial-dialog .monthly-trial-table.trial-fitted :is(td,th[scope=col]){box-sizing:border-box;max-width:none!important;}
 :is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-table.trial-fitted th[scope=colgroup]{white-space:normal!important;overflow-wrap:anywhere!important}
 :is(body,#printableDocArea) :is(dialog.monthly-trial-dialog,#report-tb,#report-open-tb) .monthly-trial-table.trial-fitted th[scope=colgroup]>span{white-space:normal!important;overflow-wrap:anywhere!important}
 html body dialog.monthly-trial-dialog .monthly-trial-table :is(tbody,tfoot) td{text-align:right!important}

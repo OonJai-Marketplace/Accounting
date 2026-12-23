@@ -6,7 +6,7 @@ for(const file of ['src/accounts/chart/accounts-v69.js','src/reports/financial/s
 ctx.Reports79={from:'2026-01-01',to:'2026-03-31',basis:'original',currency:''};
 ctx.reportSort143153=()=>({direction:'asc'});
 const entries=[{date:'2026-01-03',accountId:'cash',account:'Cash',accountCode:'1000',currency:'LAK',debit:100,credit:0},{date:'2026-03-03',accountId:'cash',account:'Cash',accountCode:'1000',currency:'LAK',debit:0,credit:150},{date:'2026-02-03',accountId:'bank',account:'Bank',accountCode:'1100',currency:'USD',debit:10,credit:0}],original=JSON.stringify(entries);
-ctx.reportWindow143195={cachedLedger:()=>entries};
+ctx.reportWindow143195={cachedLedger:()=>entries,comparisonRows:()=>entries};
 const plain=x=>JSON.parse(JSON.stringify(x));
 ctx.saveMonthlyTrialPreferences({basis:'reporting',columns:'balance',accounts:[]});
 assert.deepEqual(plain(ctx.monthlyTrialPreferences('report')),{columns:'full'});

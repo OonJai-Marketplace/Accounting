@@ -216,59 +216,57 @@ function standardTrialTable(group,print=false){
  return '<div class="r79-table trial-report-scroll"><table class="standard-trial-table" data-own-pager14383="1"><thead><tr>'+headers.map(h=>'<th scope="col">'+re79(h)+'</th>').join('')+'</tr></thead><tbody>'+section+'</tbody></table></div>';
 }
 
-// Remember measured pixel widths per account label and month/field on this device.
-// Reusing a view applies its saved widths without measuring or reading cell styles.
-function monthlyTrialSavedWidths(){
- let saved;try{saved=JSON.parse(localStorage.getItem(monthlyTrialPreferenceKey()+':widths'))}catch{}
- const valid=n=>Number.isFinite(n)&&n>0&&n<10000;
- const clean=object=>Object.fromEntries(Object.entries(object||{}).filter(([,value])=>valid(value)));
- return {labels:clean(saved?.labels),columns:clean(saved?.columns),limit:valid(saved?.limit)?saved.limit:null};
-}
-function fitMonthlyTrialColumns(panel,months,basis,saved){
- const table=panel.querySelector('.monthly-trial-table');if(!table)return;
- const headers=[...table.tHead.rows[1].cells],fields=headers.length/months.length;
- const keys=headers.map((cell,i)=>[basis,months[Math.floor(i/fields)],cell.textContent.trim()].join('|'));
+// Fit only the current visible values, using the same font and cell padding
+// as the rendered grid. No stale column widths survive a filter change.
+function fitMonthlyTrialColumns(panel,months){
+ const table=panel.querySelector('.monthly-trial-table'),dialog=panel.closest('dialog');
+ if(!table||!dialog)return;
+ const scroll=table.parentElement,headers=[...table.tHead.rows[1].cells];
  const rows=[...table.querySelectorAll('tbody tr,tfoot tr')].filter(row=>row.querySelector('th[scope="row"]'));
- let context,changed=false;
+ const context=document.createElement('canvas').getContext('2d');
  function measure(cell){
-  if(!context)context=document.createElement('canvas').getContext('2d');
-  if(!context)return 100;
-  const style=getComputedStyle(cell);context.font=[style.fontStyle,style.fontWeight,style.fontSize,style.fontFamily].join(' ');
-  let text=cell.textContent.trim();if(style.textTransform==='uppercase')text=text.toUpperCase();else if(style.textTransform==='lowercase')text=text.toLowerCase();
-  return Math.ceil(context.measureText(text).width+(parseFloat(style.letterSpacing)||0)*Math.max(0,text.length-1)+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+parseFloat(style.borderLeftWidth)+parseFloat(style.borderRightWidth)+2);
+  const label=cell.querySelector('.trial-account-label'),style=getComputedStyle(label||cell),box=getComputedStyle(cell);
+  let value=cell.textContent.trim();if(style.textTransform==='uppercase')value=value.toUpperCase();else if(style.textTransform==='lowercase')value=value.toLowerCase();
+  if(context)context.font=[style.fontStyle,style.fontWeight,style.fontSize,style.fontFamily].join(' ');
+  return Math.ceil((context?context.measureText(value).width:value.length*7)+(parseFloat(style.letterSpacing)||0)*Math.max(0,value.length-1)+
+   (parseFloat(box.paddingLeft)||0)+(parseFloat(box.paddingRight)||0)+(parseFloat(box.borderLeftWidth)||0)+(parseFloat(box.borderRightWidth)||0)+(label?parseFloat(label.style.paddingInlineStart)||0:0)+3);
  }
- function labelWidth(cell,parent=false){
-  const key=(parent?'parent|':'regular|')+cell.textContent.trim();
-  if(!saved.labels[key]){const label=cell.querySelector('.trial-account-label'),indent=label?parseFloat(label.style.paddingInlineStart)||0:0;saved.labels[key]=measure(cell)+indent;changed=true;}
-  return saved.labels[key];
- }
- let accountWidth=labelWidth(table.tHead.rows[0].cells[0]);
- for(const row of rows)accountWidth=Math.max(accountWidth,labelWidth(row.cells[0],row.classList.contains('trial-parent')));
- // A saved width from an earlier filter can be too wide or too narrow for the
- // current amounts. Fit the visible debit, credit and balance values exactly.
- const widths=keys.map((key,i)=>{
-  const width=Math.max(measure(headers[i]),...rows.map(row=>measure(row.cells[i+1])));
-  if(saved.columns[key]!==width){saved.columns[key]=width;changed=true}
-  return width;
- });
- if(!saved.limit){if(!context)context=document.createElement('canvas').getContext('2d');if(context)context.font='12px Arial';saved.limit=Math.max(160,Math.min((context?context.measureText('0').width:6.67)*46,document.documentElement.clientWidth*.38));changed=true;}
- accountWidth=Math.ceil(Math.min(accountWidth,saved.limit));
- const columns=[accountWidth,...widths],group=document.createElement('colgroup');
- group.innerHTML=columns.map(width=>'<col style="width:'+width+'px">').join('');table.prepend(group);
- const tableWidth=columns.reduce((sum,width)=>sum+width,0);
- table.style.setProperty('--trial-table-width',tableWidth+'px');table.classList.add('trial-fitted');
- // The fitted table uses these exact widths, including the widest displayed
- // debit, credit and balance in each month. The viewport caps only the window.
- const dialog=panel.closest('dialog');
- dialog?.style.setProperty('--trial-dialog-width',Math.max(390,tableWidth+2)+'px');
- if(dialog?.style.left)dialog.style.left=Math.max(8,Math.min(parseFloat(dialog.style.left),innerWidth-dialog.offsetWidth-8))+'px';
- if(changed)try{localStorage.setItem(monthlyTrialPreferenceKey()+':widths',JSON.stringify(saved))}catch{}
+ const widths=headers.map((head,i)=>rows.reduce((max,row)=>Math.max(max,measure(row.cells[i+1])),measure(head)));
+ const account=rows.reduce((max,row)=>Math.max(max,measure(row.cells[0])),measure(table.tHead.rows[0].cells[0]));
+ const group=document.createElement('colgroup');table.querySelector(':scope > colgroup')?.remove();table.prepend(group);
+ const header=dialog.querySelector('header'),title=header.querySelector('h2'),tools=header.querySelector('.monthly-trial-tools');
+ const fit=()=>{
+  if(!table.isConnected||!dialog.open)return;
+  const viewport=document.documentElement.clientWidth,usable=Math.max(0,viewport-16);
+  const gutter=scroll.offsetWidth-scroll.clientWidth;
+  const panelStyle=getComputedStyle(panel),dialogStyle=getComputedStyle(dialog);
+  const chrome=(parseFloat(panelStyle.paddingLeft)||0)+(parseFloat(panelStyle.paddingRight)||0)+(parseFloat(dialogStyle.borderLeftWidth)||0)+(parseFloat(dialogStyle.borderRightWidth)||0)+gutter+2;
+  const sum=widths.reduce((a,b)=>a+b,0);
+  // Keep amounts intact. A long account name can wrap before resorting to
+  // horizontal scrolling for a single selected month.
+  const accountWidth=Math.min(account,320,Math.max(90,months.length===1?usable-chrome-sum:usable*.38));
+  const columns=[Math.ceil(accountWidth),...widths],tableWidth=columns.reduce((a,b)=>a+b,0);
+  group.innerHTML=columns.map(width=>'<col style="width:'+width+'px">').join('');
+  table.style.setProperty('--trial-table-width',tableWidth+'px');table.classList.add('trial-fitted');
+  const controls=Math.ceil((title?.scrollWidth||0)+(tools?.scrollWidth||0)+28);
+  dialog.style.setProperty('--trial-dialog-width',Math.max(controls,tableWidth+chrome)+'px');
+  const rect=dialog.getBoundingClientRect();
+  if(rect.right>viewport-8||rect.left<8||dialog.style.left){
+   dialog.style.left=Math.max(8,Math.min(rect.left,viewport-dialog.offsetWidth-8))+'px';dialog.style.right='auto';
+  }
+  scroll.scrollLeft=Math.min(scroll.scrollLeft,Math.max(0,scroll.scrollWidth-scroll.clientWidth));
+ };
+ fit();
+ // A visible scrollbar may appear after the table height changes. Refit once
+ // after layout, and on explicit viewport resize; no interval or polling.
+ requestAnimationFrame(()=>{if(table.isConnected&&dialog.open)fit()});
+ return fit;
 }
 
 function openMonthlyTrialBalance(panel,scope){
  const dialog=panel.closest('dialog'),header=dialog.querySelector('header'),close=header.querySelector('.close');
  close.classList.add('je-btn','je-btn-secondary');close.textContent='Close';
- const prefs=monthlyTrialPreferences(),calendar=summaryPeriod14331,savedWidths=monthlyTrialSavedWidths();
+ const prefs=monthlyTrialPreferences(),calendar=summaryPeriod14331;
  const basisControl='<select aria-label="Currency view" data-plain14285 name="trialBasis"><option value="original">Original currencies</option><option value="reporting">Reporting · LAK</option></select>';
  const toolbar=document.createElement('div');toolbar.className='monthly-trial-tools';
  toolbar.innerHTML='<details class="monthly-trial-filter"><summary class="je-btn je-btn-secondary">Filter</summary><div class="monthly-trial-filter-panel"><label>Period<button type="button" class="je-btn je-btn-secondary" data-period aria-haspopup="dialog">Period</button></label><label>Currency view'+basisControl+'</label><label>Columns'+monthlyTrialColumnControl(prefs.columns,true)+'</label><div data-accounts></div></div></details><button type="button" class="je-btn je-btn-secondary" data-refresh>Refresh</button>';
@@ -279,11 +277,12 @@ function openMonthlyTrialBalance(panel,scope){
  const basis=header.querySelector('[name=trialBasis]');basis.value=prefs.basis;
  const status=document.createElement('small');header.querySelector('h2').append(status);
  // Each opening starts with this month; an explicit range survives Refresh only.
- let entries,months=[calendar.current()],allMonths,allRequested=false;
+ let entries,months=[calendar.current()],allMonths,allRequested=false,refit;
+ const resize=()=>{if(dialog.open)refit?.()};window.addEventListener('resize',resize);dialog.addEventListener('close',()=>window.removeEventListener('resize',resize),{once:true});
  function draw(){
   period.textContent=calendar.label(months);period.setAttribute('aria-label','Period · '+period.textContent);
   panel.innerHTML=monthlyTrialTable(monthlyTrialModel(entries,months,prefs),false,true);
-  fitMonthlyTrialColumns(panel,months,prefs.basis,savedWidths);
+  refit=fitMonthlyTrialColumns(panel,months);
  }
  async function load(refresh,check=true){
   const request=scope.begin();

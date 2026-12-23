@@ -825,3 +825,11 @@ repeated events and automatic delivery probes alone cannot renew allowances.
 Use existing reconnect/return events and authenticated normal database responses;
 never introduce connectivity polling. At the cap stop until reconnection or
 explicit manual sync. No changes to phone legacy delivery or settings policy.
+
+2026-12-23 navigation and account balances: fresh login lands on Home, but
+ordinary refresh preserves the actual authorized selected panel and dashboard
+subsection. Late preparation cannot select an inactive panel on desktop/tablet.
+The floating balance table fits each visible numeric column to its longest
+formatted value plus cell padding; reserve the vertical scrollbar and outer
+padding. Resize on filters and viewport changes; scroll horizontally only if
+selected comparative columns physically exceed available screen space.
