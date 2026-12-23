@@ -25,6 +25,10 @@ const base=rows=>rows.reduce((n,r)=>n+Math.round((r.debit-r.credit)*(r.currency=
  assert.equal(fee.find(r=>r.account.code==='1041').book_rate_lak,available);
  assert.equal(fee.filter(r=>r.account.code==='9011').length,2);
  assert.equal(net(fee,'5419'),-31.14);assert.equal(net(fee,'9010'),31.14);assert.equal(Math.round(base(fee)*100),0);
+ const spend=[{...line('5422',10,0,available),fx_rate_lak:available,fx_rate_kind:'book'},{...line('1041',0,10,available),fx_rate_lak:available,fx_rate_kind:'book'}];
+ const paid=await c.completeDirectForeignJournal518({lines:spend},'2026-12-22',null);
+ assert.equal(paid.length,2);assert(paid.every(r=>r.fx_rate_kind==='book'&&r.fx_rate_lak===available&&r.book_rate_lak===available));assert.equal(base(paid),0);
+ available+=10;await assert.rejects(c.completeDirectForeignJournal518({lines:spend},'2026-12-22',null),/book rate changed/);
  available=null;await assert.rejects(c.completeDirectForeignJournal518({lines:[line('5422',.5,0,null),{...line('1041',0,.5,null),fx_rate_lak:22351}]},'2026-11-26',null),/carrying rate is unavailable/);
  console.log('PASS foreign receipt recognition, bank fee carrying value, automatic FX bridges, and missing-rate guard');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1448,6 +1448,8 @@ function loadEntryForEdit(entryId) {
   });
 
 
+  const types=new Set(lines.filter(l=>l.currency!=='LAK').map(l=>l.fxRateKind288));
+  window.JournalFX14383?.setKind?.(types.size===1&&types.has('actual')?'actual':types.size===1&&types.has('valuation')?'valuation':'recorded');
   window.JournalFX14383?.restore(Object.fromEntries(lines.map(l=>[l.currency,l.fx_rate_lak])));
   calculateJournalBalance();
 }
@@ -3433,6 +3435,13 @@ async function completeDirectForeignJournal518(group,date,exclude) {
     const book=await rateSource.bookRateFor(fund.account,date,exclude);
     if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
     source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    if(lines.every(l=>l.fx_rate_kind==='book')){
+      // The user reviewed a carrying-rate expense. A later balance change
+      // must be reviewed rather than silently repricing the journal.
+      if(rates.some(rate=>Math.abs(rate-book)>1e-8))throw Error('The paying account book rate changed. Review the updated rates and post again.');
+      for(const l of source){l.fx_rate_lak=book;l.book_rate_lak=book;}
+      rates.fill(book);
+    }
     balances={[fund.account.id]:{rate:book}};
   }
   const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
@@ -3440,7 +3449,7 @@ async function completeDirectForeignJournal518(group,date,exclude) {
   const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
   return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
     memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
-    line_date:date}));
+    line_date:date,fx_rate_kind:fx.currency(accounts.get(l.account_id))==='LAK'?undefined:lines.find(x=>x.account.id===l.account_id)?.fx_rate_kind}));
 }
 window.completeDirectForeignJournal518=completeDirectForeignJournal518;
 
@@ -3468,7 +3477,7 @@ submitJournalEntry = async function() {
   if(groups.length>1||window.journalBatch1440?.hasPending())return window.journalBatch1440.post(groups);
   for(const [date,g] of groups){
     const memo=document.getElementById('jeGeneralMemo').value.trim(),prefix=String(ApplicationSettings.accounting?.journalPrefix||businessInitials()||'OJM').trim(),digits=Math.max(3,Math.min(9,Number(ApplicationSettings.accounting?.journalDigits)||6));
-    const lines=g.lines.map(line=>({line_date:line.line_date||date,account_id:line.account?.id||null,description:line.memo,currency_code:line.currency,debit:Number(line.debit||0),credit:Number(line.credit||0),fx_rate_lak:line.fx_rate_lak,book_rate_lak:line.book_rate_lak}));
+    const lines=g.lines.map(line=>({line_date:line.line_date||date,account_id:line.account?.id||null,description:line.memo,currency_code:line.currency,debit:Number(line.debit||0),credit:Number(line.credit||0),fx_rate_lak:line.fx_rate_lak,book_rate_lak:line.book_rate_lak,...(line.fx_rate_kind?{fx_rate_kind:line.fx_rate_kind}:{})}));
     if(lines.some(line=>!line.account_id)){showAppNotification('Posting Failed','One or more journal lines has no database account ID. Reselect the account and try again.',true);return}
     const editor=document.getElementById('journalEntry98');editor._postingRequest14228||=crypto.randomUUID();const {error}=await db.rpc('post_manual_journal14228',{p_request_key:editor._postingRequest14228,p_transaction_date:date,p_memo:memo,p_lines:lines,p_prefix:prefix,p_digits:digits});
     if(!current())return;if(error){showAppNotification('Posting Failed',error.message,true);return}

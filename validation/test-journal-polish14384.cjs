@@ -25,7 +25,7 @@ for(const width of [1440,1024]){
  assert.equal(headers[0].height,54);assert.equal(headers[1].height,54);assert.equal(headers[0].bg,headers[1].bg);assert.equal(headers[0].color,headers[1].color);assert.equal(headers[0].border,headers[1].border);for(const h of headers)assert.ok(Math.abs(h.top-h.scrollTop)<=1,JSON.stringify(h));
  await page.evaluate(()=>switchTab('journal'));
  const documentField=page.getByLabel('Supporting document',{exact:true});
- assert.equal(await documentField.getAttribute('list'),'journalDocumentChoices');
+ assert.equal(await documentField.getAttribute('role'),'combobox');assert.equal(await documentField.getAttribute('aria-controls'),'journalDocumentChoices');
  await documentField.fill('S1');await documentField.press('Tab');
  assert.match(await documentField.inputValue(),/^S[0-9]{4}-01$/);
 

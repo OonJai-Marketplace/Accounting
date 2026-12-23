@@ -54,6 +54,13 @@ async function completeDirectForeignJournal518(group,date,exclude) {
     const book=await rateSource.bookRateFor(fund.account,date,exclude);
     if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
     source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    if(lines.every(l=>l.fx_rate_kind==='book')){
+      // The user reviewed a carrying-rate expense. A later balance change
+      // must be reviewed rather than silently repricing the journal.
+      if(rates.some(rate=>Math.abs(rate-book)>1e-8))throw Error('The paying account book rate changed. Review the updated rates and post again.');
+      for(const l of source){l.fx_rate_lak=book;l.book_rate_lak=book;}
+      rates.fill(book);
+    }
     balances={[fund.account.id]:{rate:book}};
   }
   const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
@@ -61,7 +68,7 @@ async function completeDirectForeignJournal518(group,date,exclude) {
   const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
   return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
     memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
-    line_date:date,fx_rate_kind:fx.currency(accounts.get(l.account_id))==='LAK'?undefined:lines.find(x=>x.account.id===l.account_id)?.fx_rate_kind||lines[0].fx_rate_kind}));
+    line_date:date,fx_rate_kind:fx.currency(accounts.get(l.account_id))==='LAK'?undefined:lines.find(x=>x.account.id===l.account_id)?.fx_rate_kind}));
 }
 window.completeDirectForeignJournal518=completeDirectForeignJournal518;
 

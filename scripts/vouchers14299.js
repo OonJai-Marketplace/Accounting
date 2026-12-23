@@ -373,14 +373,14 @@ function readDocument(commit=false){
 }
 function setDocument(value=''){
  const input=docInput();if(!input)return;
- input.value=value;readDocument();
+ input.value=value;readDocument();refreshDocumentChoices(false);
 }
 function picker(){
  const select=$('jeVoucher14299'),input=docInput();if(!select||!input)return;
  const field=select.closest('.voucher-pick14299'),list=$('journalDocumentChoices');
  if(window.personalJournal1437?.active){
   if(!companySelection)companySelection={text:input.value,owner:liveProfile?.id,client:ojmDb};
-  setDocument();select.replaceChildren();list.replaceChildren();input.disabled=select.disabled=true;
+  setDocument();select.replaceChildren();list.replaceChildren();list.hidden=true;input.disabled=select.disabled=true;
   field.style.setProperty('display','none','important');return;
  }
  field.style.removeProperty('display');input.disabled=select.disabled=false;
@@ -389,17 +389,34 @@ function picker(){
  companySelection=null;
  const reserved=reservedIds(),available=(current?state.rows:[]).filter(v=>!v.journal_entry_id&&!reserved.has(v.id)&&v.status!=='void');
  select.replaceChildren(new Option('', ''),...available.map(v=>new Option(v.number,v.id)));
- list.replaceChildren(...available.map(v=>new Option(v.data?.documentType==='receipt'?'Receipt':'Voucher',v.number)));
+ refreshDocumentChoices(false);
  setDocument(selected);
 }
+function refreshDocumentChoices(open=true){
+ const input=docInput(),list=$('journalDocumentChoices'),select=$('jeVoucher14299');
+ if(!input||!list||!select)return;
+ const query=input.value.trim().toUpperCase();
+ const matches=[...select.options].filter(o=>o.value&&o.text.toUpperCase().includes(query));
+ list.replaceChildren();input.removeAttribute('aria-activedescendant');
+ for(const option of matches){
+  const button=document.createElement('button');button.type='button';button.id='journalDocumentChoice'+list.children.length;button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.textContent=option.text;
+  button.onpointerdown=e=>e.preventDefault();
+  button.onclick=()=>{setDocument(option.text);input.focus();list.hidden=true;input.setAttribute('aria-expanded','false');};
+  list.append(button);
+ }
+ list.hidden=!open||input.disabled||!matches.length;input.setAttribute('aria-expanded',String(!list.hidden));
+}
 function installDocumentField(field){
- field.innerHTML='<label for="journalDocumentRef">Supporting document</label><input id="journalDocumentRef" class="je-input" type="text" data-plain14285 list="journalDocumentChoices" autocomplete="off" aria-describedby="journalSlipPreview" placeholder="ID or S1" title="Choose a voucher or receipt, or type S and the printed slip row number."><output id="journalSlipPreview" for="journalDocumentRef" aria-live="polite" hidden></output><datalist id="journalDocumentChoices"></datalist><select id="jeVoucher14299" data-plain14285 hidden aria-hidden="true" style="display:none!important"><option value=""></option></select>';
- const input=field.querySelector('input');
- input.oninput=()=>readDocument();
- const commit=()=>{try{readDocument(true)}catch{input.reportValidity()}};
+ field.innerHTML='<label for="journalDocumentRef">Supporting document</label><div class="journal-document-controls536"><button id="journalRateKind536" type="button" class="je-btn je-btn-secondary" hidden aria-label="Switch valuation or exchange rate">VR</button><input id="journalDocumentRef" class="je-input" type="text" data-plain14285 autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="journalDocumentChoices" aria-expanded="false" aria-describedby="journalSlipPreview" placeholder="ID or S1" title="Choose a voucher or receipt, or type S and the printed slip row number."></div><output id="journalSlipPreview" for="journalDocumentRef" aria-live="polite" hidden></output><div id="journalDocumentChoices" role="listbox" hidden></div><select id="jeVoucher14299" data-plain14285 hidden aria-hidden="true" style="display:none!important"><option value=""></option></select>';
+ const input=field.querySelector('input'),list=$('journalDocumentChoices');
+ input.oninput=()=>{readDocument();refreshDocumentChoices();};
+ input.onfocus=()=>refreshDocumentChoices();
+ input.onclick=()=>refreshDocumentChoices();
+ const commit=()=>{try{readDocument(true)}catch{input.reportValidity()}refreshDocumentChoices(false);};
  input.onchange=commit;
- input.onblur=()=>{try{readDocument(true)}catch{/* Retain incomplete input for correction. */}};
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();commit()}};
+ input.onblur=()=>{try{readDocument(true)}catch{/* Retain incomplete input for correction. */}refreshDocumentChoices(false);};
+ input.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Escape'){refreshDocumentChoices(false);return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden)refreshDocumentChoices();const opts=[...list.children];if(!opts.length)return;const old=opts.findIndex(b=>b.getAttribute('aria-selected')==='true');const index=e.key==='ArrowDown'?Math.min(opts.length-1,old+1):Math.max(0,old<0?opts.length-1:old-1);opts.forEach((b,i)=>b.setAttribute('aria-selected',String(i===index)));input.setAttribute('aria-activedescendant',opts[index].id);opts[index].scrollIntoView({block:'nearest'});return;}if(e.key==='Enter'){e.preventDefault();const active=list.hidden?null:list.querySelector('[aria-selected=true]');if(active){setDocument(active.textContent);return;}commit();}};
+ window.JournalFX14383?.refreshKind?.();
 }
 // Use the saved sheet or batch page. Each click resolves the specific document.
 async function openJournalDocument(doc){

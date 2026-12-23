@@ -59,3 +59,12 @@
 #voucherStatus14299:empty{display:none}
 #transactions-vouchers14299 .document-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 12px;color:#395442}
 @media(max-width:540px){#transactions-vouchers14299 .document-create-actions button{padding-inline:7px}#transactions-vouchers14299 .document-filterbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#transactions-vouchers14299 .document-filterbar button{margin:0;justify-self:start}}
+
+/* Transaction-level rate selector and locally filtered document IDs. */
+.journal-document-controls536{display:flex;align-items:center;gap:5px;min-width:0}
+.voucher-pick14299:has(#journalRateKind536:not([hidden])){flex-basis:205px!important;width:205px!important;min-width:205px!important;max-width:205px!important}
+#journalRateKind536{flex:0 0 44px;padding:0 6px;font-weight:700}
+#journalRateKind536[hidden],#journalDocumentChoices[hidden]{display:none!important}
+#journalDocumentChoices{position:absolute;top:100%;right:0;min-width:100%;max-height:220px;overflow:auto;z-index:60;background:#fff;color:#173d2b;border:1px solid #bdcdc5;border-radius:5px;box-shadow:0 5px 14px #0002;padding:3px}
+#journalDocumentChoices button{display:block;width:100%;padding:7px 9px;text-align:left;border:0;background:white;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
+#journalDocumentChoices button:hover,#journalDocumentChoices button[aria-selected=true]{background:#e5f1eb}
