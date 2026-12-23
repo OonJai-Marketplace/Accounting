@@ -1,5 +1,5 @@
 /* Only the independent phone workspace is downloaded in this browser. */
-const VERSION='143.538', CACHE='ojm-phone-shell-'+VERSION;
+const VERSION='143.539', CACHE='ojm-phone-shell-'+VERSION;
 const FILES=[
  "docs/protocols/index.html?v=143.413",
  "docs/protocols/Oon-Jai-Accounting-Protocols.pdf?v=143.387",
@@ -80,7 +80,7 @@ const FILES=[
  "styles/phone14242.css?v=143.456",
  "scripts/reconciliation14345.js?v=143.376",
  "styles/final-review14345.css?v=143.301",
- "scripts/phone-runtime14242.js?v=143.538",
+ "scripts/phone-runtime14242.js?v=143.539",
  "assets/vendor/supabase.js?v=142.47",
  "scripts/supabase-config.js?v=143.109",
  "deployment-config.js?v=143.109",
@@ -92,32 +92,71 @@ const FILES=[
 ];
 const OPTIONAL=["assets/vendor/document-detector213/ort-api.js","assets/vendor/document-detector213/ort-wasm-simd-threaded.mjs","assets/vendor/document-detector213/ort-wasm-simd-threaded.wasm","assets/vendor/document-detector213/doccornernet_lean.ort",'scripts/phone-tools14242.js?v='+VERSION,'assets/logo.png'];
 const scopeURL=new URL(self.registration.scope);
-let downloaded=0;
-const progress=()=>({type:'ojm-shell-progress',version:VERSION,completed:downloaded,total:FILES.length});
-let updatePage=null,lastProgressAt=0;
-function reportProgress(){
- if(!updatePage)return;
- const now=Date.now();
- if(downloaded<FILES.length&&now-lastProgressAt<250)return;
+let downloaded=0,installing=false,lastProgressAt=0,delivery=null;
+let detail={phase:'checking',file:'',bytes:0,retry:0};
+const progress=()=>({type:'ojm-shell-progress',version:VERSION,completed:downloaded,total:FILES.length,...detail});
+function reportProgress(next={}){
+ detail={...detail,...next};const now=Date.now();
+ if(downloaded<FILES.length&&detail.type!=='ojm-shell-error'&&(now-lastProgressAt<200||delivery))return;
  lastProgressAt=now;
- try{updatePage.postMessage(progress());}catch{updatePage=null;}
+ if(!delivery)delivery=self.clients.matchAll({includeUncontrolled:true}).then(clients=>{
+  for(const client of clients)if(new URL(client.url).pathname===new URL('update.html',scopeURL).pathname)client.postMessage(progress());
+ }).catch(()=>{}).finally(()=>{delivery=null});
 }
-
+async function storageStep(operation,limit=12000){
+ let timer;try{return await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Browser storage is not responding')),limit)})]);}finally{clearTimeout(timer);}
+}
+async function previousPhoneFile(url,names){
+ if(!url.searchParams.has('v')||url.searchParams.get('v')===VERSION)return;
+ let expired=false;
+ const find=async()=>{for(const name of names){if(expired)return;try{const saved=await storageStep((await storageStep(caches.open(name))).match(url.href));if(saved?.ok&&saved.type!=='opaque')return saved;}catch{}}};
+ try{return await storageStep(find(),6000);}catch{expired=true;}
+}
+async function preparePhoneFile(cache,file,previous){
+ const url=new URL(file,scopeURL);
+ for(let retry=0;retry<3;retry++){
+  const controller=new AbortController();let timer,deadline,lastReport=0;
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),20000)};
+  try{
+   reportProgress({phase:'checking',file:file.split('?')[0],bytes:0,retry});
+   if((await storageStep(cache.match(url.href)))?.ok)return;
+   let response=await previousPhoneFile(url,previous);
+   if(!response){
+    reportProgress({phase:'downloading',file:file.split('?')[0],bytes:0,retry});
+    arm();deadline=setTimeout(()=>controller.abort(),90000);
+    response=await fetch(url.href,{cache:'no-cache',signal:controller.signal});
+    if(!response.ok||response.type==='opaque')throw Error('Phone file did not finish downloading');
+    if(response.body){
+     const reader=response.body.getReader(),chunks=[];let bytes=0;
+     try{while(true){const part=await reader.read();if(part.done)break;chunks.push(part.value);bytes+=part.value.byteLength;arm();if(Date.now()-lastReport>500){lastReport=Date.now();reportProgress({phase:'downloading',file:file.split('?')[0],bytes,retry});}}}finally{reader.releaseLock();}
+     response=new Response(new Blob(chunks),{status:response.status,statusText:response.statusText,headers:response.headers});
+    }else response=new Response(await response.arrayBuffer(),{status:response.status,headers:response.headers});
+    clearTimeout(timer);clearTimeout(deadline);
+   }
+   reportProgress({phase:'saving',file:file.split('?')[0],bytes:0,retry});
+   await storageStep(cache.put(url.href,response));return;
+  }catch(error){
+   if(error.name==='QuotaExceededError'||retry===2){error.downloadFile=file.split('?')[0];throw error;}
+   reportProgress({phase:'retrying',file:file.split('?')[0],bytes:0,retry:retry+1});
+   await new Promise(resolve=>setTimeout(resolve,500*(retry+1)));
+  }finally{clearTimeout(timer);clearTimeout(deadline);}
+ }
+}
 self.addEventListener('install',event=>event.waitUntil((async()=>{
- const cache=await caches.open(CACHE),previous=(await caches.keys()).filter(name=>name.startsWith('ojm-phone-shell-')&&name!==CACHE).reverse();
+ installing=true;
  try{
-  for(let i=0;i<FILES.length;i+=2){const results=await Promise.allSettled(FILES.slice(i,i+2).map(async file=>{
-   const u=new URL(file,scopeURL),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
-   try{if(u.searchParams.has('v')){for(const name of previous){const saved=await(await caches.open(name)).match(u.href);if(saved?.ok){await cache.put(u.href,saved);return;}}}const response=await fetch(u.href,{cache:/\.html$/.test(file)?'reload':'force-cache',signal:controller.signal});if(!response.ok)throw Error('Phone file did not finish downloading');const body=await response.arrayBuffer();await cache.put(u.href,new Response(body,{status:response.status,headers:response.headers}));}finally{clearTimeout(timer)}
-  }));const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;downloaded+=results.length;reportProgress();}await self.skipWaiting();
- }catch(e){await caches.delete(CACHE);throw e}
+  const cache=await storageStep(caches.open(CACHE)),previous=(await storageStep(caches.keys())).filter(name=>name.startsWith('ojm-phone-shell-')&&name!==CACHE).reverse();
+  let next=0,failure;
+  async function prepare(){while(!failure&&next<FILES.length){const file=FILES[next++];try{await preparePhoneFile(cache,file,previous);downloaded++;reportProgress();}catch(error){failure??=error;}}}
+  await Promise.all(Array.from({length:3},prepare));if(failure)throw failure;await self.skipWaiting();
+ }catch(error){
+  reportProgress({type:'ojm-shell-error',file:error.downloadFile||'',message:error.name==='QuotaExceededError'?'This device has insufficient browser storage for the update.':'A file could not finish downloading. Completed files are saved for retry.'});throw error;
+ }
 })()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{await self.clients.claim();for(const client of await self.clients.matchAll())client.postMessage({type:'ojm-phone-ready',version:VERSION});})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{installing=false;await self.clients.claim();for(const client of await self.clients.matchAll()){client.postMessage({type:'ojm-phone-ready',version:VERSION});client.postMessage({type:'ojm-shell-ready',version:VERSION});}})()));
 self.addEventListener('message',event=>{if(event.data?.type==='ojm-phone-status')event.source?.postMessage({type:'ojm-phone-ready',version:VERSION});
- if(event.data?.type==='ojm-shell-status'){
-  if(event.source?.url&&new URL(event.source.url).pathname===new URL('update.html',scopeURL).pathname)updatePage=event.source;
-  event.ports[0]?.postMessage({version:VERSION,ready:self.registration.active?.state==='activated',progress:progress()});
- }});
+ if(event.data?.type==='ojm-shell-status')event.ports[0]?.postMessage({version:VERSION,ready:!installing,progress:installing?progress():null});
+});
 // A deliberate online reload can discover a new complete shell. Ordinary
 // navigation and offline reopening continue to use the installed release.
 async function phoneUpdateOnReload(request) {

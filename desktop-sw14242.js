@@ -1,6 +1,6 @@
 /* Static application files only. Each release has an isolated cache.
    Never overwrite old version caches: open tabs may still require those bytes. */
-const VERSION='143.538',CACHE='ojm-desktop-shell-'+VERSION;
+const VERSION='143.539',CACHE='ojm-desktop-shell-'+VERSION;
 const FILES=[
  "scripts/desktop-status-dock.js?v=143.538",
  "docs/protocols/index.html?v=143.413",
@@ -95,7 +95,7 @@ const FILES=[
  "scripts/desktop14245-5.js?v=143.538",
  "scripts/desktop14245-6.js?v=143.538",
  "scripts/local-events14310.js?v=143.375",
- "scripts/offline14239.js?v=143.538",
+ "scripts/offline14239.js?v=143.539",
  "docs/UPDATE-v143.18.md",
  "docs/UPDATE-v143.19.md",
  "scripts/company-accounts14319.js?v=143.327",
@@ -230,7 +230,7 @@ const FILES=[
  "scripts/settings-groups14332.js?v=143.375",
  "styles/settings-groups14332.css?v=143.375",
  "styles/statutory14332.css?v=143.154",
- "scripts/phone-runtime14242.js?v=143.538",
+ "scripts/phone-runtime14242.js?v=143.539",
  "scripts/local-first14333.js?v=143.538",
  "scripts/session-cache14333.js?v=143.33",
  "scripts/year-window14333.js?v=143.532",
@@ -269,7 +269,7 @@ const FILES=[
  "scripts/workspace-consistency14343.js?v=143.475",
  "styles/workspace-consistency14343.css?v=143.377",
  "docs/UPDATE-v143.43.md",
- "phone-sw.js?v=143.538",
+ "phone-sw.js?v=143.539",
  "scripts/personal-journal1437.js?v=143.440",
  "docs/UPDATE-v143.44.md",
  "docs/UPDATE-v143.45.md",
@@ -320,9 +320,6 @@ const FILES=[
  "styles/loading1444.css?v=143.241",
  "scripts/staff-entry14225.js?v=143.479",
  "assets/brand/oonjai-logo.png?v=118",
- "styles/feedback-viewport14295.css?v=143.361",
- "styles/loading1444.css?v=143.241",
- "scripts/loading1444.js?v=143.241",
  "scripts/audit-engine14232.js?v=143.109",
  "scripts/audit-storage14232.js?v=143.70",
  "scripts/cell-navigation14233.js?v=143.492",
@@ -361,9 +358,9 @@ async function reportDownload(detail={}){
  }).catch(()=>{}).finally(()=>{progressDelivery=null;});
  return progressDelivery;
 }
-async function storageStep(operation){
+async function storageStep(operation,limit=12000){
  let timer;
- try{return await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Browser storage is not responding')),30000)})]);}
+ try{return await Promise.race([operation,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Browser storage is not responding')),limit)})]);}
  finally{clearTimeout(timer);}
 }
 // The release check requires a different URL whenever an asset changes.
@@ -391,7 +388,8 @@ async function sameStaticBytes(response,expected){
 }
 // Versioned desktop caches retain their complete files. Index request URLs only,
 // so a cache miss need not read a response from every installed release.
-const priorCacheIndexes=new Map();
+const priorCacheIndexes=new Map(),priorLocations=new Map();
+let reusePauseUntil=0;
 let priorCacheNames;
 function desktopCacheNames(){
  if(!priorCacheNames)priorCacheNames=storageStep(caches.keys()).then(names=>names.filter(name=>name!==CACHE&&name.startsWith('ojm-desktop-shell-')).reverse()).catch(error=>{priorCacheNames=null;throw error;});
@@ -399,40 +397,58 @@ function desktopCacheNames(){
 }
 function desktopCacheIndex(name){
  if(!priorCacheIndexes.has(name)){
-  const index=storageStep(caches.open(name).then(cache=>cache.keys())).then(keys=>new Set(keys.map(request=>request.url))).catch(()=>null);
+  const index=storageStep(caches.open(name).then(cache=>cache.keys())).then(keys=>{const urls=new Set(keys.map(request=>request.url));for(const url of urls){if(!priorLocations.has(url))priorLocations.set(url,new Set());priorLocations.get(url).add(name);}return urls;}).catch(()=>null);
   priorCacheIndexes.set(name,index);
  }
  return priorCacheIndexes.get(name);
 }
-async function sharedDesktopFile(url){
+// A new version-key cannot be in a previous successful release. Avoid
+// checking hundreds of historical caches for every newly published bundle.
+// Cache reuse is an optimization; a slow historical lookup must not block
+// downloading a changed file. Old caches stay available to active tabs.
+async function sharedDesktopFile(url,forInstall=false){
  const expected=STATIC_DIGESTS[url.pathname.slice(scopeURL.pathname.length)];
  if(!url.searchParams.has('v')&&!expected)return;
- const names=await desktopCacheNames();
- for(const name of names){
-  const index=await desktopCacheIndex(name);
-  if(index&&!index.has(url.href))continue;
-  const saved=await storageStep(caches.match(url.href,{cacheName:name}));
-  if(saved?.ok&&saved.type!=='opaque'&&(!expected||await sameStaticBytes(saved,expected)))return saved;
- }
+ if(forInstall&&url.searchParams.get('v')===VERSION&&!expected)return;
+ let expired=false;
+ const lookup=async()=>{
+  const names=await desktopCacheNames();
+  const known=priorLocations.get(url.href)||new Set();
+  const ordered=[...known,...(forInstall&&Date.now()<reusePauseUntil?[]:names.filter(name=>!known.has(name)))];
+  for(const name of ordered){
+   if(expired)return;
+   const index=await desktopCacheIndex(name);
+   if(expired)return;
+   if(index&&!index.has(url.href))continue;
+   try{
+    const saved=await storageStep(caches.match(url.href,{cacheName:name}));
+    if(saved?.ok&&saved.type!=='opaque'&&(!expected||await storageStep(sameStaticBytes(saved,expected))))return saved;
+   }catch{} // An inaccessible historical cache does not invalidate other copies.
+  }
+ };
+ if(!forInstall)return lookup();
+ // Bound the whole search, not each historical cache separately.
+ // In particular, a retained cache that cannot enumerate must not hold a queue slot.
+ try{return await storageStep(lookup(),6000);}catch{expired=true;reusePauseUntil=Date.now()+10000;return undefined;}
 }
 async function downloadFile(cache,file){
  const url=new URL(file,scopeURL);
- // A rejected installation never serves pages. Its complete files are safe to
- // resume; older active releases and all accounting storage remain untouched.
- if(await storageStep(cache.match(url.href))){
-  // A resumed installation may have copied images or libraries before the update stopped.
-  // Keep the verified earlier copy available offline and free only this installation's duplicate.
-  if(STATIC_DIGESTS[file]&&await sharedDesktopFile(url))await storageStep(cache.delete(url.href));
-  return;
- }
  for(let retry=0;retry<3;retry++){
   void reportDownload({phase:'checking',file:file.split('?')[0],bytes:0,retry});
-  const controller=new AbortController();let timer,lastReport=0;
-  const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),60000)};
+  const controller=new AbortController();let timer,deadline,lastReport=0;
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),20000)};
   try{
-   if(await sharedDesktopFile(url))return;
+   const existing=await storageStep(cache.match(url.href));
+   if(existing?.ok){
+    // Keep a completed file in its own release; avoid deleting or recopying
+    // it when a retry resumes. Retained older release files stay untouched.
+    if(!STATIC_DIGESTS[file])return;
+    if(await storageStep(sameStaticBytes(existing,STATIC_DIGESTS[file]))){if(await sharedDesktopFile(url,true))await storageStep(cache.delete(url.href));return;}
+   }
+   if(await sharedDesktopFile(url,true))return;
    void reportDownload({phase:'downloading',file:file.split('?')[0],bytes:0,retry});
-   arm();let response=await fetch(url.href,{cache:'no-cache',signal:controller.signal});
+   arm();deadline=setTimeout(()=>controller.abort(),90000);
+   let response=await fetch(url.href,{cache:'no-cache',signal:controller.signal});
    if(!response.ok||response.type==='opaque')throw Error('Download returned '+response.status);
    if(response.body){
     const reader=response.body.getReader(),chunks=[];let bytes=0;
@@ -440,12 +456,14 @@ async function downloadFile(cache,file){
     finally{reader.releaseLock();}
     response=new Response(new Blob(chunks),{status:response.status,statusText:response.statusText,headers:response.headers});
    }else response=await completeResponse(response);
-   clearTimeout(timer);
+   clearTimeout(timer);clearTimeout(deadline);
+   void reportDownload({phase:'saving',file:file.split('?')[0],bytes:0,retry});
    await storageStep(cache.put(url.href,response));return;
   }catch(error){
    if(error.name==='QuotaExceededError'||retry===2){error.downloadFile=file.split('?')[0];throw error;}
-   await new Promise(resolve=>setTimeout(resolve,1000*(retry+1)));
-  }finally{clearTimeout(timer);}
+   void reportDownload({phase:'retrying',file:file.split('?')[0],bytes:0,retry:retry+1});
+   await new Promise(resolve=>setTimeout(resolve,500*(retry+1)));
+  }finally{clearTimeout(timer);clearTimeout(deadline);}
  }
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{
