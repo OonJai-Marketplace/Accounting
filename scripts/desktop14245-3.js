@@ -1475,6 +1475,8 @@ function loadEntryForEdit(entryId) {
   });
 
 
+  const types=new Set(lines.filter(l=>l.currency!=='LAK').map(l=>l.fxRateKind288));
+  window.JournalFX14383?.setKind?.(types.size===1&&types.has('actual')?'actual':types.size===1&&types.has('valuation')?'valuation':'recorded');
   window.JournalFX14383?.restore(Object.fromEntries(lines.map(l=>[l.currency,l.fx_rate_lak])));
   calculateJournalBalance();
 }
@@ -3460,6 +3462,13 @@ async function completeDirectForeignJournal518(group,date,exclude) {
     const book=await rateSource.bookRateFor(fund.account,date,exclude);
     if(!(book>0))throw Error('The recorded '+currency+' bank carrying rate is unavailable. Load the accounting period and retry.');
     source.find(l=>l.account_id===fund.account.id).book_rate_lak=book;
+    if(lines.every(l=>l.fx_rate_kind==='book')){
+      // The user reviewed a carrying-rate expense. A later balance change
+      // must be reviewed rather than silently repricing the journal.
+      if(rates.some(rate=>Math.abs(rate-book)>1e-8))throw Error('The paying account book rate changed. Review the updated rates and post again.');
+      for(const l of source){l.fx_rate_lak=book;l.book_rate_lak=book;}
+      rates.fill(book);
+    }
     balances={[fund.account.id]:{rate:book}};
   }
   const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
@@ -3467,7 +3476,7 @@ async function completeDirectForeignJournal518(group,date,exclude) {
   const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
   return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
     memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
-    line_date:date}));
+    line_date:date,fx_rate_kind:fx.currency(accounts.get(l.account_id))==='LAK'?undefined:lines.find(x=>x.account.id===l.account_id)?.fx_rate_kind}));
 }
 window.completeDirectForeignJournal518=completeDirectForeignJournal518;
 
@@ -3495,7 +3504,7 @@ submitJournalEntry = async function() {
   if(groups.length>1||window.journalBatch1440?.hasPending())return window.journalBatch1440.post(groups);
   for(const [date,g] of groups){
     const memo=document.getElementById('jeGeneralMemo').value.trim(),prefix=String(ApplicationSettings.accounting?.journalPrefix||businessInitials()||'OJM').trim(),digits=Math.max(3,Math.min(9,Number(ApplicationSettings.accounting?.journalDigits)||6));
-    const lines=g.lines.map(line=>({line_date:line.line_date||date,account_id:line.account?.id||null,description:line.memo,currency_code:line.currency,debit:Number(line.debit||0),credit:Number(line.credit||0),fx_rate_lak:line.fx_rate_lak,book_rate_lak:line.book_rate_lak}));
+    const lines=g.lines.map(line=>({line_date:line.line_date||date,account_id:line.account?.id||null,description:line.memo,currency_code:line.currency,debit:Number(line.debit||0),credit:Number(line.credit||0),fx_rate_lak:line.fx_rate_lak,book_rate_lak:line.book_rate_lak,...(line.fx_rate_kind?{fx_rate_kind:line.fx_rate_kind}:{})}));
     if(lines.some(line=>!line.account_id)){showAppNotification('Posting Failed','One or more journal lines has no database account ID. Reselect the account and try again.',true);return}
     const editor=document.getElementById('journalEntry98');editor._postingRequest14228||=crypto.randomUUID();const {error}=await db.rpc('post_manual_journal14228',{p_request_key:editor._postingRequest14228,p_transaction_date:date,p_memo:memo,p_lines:lines,p_prefix:prefix,p_digits:digits});
     if(!current())return;if(error){showAppNotification('Posting Failed',error.message,true);return}
@@ -6234,13 +6243,13 @@ const journalTemplateFields69=['generatorTemplate','generatorRole','generatorCur
 function templateFields69(data){
  return Object.fromEntries(journalTemplateFields69.filter(k=>data[k]).map(k=>[k,data[k]]));
 }
-function snapshotJournal69(){return {budgetUtilization:window.BudgetUtilizationJournal?.snapshot(),payrollDraft:window.payrollJournal1429?.snapshot?.()||null,fxRates:window.JournalFX14383?.capture()||{},rows:[...document.querySelectorAll('#jeLinesBody tr')].map(r=>({sourceIds:r.dataset.sourceIds14253||'',manualDate:r.querySelector('.je-line-date')?.dataset.manualDate||'',bookRate:r.dataset.bookRate14383||'',savedRate:!!r.dataset.savedRate291,...(r.dataset.averageBookRate?{averageBookRate:true}:{}),...(r.dataset.generatorOutput?{generatorOutput:r.dataset.generatorOutput}:{}),...(r.dataset.generatorTemplate||r.dataset.generatorFundMemo?{templateFields:templateFields69(r.dataset)}:{}),fxRate:r.dataset.fxRate14383||'',account:r.querySelector('.je-line-acc')?.value||'',memo:r.querySelector('.je-line-memo')?.value||'',dr:r.querySelector('.je-line-dr')?.value||'',date:r.querySelector('.je-line-date')?.value||'',credits:Object.fromEntries([...r.querySelectorAll('.je-line-cr')].map(n=>[n.dataset.currency,n.value]))})),owner:pendingWorkspacePostOwnerId,journal:pendingWorkspacePostJournalId,local:pendingWorkspacePostIsLocal};}
+function snapshotJournal69(){return {budgetUtilization:window.BudgetUtilizationJournal?.snapshot(),payrollDraft:window.payrollJournal1429?.snapshot?.()||null,fxKind:window.JournalFX14383?.rateKind?.(),fxRates:window.JournalFX14383?.capture()||{},rows:[...document.querySelectorAll('#jeLinesBody tr')].map(r=>({sourceIds:r.dataset.sourceIds14253||'',manualDate:r.querySelector('.je-line-date')?.dataset.manualDate||'',bookRate:r.dataset.bookRate14383||'',savedRate:!!r.dataset.savedRate291,...(r.dataset.averageBookRate?{averageBookRate:true}:{}),...(r.dataset.generatorOutput?{generatorOutput:r.dataset.generatorOutput}:{}),...(r.dataset.generatorTemplate||r.dataset.generatorFundMemo?{templateFields:templateFields69(r.dataset)}:{}),fxRate:r.dataset.fxRate14383||'',account:r.querySelector('.je-line-acc')?.value||'',memo:r.querySelector('.je-line-memo')?.value||'',dr:r.querySelector('.je-line-dr')?.value||'',date:r.querySelector('.je-line-date')?.value||'',credits:Object.fromEntries([...r.querySelectorAll('.je-line-cr')].map(n=>[n.dataset.currency,n.value]))})),owner:pendingWorkspacePostOwnerId,journal:pendingWorkspacePostJournalId,local:pendingWorkspacePostIsLocal};}
 function restoreJournal69(s){const body=document.getElementById('jeLinesBody');if(!body||!s.rows.length)return;const fill=()=>{window.BudgetUtilizationJournal?.restore(s.budgetUtilization);window.payrollJournal1429?.restore?.(s.payrollDraft);body.innerHTML='';s.rows.forEach(r=>{addJournalLineRow(r.account,r.memo,r.dr,r.credits);body.lastElementChild.dataset.sourceIds14253=r.sourceIds||'';const row=body.lastElementChild;
  // Older payroll drafts may contain an automatically suggested average. Preserve explicit edits.
  const savedRate=r.savedRate??Boolean(s.payrollDraft&&r.fxRate);
  if(savedRate)row.dataset.savedRate291='1';
  row.dataset.bookRate14383=savedRate&&r.averageBookRate?'':r.bookRate||'';
- if(r.averageBookRate&&!savedRate)row.dataset.averageBookRate='1';if(r.generatorOutput)body.lastElementChild.dataset.generatorOutput=r.generatorOutput;if(r.templateFields){Object.assign(body.lastElementChild.dataset,templateFields69(r.templateFields));restoreJournalTemplateHints(body.lastElementChild);}body.lastElementChild.dataset.fxRate14383=r.fxRate||'';const date=body.lastElementChild.querySelector('.je-line-date');if(date){date.value=r.date;if(r.manualDate)date.dataset.manualDate=r.manualDate;else delete date.dataset.manualDate;window.datePicker104?.refresh(date)}});pendingWorkspacePostOwnerId=s.owner;pendingWorkspacePostJournalId=s.journal;pendingWorkspacePostIsLocal=s.local;window.JournalFX14383?.restore(s.fxRates||{});calculateJournalBalance()};if(window.JournalRendering261)JournalRendering261.batch(fill);else fill();}
+ if(r.averageBookRate&&!savedRate)row.dataset.averageBookRate='1';if(r.generatorOutput)body.lastElementChild.dataset.generatorOutput=r.generatorOutput;if(r.templateFields){Object.assign(body.lastElementChild.dataset,templateFields69(r.templateFields));restoreJournalTemplateHints(body.lastElementChild);}body.lastElementChild.dataset.fxRate14383=r.fxRate||'';const date=body.lastElementChild.querySelector('.je-line-date');if(date){date.value=r.date;if(r.manualDate)date.dataset.manualDate=r.manualDate;else delete date.dataset.manualDate;window.datePicker104?.refresh(date)}});pendingWorkspacePostOwnerId=s.owner;pendingWorkspacePostJournalId=s.journal;pendingWorkspacePostIsLocal=s.local;window.JournalFX14383?.setKind?.(s.fxKind);window.JournalFX14383?.restore(s.fxRates||{});calculateJournalBalance()};if(window.JournalRendering261)JournalRendering261.batch(fill);else fill();}
 function applyCurrencyOrder69(){const order=ApplicationSettings.accounting.currencyOrder||[];CurrencyStore.currencies.sort((a,b)=>(order.includes(a.code)?order.indexOf(a.code):999)-(order.includes(b.code)?order.indexOf(b.code):999))}
 const renderCurrencyBefore69=CurrencyStore.render;
 CurrencyStore.render=function(){applyCurrencyOrder69();renderCurrencyBefore69.call(this);const host=document.getElementById('currencyTableBody');if(!host)return;[...host.rows].forEach((row,i)=>{row.draggable=true;row.dataset.currency=this.currencies[i].code;const handle=document.createElement('span');handle.className='currency-handle69';handle.textContent='⠿ ';handle.title='Drag to reorder';row.cells[0].prepend(handle);row.ondragstart=e=>e.dataTransfer.setData('text/plain',row.dataset.currency);row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();moveCurrency69(e.dataTransfer.getData('text/plain'),i)}})};

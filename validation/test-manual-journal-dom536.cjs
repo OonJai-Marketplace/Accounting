@@ -1,0 +1,36 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),{JSDOM}=require('jsdom');
+const dom=new JSDOM('<section id="journalEntry98"><div class="je-meta-grid"><div class="voucher-pick14299"></div></div><input id="jeTransDate" value="2026-12-22"><input id="jeMultipleDates" type="checkbox"><table><thead><tr id="jeHeaderRow"><th class="action-col">Action</th></tr></thead><tbody id="jeLinesBody"></tbody></table></section>',{runScripts:'outside-only'});
+const w=dom.window,d=w.document;w.requestAnimationFrame=()=>0;w.HTMLElement.prototype.scrollIntoView=function(){};
+const chart=[{id:'bank',code:'1041',currency:'USD',type:'ASSET',isPosting:true,active:true},{id:'expense',code:'5422',currency:'USD',type:'EXPENSE',isPosting:true,active:true},{id:'lak',code:'1040',currency:'LAK',type:'ASSET',isPosting:true,active:true}];
+w.liveProfile={id:'fixture',role:'admin',status:'active'};w.ojmDb={};
+w.JournalModule={entries:[{accountId:'bank',date:'2026-12-01',currency:'USD',debit:100,credit:0,fx_rate_lak:22000,book_rate_lak:22000}]};
+w.yearWindow14333={state:()=>({from:'2026-01-01',to:'2026-12-31'}),openingFor:()=>[]};w.AccountingStore={accounts:chart};w.ApplicationSettings={system:{}};w.getSelectedAccountInfo=id=>chart.find(a=>a.id===id);w.escapeHtml=String;w.currencySymbolV6=String;
+w.MonthlyCashSlip277={reference:s=>/^S[1-9][0-9]*$/i.test(s)?'S2612-'+s.slice(1).padStart(2,'0'):/^S\d{4}-\d+$/i.test(s)?s.toUpperCase():''};
+w.collectLiveJournalGroups=()=>({errors:[],grouped:{'2026-12-22':{lines:[...d.querySelectorAll('#jeLinesBody tr')].map(row=>{const a=w.getSelectedAccountInfo(row.querySelector('.je-line-acc').value);return {account:a,currency:a.currency,debit:+row.querySelector('.je-line-dr').value,credit:+row.querySelector('.je-line-cr').value}})}}});w.clearJournalEntry=()=>{};
+const src=file=>fs.readFileSync(file,'utf8');
+w.eval(src('src/shared/formatting/numbers.js'));
+w.eval(src('src/bookkeeping/journal/completion-core258.js'));
+w.eval(src('src/bookkeeping/journal/foreign-currency14383.js').replace("if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();","ready();"));
+w.eval(src('src/bookkeeping/journal/account-rates143186.js').replace("if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();",""));
+const voucher=src('src/reports/vouchers/vouchers14299.js');
+w.eval("(()=>{const $=id=>document.getElementById(id),state={actor:liveProfile.id,client:ojmDb,rows:[]},admin=()=>true;"+voucher.slice(voucher.indexOf('function reservedIds()'),voucher.indexOf('// Use the saved sheet or batch page.'))+";window.voucherFixture={installDocumentField,picker,state,readDocument};})();");
+const v=w.voucherFixture;v.installDocumentField(d.querySelector('.voucher-pick14299'));v.state.rows=[{id:'a',number:'OJM26-RA1101',status:'issued'},{id:'b',number:'OJM26-VA1202',status:'issued'},{id:'c',number:'OJM26-RA1203',status:'void'},{id:'d',number:'OJM26-RA1204',status:'linked',journal_entry_id:'old'},{id:'e',number:'OJM26-RA1205',status:'issued'}];
+w.journalDurable14385={pending:()=>[{voucher:'e',status:'pending'}]};
+v.picker();const input=d.getElementById('journalDocumentRef'),list=d.getElementById('journalDocumentChoices'),button=d.getElementById('journalRateKind536');
+const results=()=>[...list.children].map(x=>x.textContent);
+input.focus();assert.deepEqual(results(),['OJM26-RA1101','OJM26-VA1202']);
+function type(s){input.value=s;input.dispatchEvent(new w.Event('input',{bubbles:true}));}
+type('ra11');assert.deepEqual(results(),['OJM26-RA1101']);assert.equal(list.hidden,false);
+list.firstChild.click();assert.equal(input.value,'OJM26-RA1101');assert.equal(v.readDocument(true).voucher,'a');assert.equal(list.hidden,true);
+type('va12');input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));input.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));assert.equal(v.readDocument(true).voucher,'b');
+type('s2');assert.equal(v.readDocument(true).slip,'S2612-02');type('missing');assert.equal(list.hidden,true);assert.throws(()=>v.readDocument(true),/Choose an available/);
+assert.equal(button.hidden,true);
+function rows(pairs){d.getElementById('jeLinesBody').innerHTML=pairs.map(([id,dr,cr])=>'<tr><td><input class="je-line-acc" value="'+id+'"></td><td><input class="je-line-dr" value="'+dr+'"></td><td><input class="je-line-cr" value="'+cr+'"></td><td class="action-col"></td></tr>').join('');}
+rows([['expense',10,0],['bank',0,10]]);w.AccountRates143186.syncLineRates(d.getElementById('journalEntry98'));assert.equal(button.hidden,false);assert.equal(button.textContent,'VR');
+let group=w.collectLiveJournalGroups();assert.equal(group.errors.length,0);assert(group.grouped['2026-12-22'].lines.every(l=>l.fx_rate_kind==='book'&&l.fx_rate_lak===22000&&l.book_rate_lak===22000));
+button.click();assert.equal(button.textContent,'ER');assert.equal(d.querySelector('#jeHeaderRow .line-rate291').textContent,'ER');
+group=w.collectLiveJournalGroups();assert(group.errors.length>0,'actual rate must be entered');
+const fx=d.querySelector('[data-line-rate291="fxRate14383"]');fx.value='22300';fx.dispatchEvent(new w.Event('input',{bubbles:true}));group=w.collectLiveJournalGroups();assert.equal(group.errors.length,0);assert(group.grouped['2026-12-22'].lines.every(l=>l.fx_rate_kind==='actual'&&l.fx_rate_lak===22300));
+button.click();group=w.collectLiveJournalGroups();assert(group.grouped['2026-12-22'].lines.every(l=>l.fx_rate_kind==='valuation'));
+rows([['lak',10,0],['lak',0,10]]);w.AccountRates143186.syncLineRates(d.getElementById('journalEntry98'));assert.equal(button.hidden,true);
+setImmediate(()=>dom.window.close());console.log('PASS DOM document live filtering, keyboard selection, linked/void/reserved exclusion, slip entry, VR/ER switch, automatic BR and explicit override');

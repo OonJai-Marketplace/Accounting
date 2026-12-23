@@ -1,7 +1,9 @@
 {
-  "version": "143.537",
+  "version": "143.538",
   "changes": [
-    "Use a targeted November correction-session snapshot instead of a complete audit export; preserve all closing validations.",
-    "Keep edited reopened-book entries in their original journal-number sequence and retain original posting metadata."
+    "Post Transaction distinguishes valuation rates (VR) from actual currency exchange rates (ER), with the rate type recorded for new manual double-entry journals.",
+    "Ordinary direct foreign-currency expenses default to the paying account’s reviewed book rate; existing recorded rates are not rewritten.",
+    "Supporting document ID suggestions filter as you type and exclude linked, voided and locally reserved documents.",
+    "Retains the 143.537 reopened journal sequencing and correction review timeout fixes."
   ]
 }

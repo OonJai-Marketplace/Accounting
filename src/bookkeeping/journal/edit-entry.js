@@ -45,6 +45,8 @@ function loadEntryForEdit(entryId) {
   });
 
 
+  const types=new Set(lines.filter(l=>l.currency!=='LAK').map(l=>l.fxRateKind288));
+  window.JournalFX14383?.setKind?.(types.size===1&&types.has('actual')?'actual':types.size===1&&types.has('valuation')?'valuation':'recorded');
   window.JournalFX14383?.restore(Object.fromEntries(lines.map(l=>[l.currency,l.fx_rate_lak])));
   calculateJournalBalance();
 }
