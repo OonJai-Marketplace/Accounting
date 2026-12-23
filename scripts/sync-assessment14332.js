@@ -118,7 +118,17 @@ function visibleFindings(items){
 function notices(){const all=visibleFindings(findings()).filter(f=>!f.confirmation),budget=all.filter(f=>f.job?.kind==='reports'&&f.job.row?.data?.kind==='finance'&&f.job.row.data.mode==='utilization'),items=all.filter(f=>!budget.includes(f));if(!items.length)return [];const overview=window.idleSync14341?.overview(),count=overview?Math.max(0,overview.pending-budget.length):items.length,issues=new Set(items.filter(f=>f.critical).map(f=>f.id)).size;const fingerprint=JSON.stringify(items.map(f=>[f.id,f.status]).sort()).split('').reduce((hash,c)=>Math.imul(hash^c.charCodeAt(0),16777619)>>>0,2166136261).toString(36);return [{noticeId:'sync-'+fingerprint,type:'Synchronization',title:count?count+' records waiting to sync':issues?'Sync needs attention':'Saved copies need checking',detail:[issues?issues+' need review':'',overview?.pendingBytes?idleSync14341.bytes(overview.pendingBytes)+' queued':'','Open Data Check to sync by group'].filter(Boolean).join(' · '),target:window.access113?.can('transactions-closing14325')?'transactions-closing14325':'sync-status',syncId:'overview',critical:issues>0,persistent:count>0||issues>0}];}
 function pendingFor(monthKey){return findings().filter(f=>!['storage','setup','cleanup','recovery','refresh'].includes(f.kind)&&(!f.periods.length||f.periods.some(m=>m<=monthKey)));}
 function duplicateCandidates(selected){const rows=typeof JournalModule==='undefined'?[]:JournalModule.entries||[],entries=new Map(),same=new Map();for(const row of rows){if(!String(row.date||'').startsWith(selected)||!row.id)continue;let group=entries.get(row.id);if(!group){group=[];entries.set(row.id,group)}group.push(row)}for(const [id,group] of entries){const signature=JSON.stringify([group[0].date,String(group[0].generalMemo||'').trim().toLowerCase(),group.map(r=>[r.accountId||r.account,r.currency,Number(r.debit||0),Number(r.credit||0)]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))]);let list=same.get(signature);if(!list){list=[];same.set(signature,list)}list.push(id)}return [...same.values()].filter(ids=>ids.length>1)}
-function beforeClose(monthKey){const pending=pendingFor(monthKey);if(pending.length)throw Error(pending.length+' device entry or save(s) dated through '+monthKey+' still need database confirmation. Open Bookkeeping → Data Check and resolve them before closing.');if(state()?.storageError)throw Error('Device storage has an error. Open Connection & sync and resolve it before closing.');}
+// Downloaded snapshots and application files are replaceable; they are not unsent
+// accounting work. The closing RPC still reads and validates the live database.
+function nonBlockingStorage(f){
+ return f.repair==='storage-copy'||(f.id==='device-storage'&&/^(Offline files could not finish downloading\.|Offline reopening is unavailable:|Entries may be synced; refreshing the view failed\.)/.test(f.detail||''));
+}
+function beforeClose(monthKey){
+ const pending=pendingFor(monthKey);
+ if(pending.length)throw Error(pending.length+' device entry or save(s) dated through '+monthKey+' still need database confirmation. Open Bookkeeping → Data Check and resolve them before closing.');
+ const blocking=findings().find(f=>f.kind==='storage'&&f.critical&&!nonBlockingStorage(f));
+ if(blocking)throw Error('Saved device work cannot be verified: '+blocking.title+'. '+blocking.detail+' Open Bookkeeping → Data Check before closing.');
+}
 function download(item){
  if(!liveProfile?.id||!access113.can('document-editor105','export')){
   showCenterStatus('Export permission is required to download entry details.',true);return;

@@ -1,8 +1,9 @@
 {
-  "version": "143.539",
+  "version": "143.540",
   "changes": [
-    "Website updater bounds historical-cache lookups and download stalls, reuses unchanged assets and resumes completed files on desktop and phone.",
-    "The update screen reconnects once after a stalled attachment at any percentage, reports checking, downloading, saving or retrying, and permits retry without losing completed files.",
-    "Preserve all accounting storage, pending journals and the previous working release."
+    "Allow online closing when only replaceable offline application files or downloaded data copies need attention; retain unsynchronized-save, unreadable-queue and server closing checks.",
+    "Show the specific saved-device-work blocker rather than a generic storage error. Retain the 143.539 updater resilience and earlier journal corrections.",
+    "Align a corrected posted amortization with its exact approved installment only during confirmed closing, preserving prior allocation history and historical rates.",
+    "Closing errors list actual blocking findings, not the entire warning payload."
   ]
 }

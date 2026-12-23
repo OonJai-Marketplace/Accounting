@@ -1,0 +1,14 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync('src/maintenance/diagnostics/sync-assessment14332.js','utf8');
+let storage=[],jobs=[],local=[],journal=[],raw='';
+const ctx={window:{offline14239:{state:()=>({jobs,legacy:[],storageIssues:storage,storageError:raw})},localFirst14333:{findings:()=>local},journalDurable14385:{findings:()=>journal}},document:{readyState:'loading',addEventListener(){}},PeriodReview:{status:()=> 'open'},formatAppDate:x=>x,formatAppNumber:x=>x};
+vm.runInNewContext(s,ctx);const guard=()=>ctx.window.syncAssessment14332.beforeClose('2026-11');
+storage=[{id:'device-storage',title:'Device storage needs attention',detail:'Offline files could not finish downloading. Continue working online and retry the update.'}];assert.doesNotThrow(guard);
+storage=[{id:'device-storage:1',title:'Journal offline copy',repair:'storage-copy',detail:'Browser storage was interrupted.'}];assert.doesNotThrow(guard);
+storage=[{id:'device-storage',title:'Device storage needs attention',detail:'Offline reopening is unavailable: Browser storage blocked by another tab.'}];assert.doesNotThrow(guard);
+storage=[{id:'device-storage',title:'Device storage needs attention',detail:'A saved device entry could not be read.'}];assert.throws(guard,/Saved device work cannot be verified.*saved device entry/);
+storage=[];local=[{id:'local-storage14333',kind:'storage',periods:[],critical:true,title:'Saved work',detail:'Unreadable outbox'}];assert.throws(guard,/Unreadable outbox/);
+local=[];journal=[{id:'journal-storage14385',kind:'storage',periods:[],critical:true,title:'Journal storage',detail:'Could not load journal outbox'}];assert.throws(guard,/journal outbox/);
+journal=[];jobs=[{payload:{p_key:'x',p_owner:'user',p_items:[{date:'2026-11-20',amount:1}]},status:'attention'}];assert.throws(guard,/database confirmation/);
+jobs=[{payload:{p_key:'x',p_owner:'user',p_items:[{date:'2026-12-20',amount:1}]},status:'attention'}];assert.doesNotThrow(guard);
+console.log('PASS closing ignores replaceable offline downloads; real storage, unreadable journals and November unsent entries still block.');
