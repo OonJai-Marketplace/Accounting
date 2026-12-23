@@ -103,7 +103,7 @@ function ready(){
  document.addEventListener('input',e=>{if(!e.isTrusted)return;const id=e.target.closest('.tab-content')?.id;if(!id)return;if(['payroll-entries','payroll-deductions','hr-attendance'].includes(id))versions.payroll++;},true);
  document.addEventListener('change',e=>{if(!e.isTrusted)return;const id=e.target.closest('.tab-content')?.id;if(id?.startsWith('settings-'))invalidate('settings',false);else if(id)prepared.delete(id);},true);
  window.addEventListener('idle-sync14341',schedule);
- window.addEventListener('pagehide',()=>{prepared.clear();shelves.clear()});
+ window.addEventListener('pagehide',event=>{if(!event.persisted){prepared.clear();shelves.clear()}});
 }
 window.workspaceViews14364={build,finish,remember,invalidate,restore,retainPayroll:holdPayroll,reuseView:id=>navigation>0&&!building&&valid(id),get rendering(){return rendering},get preparing(){return building},get navigating(){return navigation>0},state:()=>({owner,preparingTarget,differences:Object.fromEntries([...prepared].filter(([id,s])=>!valid(id)).map(([id,s])=>[id,signature(id).map((v,i)=>v!==s[i]?i:null).filter(v=>v!==null)])),prepared:[...prepared.keys()],stale:[...prepared.keys()].filter(id=>!valid(id)),shelved:[...shelves.keys()]})};
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',ready,{once:true});else ready();

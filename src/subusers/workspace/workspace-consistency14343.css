@@ -190,3 +190,17 @@ html body #period-review .period-review-table th:first-child{width:110px!importa
  #categoryTabs:has([data-section14378="Audits"])>.category-tab{min-width:max-content;flex:1 0 auto}
  #journalEntry98 [data-book-history][hidden],#user-entry-review [data-book-history][hidden]{display:none!important}
 }
+
+/* Centered area-loading feedback; navigation remains available. */
+html:not([data-device132=phone]) body #areaLoading541,
+html:not([data-device132=phone]) body .tab-content.active > .area-loading-status{
+ position:fixed!important;z-index:10001;top:var(--feedback-y14295,50%)!important;left:var(--feedback-x14295,50%)!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center;gap:12px;width:max-content;max-width:min(520px,calc(100vw - 32px));padding:12px 16px!important;box-sizing:border-box;border:1px solid #8dc5ad;border-radius:14px;background:#fffcf6;color:#174f3d;box-shadow:0 18px 48px #173b3030;
+ font:600 14px 'Plus Jakarta Sans',Arial,sans-serif;overflow-wrap:anywhere;pointer-events:none;
+}
+#areaLoading541 .area-loading-motion541{flex:0 0 32px;display:grid;place-items:center}
+#areaLoading541 .loading-orbit1444{margin:0;zoom:.55}
+#areaLoading541.area-loading-error541{border-color:#bd312d;color:#a42520;background:#fff0ef;pointer-events:auto}
+#areaLoading541.area-loading-error541 .area-loading-motion541{width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font-size:18px;flex-basis:26px}
+#areaLoading541 button{flex:none;pointer-events:auto}
+@media print{#areaLoading541{display:none!important}}

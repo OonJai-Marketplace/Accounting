@@ -112,12 +112,14 @@ function fromCopy(row){cacheRevision14333++;lastRead=row.at;changed();return new
 // Desktop/tablet prefer the database. An explicitly offline session is different
 // from a slow connection: the latter still gets a bounded online attempt.
 const onlineFirst=()=>document.documentElement?.dataset?.device132!=='phone';
+function interruptedRead(error){return error?.name==='AbortError'||error?.name==='TimeoutError'||/\b(?:aborterror|aborted|operation was interrupted)\b/i.test(String(error?.message||error||''));}
+function describeLoadError(error){const message=String(error?.message||error||'Unknown loading problem');if(error?.code==='57014'||/statement timeout|timed? out|timeout/i.test(message)||error?.name==='TimeoutError')return 'The database did not respond in time. Retry when the connection is stronger.';if(interruptedRead(error))return 'The loading request was interrupted before the server responded. Retry loading.';if(navigator.onLine===false)return 'This device is offline and the requested download is not available.';if(/failed to fetch|networkerror|network request failed|load failed/i.test(message))return 'The database connection could not be completed. Internet access may still be available.';return message;}
 function connectionFailure(error){
  const code=String(error?.code||''),status=Number(error?.status||error?.statusCode);
  if(status===401||status===403)return false;
  if(/^PGRST00[012]$/.test(code))return true;
  if(/^(22|23|28|40|42|P0|PGRST)/.test(code))return false;
- return status===429||status>=500||/^(NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED)/.test(code)||/^5\d\d$/.test(code)||error?.name==='TypeError'||/fetch|network|timeout|timed out|connection|offline|temporarily unavailable/i.test(error?.message||'');
+ return status===429||status>=500||/^(NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED)/.test(code)||/^5\d\d$/.test(code)||error?.name==='TypeError'||interruptedRead(error)||/fetch|network|timeout|timed out|connection|offline|temporarily unavailable/i.test(error?.message||'');
 }
 function markFallback(at){cacheRevision14333++;lastRead=at||lastRead;changed();}
 function offline(){return navigator.onLine===false||!reachable||(window.sessionCache14333?.localMode===true||window.deviceVault14334?.offline===true)}
@@ -131,12 +133,12 @@ function errorResponse(message,code='OFFLINE14239'){return new Response(JSON.str
 // Keep both caller cancellation and the response-body deadline on older iPad browsers.
 function fetchWithDeadline(request,ms,options={}){
  const controller=new AbortController(),upstream=request.signal;
- const cancel=()=>controller.abort();
+ let timedOut=false;const cancel=()=>controller.abort(upstream?.reason);
  const cleanup=()=>{clearTimeout(timer);upstream?.removeEventListener('abort',cancel);};
- const timer=setTimeout(cancel,ms);
+ const timer=setTimeout(()=>{timedOut=true;controller.abort();},ms);
  controller.signal.addEventListener('abort',cleanup,{once:true});
  if(upstream?.aborted)cancel();else upstream?.addEventListener('abort',cancel,{once:true});
- return nativeFetch(new Request(request,{...options,signal:controller.signal})).catch(error=>{cleanup();throw error;});
+ return nativeFetch(new Request(request,{...options,signal:controller.signal})).catch(error=>{cleanup();if(timedOut)throw Object.assign(Error('Database response timed out.'),{code:'NETWORK_TIMEOUT541'});if(interruptedRead(error))throw Object.assign(Error(describeLoadError(error)),{code:'NETWORK_INTERRUPTED541'});throw error;});
 }
 window.fetch=async function(input,options={}){
  const req=new Request(input,options),url=new URL(req.url);
@@ -163,7 +165,7 @@ window.fetch=async function(input,options={}){
    // Confirmed reference reads also replace their browsing copy for offline reopening.
    if(referenceKey){const body=await response.clone().text();JSON.parse(body);remember(referenceKey,{body,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});}
   }return response}
-  catch(error){if(networkEpoch===requestEpoch&&actor()===requestActor&&!req.signal.aborted)connectionIssue(error.message);return errorResponse('Database confirmation unavailable. Refresh and retry when connected. No cached result was used.','DATABASE_REQUIRED143122')}
+  catch(error){if(networkEpoch===requestEpoch&&actor()===requestActor&&!req.signal.aborted)connectionIssue(error.message);return errorResponse(describeLoadError(error)+' No cached result was used.','DATABASE_REQUIRED143122')}
  }
  const destructive=['scoped_reset14232','operational_data_reset142','accounting_archive_clear126'].includes(rpc)&&req.method==='POST'&&(await req.clone().json()).p_apply===true;if(destructive&&(state().pending||window.syncAssessment14332?.findings().some(f=>['journal','record','staff','storage'].includes(f.kind))))return errorResponse('Resolve all device saves in Data Check before deleting or resetting records. Your pending work is retained.','PENDING_DEVICE_WORK');
  const ranged=req.headers.has('range')||url.searchParams.has('offset')||url.searchParams.has('limit');
@@ -177,7 +179,7 @@ window.fetch=async function(input,options={}){
  if(read&&!onlineFirst()&&cacheReadDepth14359&&!freshReadDepth14338&&!['current_access14228','is_admin','password_change_status14257','accounting_workspace_allowed123'].includes(rpc)&&!url.pathname.endsWith('/user_permissions')&&!url.pathname.endsWith('/profiles')){const row=await previous;if(row)return fromCopy(row);}
  if(read&&(navigator.onLine===false||window.sessionCache14333?.localMode||window.deviceVault14334?.offline)){const row=await previous;return row?fromCopy(row):errorResponse('This record has not been downloaded to this device. Reconnect to load it.')}
  const controller=new AbortController(),abort=()=>controller.abort(req.signal.reason);if(req.signal.aborted)abort();else req.signal.addEventListener('abort',abort,{once:true});
- const timer=setTimeout(()=>controller.abort(Error('Connection timed out before the complete response arrived')),read?8000:15000);
+ let timedOut=false;const timer=setTimeout(()=>{timedOut=true;controller.abort(Error('Connection timed out before the complete response arrived'));},read?8000:15000);
  // A loaded copy keeps browsing responsive when the next read is too slow.
  // Background revalidation must allow the full bounded read. Otherwise a slow
  // successful server is cancelled forever in favor of the same old snapshot.
@@ -195,7 +197,7 @@ window.fetch=async function(input,options={}){
   if(response.ok&&destructive){await invalidateSnapshots(id);await window.localFirst14333?.invalidateConfirmed();}
   if(response.ok&&read&&key&&!completePage&&text!==null)remember(key,{body:text,status:response.status,headers:Object.fromEntries(response.headers),at:new Date().toISOString()});
   changed();return new Response(text,{status:response.status,statusText:response.statusText,headers:response.headers});
- }catch(e){if(req.signal.aborted)throw e;if(status===401||status===403){reachable=true;connectionError='';changed();return new Response(JSON.stringify({message:'The server denied access. Please sign in again.',code:status===403?'42501':'PGRST301'}),{status,headers:{'Content-Type':'application/json'}})}if(!showingCopy)connectionIssue(e.message);if(read){const row=await previous;if(row)return fromCopy(row)}throw e}
+ }catch(e){if(req.signal.aborted)throw e;if(status===401||status===403){reachable=true;connectionError='';changed();return new Response(JSON.stringify({message:'The server denied access. Please sign in again.',code:status===403?'42501':'PGRST301'}),{status,headers:{'Content-Type':'application/json'}})}const failure=timedOut?Object.assign(Error('The database response timed out before the download completed.'),{code:'NETWORK_TIMEOUT541'}):interruptedRead(e)?Object.assign(Error(describeLoadError(e)),{code:'NETWORK_INTERRUPTED541'}):e;if(!showingCopy)connectionIssue(failure.message);if(read){const row=await previous;if(row)return fromCopy(row)}throw failure}
  finally{clearTimeout(timer);clearTimeout(slow);req.signal.removeEventListener('abort',abort)}
 };
 let queueCache=null;
@@ -253,10 +255,10 @@ async function snapshot(name,loader,options={}){
  const id=actor(),client=ojmDb,originalScope=scope(),workspace=window.workspaceRequest138?.target||'',k=prefix(id)+'snapshot:'+name+':workspace:'+workspace;
  const valid=()=>{if(actor()!==id||ojmDb!==client||scope()!==originalScope||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Account or workspace changed while loading');};
  if(!id)return loader();
- const preferCopy=!onlineFirst()&&(options.cacheFirst||cacheReadDepth14359&&!freshReadDepth14338);
+ const preferCopy=!onlineFirst()&&(options.cacheFirst||cacheReadDepth14359&&!freshReadDepth14338)||onlineFirst()&&options.cacheFirst===true&&!freshReadDepth14338&&offline();
  let cached;
  const backup=async()=>{if(cached===undefined)cached=await readCopy(k);valid();return cached;};
- const useCopy=async()=>{const row=await backup();if(!row)throw Error('This complete dataset has not been downloaded yet. Reconnect to load it.');markFallback(row.at);return structuredClone(row.value);};
+ const useCopy=async()=>{const row=await backup();if(!row)throw Error('No complete saved copy of this dataset is available on this device. Reconnect to download it.');markFallback(row.at);return structuredClone(row.value);};
  if(options.prepareCached||preferCopy){const row=await backup();if(row){options.prepareCached?.(structuredClone(row.value));if(preferCopy)return useCopy();}}
  if(!canRefresh14338())return useCopy();
  const before=cacheRevision14333;
@@ -354,7 +356,7 @@ function renderDialog(){
 }
 
 function paint(doc=document,phone=false){if(visibleActor!==actor()){visibleActor=actor();dialog?.close();lastRead=null}const online=!offline(),label=online?'Online':navigator.onLine===false?'Offline':'Limited connection';const hosts=phone?[doc.querySelector('.top')]:[...doc.querySelectorAll('.area-banner113,.dash-hero112')];for(const host of hosts.filter(Boolean)){let b=host.querySelector('.connection14239');if(!b){b=doc.createElement('button');b.type='button';b.className='connection14239';b.onclick=open;if(phone)host.insertBefore(b,host.querySelector('.profile'));else host.append(b)}const text=label;if(b.textContent!==text)b.textContent=text;const state=online?'online':navigator.onLine===false?'offline':'limited',aria=text+(window.autoSync14256?'. Connection and manual sync':'. Connection and saved-entry status');if(b.dataset.state!==state)b.dataset.state=state;if(b.getAttribute('aria-label')!==aria)b.setAttribute('aria-label',aria);}}
-const SHELL_VERSION='143.540';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
+const SHELL_VERSION='143.541';let releaseNotes=null;try{const saved=JSON.parse(localStorage.getItem('ojm_release_notes143105')||'null');if(saved&&/^\d+\.\d+$/.test(saved.version)&&Array.isArray(saved.changes))releaseNotes=saved}catch{}let checkingUpdate=false,updateMessage='';let shellRegistration=null,waitingForLoad=false,shellFailures=0,shellRetry=null,availableShell='';
 function shellStatus(data){shellReady=data.ready===true&&data.version===SHELL_VERSION;if(data.ready&&String(data.version).localeCompare(SHELL_VERSION,undefined,{numeric:true})>0&&availableShell!==data.version){availableShell=data.version;window.showCenterStatus?.('Website update '+data.version+' is ready. Open System to review and apply it.');}if(shellReady&&/^(Offline files|Offline reopening)/.test(storageError))storageError='';changed()}
 async function checkForUpdates(){
  if(checkingUpdate)return;
@@ -394,7 +396,7 @@ function ready(){
   const owner=actor(),workspace=window.workspaceRequest138?.target||'',self=this;
   const run=async()=>{
    if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');
-  let loadedValue;const rows=await snapshot('complete-journal:'+(window.yearWindow14333?.state().from||'all')+':'+(window.yearWindow14333?.state().to||'all'),async()=>{await loadJournal.apply(self,args);if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');await window.localFirst14333?.confirmJournalReceipts();refreshAllTables();return loadedValue={entries:structuredClone(JournalModule.confirmedSnapshot14385||JournalModule.entries.filter(r=>!r.local14333)),...window.yearWindow14333?.state()}},{...(args[0]||{}),cacheFirst:!onlineFirst()&&(!!args[0]?.cacheFirst||offline()),prepareCached:rows=>window.yearWindow14333?.restore(rows)});
+  let loadedValue;const rows=await snapshot('complete-journal:'+(window.yearWindow14333?.state().from||'all')+':'+(window.yearWindow14333?.state().to||'all'),async()=>{await loadJournal.apply(self,args);if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');await window.localFirst14333?.confirmJournalReceipts();refreshAllTables();return loadedValue={entries:structuredClone(JournalModule.confirmedSnapshot14385||JournalModule.entries.filter(r=>!r.local14333)),...window.yearWindow14333?.state()}},{...(args[0]||{}),cacheFirst:onlineFirst()?args[0]?.cacheFirst===true&&offline():!!args[0]?.cacheFirst||offline(),prepareCached:rows=>window.yearWindow14333?.restore(rows)});
   if(actor()!==owner||(window.workspaceRequest138?.target||'')!==workspace)throw Error('Workspace changed while loading the journal.');
   if(rows!==loadedValue){window.yearWindow14333?.restore(rows);JournalModule.entries=Array.isArray(rows)?rows:rows.entries;JournalModule.confirmedSnapshot14385=structuredClone(JournalModule.entries);await loadAccountingPeriodStatuses();syncEntrySequence();updateNextEntryIdDisplay();refreshAllTables();}
   };
@@ -402,7 +404,7 @@ function ready(){
  };
  paint();let pending=false;const schedule=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;paint()})};window.addEventListener('connection14239',()=>{paint();renderDialog();try{const f=document.getElementById('connectedPhone132');if(f?.contentDocument)paint(f.contentDocument,true)}catch{}});window.addEventListener('page113',schedule);registerShell();}
 function pendingOwner(id){return queue().some(j=>j.payload.p_owner===id&&j.status!=='synced')||!!window.saveNotices14234?.staffPending?.(id).length}
-window.offline14239={resumeStaff,localJournalHistory,retryStorageCopy,retryEntry:id=>sync({targetId:id}),refreshDialog:renderDialog,measureStore,checkForUpdates,pruneYears:pruneYears14341,get cacheRevision(){return cacheRevision14333},cachedReads,freshReads,onlineFirst,connectionFailure,markFallback,canRefresh:canRefresh14338,confirmConnection,offline,state,checkStorage:checkStorage14335,pendingOwner,enqueue,queue,persist,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),open,paint,snapshot,rememberSnapshot,canonical,changed,connectionIssue,request};
+window.offline14239={resumeStaff,localJournalHistory,retryStorageCopy,retryEntry:id=>sync({targetId:id}),refreshDialog:renderDialog,measureStore,checkForUpdates,pruneYears:pruneYears14341,get cacheRevision(){return cacheRevision14333},cachedReads,freshReads,onlineFirst,connectionFailure,describeLoadError,markFallback,canRefresh:canRefresh14338,confirmConnection,offline,state,checkStorage:checkStorage14335,pendingOwner,enqueue,queue,persist,sync:(options={})=>!options.coordinated&&window.idleSync14341?.run?idleSync14341.run(!!options.automatic):sync(options),open,paint,snapshot,rememberSnapshot,canonical,changed,connectionIssue,request};
 window.addEventListener('sync-assessment14332',renderDialog);
 window.addEventListener('session-online14333',()=>{reachable=true;connectionError='';changed()});
 window.addEventListener('online',()=>{networkEpoch++;reachable=false;shellFailures=0;clearTimeout(shellRetry);registerShell();changed();void recoverConnection(true)});

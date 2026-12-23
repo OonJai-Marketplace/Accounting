@@ -26,7 +26,7 @@ function ready(){const old=window.accountData69;window.accountData69=function(..
  const set=window.setReport69;let selection=0;if(set)window.setReport69=function(...args){const prior={...Accounts69},r=set.apply(this,args),token=++selection,actor=liveProfile?.id,db=ojmDb;
   if(covers(Accounts69.from,Accounts69.to))return r;
   const panel=document.querySelector('.tab-content.active'),status=document.createElement('div');status.className='area-loading-status';status.textContent='Loading selected period…';status.setAttribute('role','status');panel?.setAttribute('data-area-loading','');panel?.append(status);
-  ensure(Accounts69.from,Accounts69.to).then(()=>{if(token===selection&&liveProfile?.id===actor&&ojmDb===db)window.renderAccounts69?.()}).catch(e=>{if(token===selection&&liveProfile?.id===actor&&ojmDb===db){Object.assign(Accounts69,prior);window.renderAccounts69?.();showCenterStatus(e.message,true)}}).finally(()=>{status.remove();if(!panel?.querySelector(':scope > .area-loading-status'))panel?.removeAttribute('data-area-loading')});return r;
+  ensure(Accounts69.from,Accounts69.to).then(()=>{if(token===selection&&liveProfile?.id===actor&&ojmDb===db)window.renderAccounts69?.()}).catch(e=>{if(token===selection&&liveProfile?.id===actor&&ojmDb===db){Object.assign(Accounts69,prior);window.renderAccounts69?.();showCenterStatus(window.offline14239?.describeLoadError?.(e)||e.message,true)}}).finally(()=>{status.remove();if(!panel?.querySelector(':scope > .area-loading-status'))panel?.removeAttribute('data-area-loading')});return r;
  };
 
 }

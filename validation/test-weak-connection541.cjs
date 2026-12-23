@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const offline=fs.readFileSync('src/core/sync/offline14239.js','utf8');
+const startup=fs.readFileSync('src/core/startup/startup14257.js','utf8');
+const prepared=fs.readFileSync('src/core/rendering/prepared-workspace14364.js','utf8');
+const css=fs.readFileSync('src/subusers/workspace/workspace-consistency14343.css','utf8');
+const ctx={navigator:{onLine:true},Error,structuredClone,Set,Map,Date,Promise,Number,String,Request,AbortController,setTimeout,clearTimeout,window:{workspaceRequest138:{}},ojmDb:{},cacheRevision14333:0,freshReadDepth14338:0,cacheReadDepth14359:0,actor:()=> 'owner',scope:()=> 'project',prefix:id=>id+':',onlineFirst:()=>true,offline:()=>ctx.weak,canRefresh14338:()=>true,readCopy:async()=>ctx.copy,markFallback:()=>ctx.cacheRevision14333++,freshReads:fn=>fn(),memory:new Map(),stored:async()=>{},changed(){},nativeFetch:req=>new Promise((resolve,reject)=>req.signal.addEventListener('abort',()=>reject(Object.assign(Error('The user aborted a request'),{name:'AbortError'}))))};
+vm.createContext(ctx);
+vm.runInContext(offline.slice(offline.indexOf('function interruptedRead('),offline.indexOf('function markFallback(')) + offline.slice(offline.indexOf('function fetchWithDeadline('),offline.indexOf('window.fetch=async function'))+offline.slice(offline.indexOf('async function snapshot('),offline.indexOf('function state(){')),ctx);
+(async()=>{
+ const aborted=Object.assign(Error('The user aborted a request'),{name:'AbortError'});
+ assert(ctx.connectionFailure(aborted)); assert(!/user aborted/i.test(ctx.describeLoadError(aborted)));
+ assert(!ctx.connectionFailure({code:'42501',status:403,message:'Permission denied'}));
+ assert(!ctx.connectionFailure({code:'23514',message:'Invalid record'}));
+ ctx.copy={value:{records:[1]},at:'2026-12-23'};
+ const backup=await ctx.snapshot('complete',async()=>{throw aborted});assert.deepEqual(backup,{records:[1]});
+ await assert.rejects(ctx.snapshot('complete',async()=>{throw Object.assign(Error('Denied'),{status:403})}),/Denied/);
+ ctx.weak=true; let called=false;await ctx.snapshot('complete',async()=>{called=true},{cacheFirst:true});assert.equal(called,false);
+ ctx.weak=false;ctx.copy=null;await assert.rejects(ctx.snapshot('missing',async()=>{throw aborted}),/No complete saved copy/);
+ await assert.rejects(ctx.fetchWithDeadline(new Request('https://fixture.invalid'),2),e=>e.code==='NETWORK_TIMEOUT541'&&!/user/i.test(e.message));
+ assert(startup.includes('current.readyViews.has(view)'));
+ assert(startup.includes('if(recovered&&current.failedView===Location69.view'));
+ assert(startup.includes('document.body.append(status)'));
+ assert(css.includes('top:var(--feedback-y14295,50%)'));
+ assert(prepared.includes('if(!event.persisted){prepared.clear();shelves.clear()}'));
+ console.log('PASS weak connection uses complete account-scoped cache; access errors remain blocked; request timeout is not user cancellation; foreground and centered UI checks.');
+})().catch(e=>{console.error(e);process.exitCode=1});

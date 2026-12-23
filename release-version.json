@@ -1,7 +1,8 @@
 {
-  "version": "143.540",
+  "version": "143.541",
   "changes": [
-    "Allow online closing when only replaceable offline application files or downloaded data copies need attention; retain unsynchronized-save, unreadable-queue and server closing checks.",
-    "Show the specific saved-device-work blocker rather than a generic storage error. Retain the 143.539 updater resilience and earlier journal corrections."
+    "Keep previously opened desktop/tablet workspaces usable when returning or reconnecting; refresh the visible area in the background.",
+    "Use complete saved account-scoped downloads when a weak or interrupted connection prevents retrieval. Report timeouts and unavailable data without falsely attributing cancellation to the user.",
+    "Center tab and selected-period loading feedback with retry on failure. Preserve navigation, offline pending work and server closing checks."
   ]
 }
