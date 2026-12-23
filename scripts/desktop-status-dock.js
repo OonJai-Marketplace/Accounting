@@ -403,19 +403,19 @@ window.RailTools379=(()=>{
  }
  function ledger(panel,scope){
   const header=panel.previousElementSibling,close=header.querySelector('.close');
-  close.insertAdjacentHTML('beforebegin','<div class="ledger-search379"><span role="searchbox" contenteditable="plaintext-only" aria-label="Search accounts" aria-placeholder="Search accounts" spellcheck="false" data-placeholder="Search accounts"></span><div class="ledger-matches379" hidden></div></div><select aria-label="Ledger month"></select><button type="button" data-refresh>Refresh</button><button type="button" data-editor>Open in editor</button>');
+  close.insertAdjacentHTML('beforebegin','<div class="ledger-search379"><span role="searchbox" contenteditable="plaintext-only" aria-label="Search accounts" aria-placeholder="Search accounts" spellcheck="false"></span><span class="ledger-placeholder379" aria-hidden="true">Search accounts…</span><div class="ledger-matches379" hidden></div></div><select aria-label="Ledger month"></select><button type="button" data-refresh>Refresh</button><button type="button" data-editor>Open in editor</button>');
   panel.innerHTML='<div class="ledger-tabs379" role="group" aria-label="Open ledgers"></div><section class="ledger-detail379" aria-live="polite"></section>';
-  const input=header.querySelector('[role=searchbox]'),matches=header.querySelector('.ledger-matches379'),picker=header.querySelector('select'),refresh=header.querySelector('[data-refresh]');
+  const input=header.querySelector('[role=searchbox]'),placeholder=header.querySelector('.ledger-placeholder379'),matches=header.querySelector('.ledger-matches379'),picker=header.querySelector('select'),refresh=header.querySelector('[data-refresh]');
   const editor=header.querySelector('[data-editor]');
   const tabs=panel.querySelector('.ledger-tabs379'),detail=panel.querySelector('section');
   const accounts=AccountingStore.accounts.filter(a=>a.id&&a.isPosting!==false&&a.is_posting!==false).sort((a,b)=>String(a.code).localeCompare(String(b.code),undefined,{numeric:true}));
   const key='ledger-tabs381:'+String(window.OJM_SUPABASE_URL||location.origin)+':'+liveProfile.id;
-  const views=[],request=scope.begin(),today=appLocalDate().slice(0,7);
+  const maxOpenLedgers=10,views=[],request=scope.begin(),today=appLocalDate().slice(0,7);
   let active;
   function newView(account,month=''){return {account,month,page:0,selectedRow:null,lines:null,revision:0};}
   try{
    const saved=JSON.parse(localStorage.getItem(key)||'{}');
-   for(const item of (Array.isArray(saved.tabs)?saved.tabs:[]).slice(0,10)){
+   for(const item of (Array.isArray(saved.tabs)?saved.tabs:[]).slice(0,maxOpenLedgers)){
     const account=accounts.find(a=>a.id===item?.id);
     if(account&&!views.some(v=>v.account===account))views.push(newView(account,item.month===''||/^\d{4}-(0[1-9]|1[0-2])$/.test(item.month)?item.month:today));
    }
@@ -438,16 +438,20 @@ window.RailTools379=(()=>{
    if(view&&!view.lines&&!view.busy)void read(view);
   }
   function search(){
-   const term=input.textContent.toLowerCase().trim();matches.replaceChildren();matches.hidden=!term;
+   const term=input.textContent.toLowerCase().trim();placeholder.hidden=!!term;matches.replaceChildren();matches.hidden=!term;
    if(!term)return;
    const found=accounts.filter(a=>(a.code+' '+a.name+' '+a.currency).toLowerCase().includes(term));
    for(const a of found.slice(0,15)){
     const b=document.createElement('button');b.type='button';b.textContent=a.code+' · '+a.name+' ('+a.currency+')';
     b.onclick=()=>{
      let view=views.find(v=>v.account.id===a.id);
-     if(!view&&views.length===10){matches.textContent='Close a ledger tab to open another account.';return;}
-     if(!view){view=newView(a);views.push(view);}
-     input.textContent='';matches.hidden=true;activate(view);
+     if(!view){
+      // FIFO: a newly opened account replaces only the oldest opened ledger.
+      // A late request for an evicted view is ignored by read()'s membership guard.
+      if(views.length>=maxOpenLedgers)views.shift();
+      view=newView(a);views.push(view);
+     }
+     input.textContent='';search();activate(view);
     };matches.append(b);
    }
    if(!found.length)matches.textContent='No matching accounts.';
@@ -997,10 +1001,12 @@ window.AccountWatch378=(()=>{
     .watch-dialog header>h2{margin-right:auto}
     .watch-dialog header>.close{flex:none}
     .watch-dialog header>button:not(.close),.ledger-tabs379 button{min-height:32px;padding:4px 9px;border:1px solid #aec1b3;border-radius:5px;background:#fff}
-    .ledger-search379{position:relative;flex:1 1 125px;min-width:0}
+    .watch-dialog:has(.ledger-search379)>header{position:relative;z-index:4}
+    .watch-dialog:has(.ledger-search379)>.watch-body{position:relative;z-index:0}
+    .ledger-search379{position:relative;flex:1 1 155px;min-width:min(155px,100%)}
     .ledger-search379 [role=searchbox]{display:block;width:100%;height:32px;padding:6px 9px;border:1px solid #aec1b3;border-radius:5px;background:white;white-space:nowrap;overflow:hidden;cursor:text}
-    .ledger-search379 [role=searchbox]:empty::before{content:attr(data-placeholder);color:#587065;pointer-events:none}
-    .ledger-search379 .ledger-matches379{position:absolute;z-index:2;top:100%;left:0;min-width:100%;width:max-content;max-width:min(310px,65vw);background:white;box-shadow:0 3px 8px #193e3226}
+    .ledger-search379 .ledger-placeholder379{position:absolute;top:6px;left:10px;right:8px;color:#587065;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+    .ledger-search379 .ledger-matches379{position:absolute;z-index:5;top:100%;left:0;min-width:100%;width:max-content;max-width:min(310px,65vw);background:white;box-shadow:0 3px 8px #193e3226}
     .watch-dialog:has(.ledger-search379){min-height:min(300px,65dvh)}
     .ledger-tabs379{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-bottom:8px}
     .ledger-tabs379:empty{display:none}

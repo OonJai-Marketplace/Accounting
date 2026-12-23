@@ -1,8 +1,8 @@
 {
-  "version": "143.541",
+  "version": "143.542",
   "changes": [
-    "Keep previously opened desktop/tablet workspaces usable when returning or reconnecting; refresh the visible area in the background.",
-    "Use complete saved account-scoped downloads when a weak or interrupted connection prevents retrieval. Report timeouts and unavailable data without falsely attributing cancellation to the user.",
-    "Center tab and selected-period loading feedback with retry on failure. Preserve navigation, offline pending work and server closing checks."
+    "Restore a visible Search accounts hint in the account ledger; keep the editable text and keyboard search behavior.",
+    "Show account suggestions above the opening balance, total debit, total credit and closing balance cards.",
+    "Keep ten open account ledger tabs and automatically replace the oldest opened tab when another account is selected; existing tabs are reused. No journal or accounting data changes."
   ]
 }
