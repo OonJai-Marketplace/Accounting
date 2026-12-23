@@ -59,7 +59,7 @@ function canLeaveFund(){
  const host=fundPopup?.querySelector('#budgetFunds290');
  if(!host||!allocation)return true;
  captureFund();
- if(editorData(allocation)===host.savedValues&&!host.worksheetChanged())return true;
+ if(typeof host.worksheetChanged==='function'&&editorData(allocation)===host.savedValues&&!host.worksheetChanged())return true;
  if(!host.discardPrompt)host.discardPrompt=ui108.modal('Unsaved changes','<p>Discard the changes to this fund utilization report?</p>',
   [{label:'Keep editing',value:false,primary:true},{label:'Discard changes',value:true}]).finally(()=>{host.discardPrompt=null;});
  return host.discardPrompt;
@@ -487,6 +487,8 @@ async function combineRequests(){
 function renderAllocation(){
  const host=fundPopup?.querySelector('#budgetFunds290');if(!host||!allocation)return;
  const d=allocation;
+ // Never keep obsolete worksheet callbacks after rerendering the editable report.
+ host.applySpending=null;host.worksheetChanged=null;
  if(host.editingAllocation!==d){host.editingAllocation=d;host.savedValues=editorData(d);}
  const actions=button('Reports','chooseRequest()')+button('Print','previewAllocation()')+
   button('Save','saveAllocation(false)')+button('Finalize','saveAllocation(true)');
@@ -536,7 +538,9 @@ function renderAllocation(){
 }
 function applySpending(){
  guard();captureFund();
- fundPopup?.querySelector('#budgetFunds290')?.applySpending?.();
+ const host=fundPopup?.querySelector('#budgetFunds290');
+ if(typeof host?.applySpending!=='function')throw Error('The utilization editor did not finish loading. Your changes were not saved. Reopen the report and try again.');
+ host.applySpending();
 }
 function closeActivity(){
  if(fundPopup)fundPopup.querySelector('.ui-dialog108').inert=false;
@@ -830,7 +834,9 @@ function editorData(d){
  return JSON.stringify([d.date,d.budgetMonth290,d.receiptReference290||'',d.recipient||'',d.purpose||'',d.notes||'',d.printNotes290||'',d.movements||[],d.conversions||[],d.lines.map((l,i)=>report.lineFunding(d,l,i))]);
 }
 function showJournalReference(host,record){
- const field=host.querySelector('[data-journal-ref]'),post=field.closest('[role=dialog]').querySelector('[data-prepare-budget]');
+ const field=host.querySelector('[data-journal-ref]');if(!field)return;
+ // Native dialog elements replaced the legacy explicit role=dialog wrapper.
+ const post=field.closest('dialog, [role=dialog], .ui-overlay108')?.querySelector('[data-prepare-budget]')||host.querySelector('[data-prepare-budget]');
  if(!record||record._pending14333)return;
  if(post)post.onclick=()=>prepareSummary(record,host,post);
  const check=context();

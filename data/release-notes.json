@@ -1,8 +1,7 @@
 {
-  "version": "143.542",
+  "version": "143.543",
   "changes": [
-    "Restore a visible Search accounts hint in the account ledger; keep the editable text and keyboard search behavior.",
-    "Show account suggestions above the opening balance, total debit, total credit and closing balance cards.",
-    "Keep ten open account ledger tabs and automatically replace the oldest opened tab when another account is selected; existing tabs are reused. No journal or accounting data changes."
+    "Fix the Budget Request utilization editor after the native dialog transition: live totals, expense details, funding edits and additional spending rows respond again.",
+    "Prevent Save or Finalize from silently losing typed spending when initialization fails. Existing budget records and journal data are unchanged."
   ]
 }
