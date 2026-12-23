@@ -89,12 +89,12 @@
     },
     {
       "path": "desktop-sw14242.js",
-      "sha256": "e33aae4a975ec3cef0c077a442180cecf0ee048d3571884f23d9d295d3f128f0",
+      "sha256": "048ecfd1cec24fbe0ca40fc1a107b282420d4e4847e42b31b522e188f68757ca",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
       "path": "desktop.html",
-      "sha256": "37e91fa608fdd8bb3efdad99de5dfe3d423a6b0e9a79739003f27f3f3794b533",
+      "sha256": "6811abdbc7178604776a33ffbaa20f8dbe3098ccfede50494174c2d0d324ae22",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -688,7 +688,7 @@
     },
     {
       "path": "scripts/desktop14245-6.js",
-      "sha256": "6e476fd1364160588efc2532b38751e2c516211f351c4ee70e0c6a2c78c7532d",
+      "sha256": "a890730d3261eaabfe10034b6598117a776bc7f22bf5a99644906ea59f9852e2",
       "effect": "The component may differ from the tested release; reload and investigate this file.",
       "segments": [
         {
@@ -781,7 +781,7 @@
         },
         {
           "source": "scripts/workspace1439.js",
-          "sha256": "2c10a23fd559931494a5fabcb4c211adea29f63af40f3914ef7c4dcf5cb1a788"
+          "sha256": "f4c42fd258a2136ee6b8509033b925135b8ec31a48a3487bb00815beb2565c9e"
         },
         {
           "source": "scripts/dialogs1440.js",
@@ -1813,7 +1813,7 @@
     },
     {
       "path": "scripts/workspace1439.js",
-      "sha256": "62351bc735c8bb36d3d7e852e4792efbc8ff2f53f4790b0be601096828afea2c",
+      "sha256": "b264f214677a7cfa891ab969b72e61c5ba971d86b52ac07221a1aee8819130f9",
       "effect": "Reload the current release and investigate mixed or changed files."
     },
     {

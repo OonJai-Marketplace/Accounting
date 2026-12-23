@@ -38,7 +38,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
    const wrap=box.querySelector('.monthly-trial-scroll'),t=wrap.querySelector('table'),r=box.getBoundingClientRect(),tr=t.getBoundingClientRect();
    const cols=[...t.querySelectorAll('col')].map(c=>c.getBoundingClientRect().width);
    const numeric=[...t.querySelectorAll('tbody td,tfoot td')].map(c=>({scroll:c.scrollWidth,width:c.clientWidth}));
-   return {cols,numeric,scroll:wrap.scrollWidth,client:wrap.clientWidth,right:r.right-tr.right,left:tr.left-r.left,box:r.width,viewport:innerWidth,vertical:wrap.scrollHeight>wrap.clientHeight};
+   return {cols,numeric:numeric.some(c=>c.scroll>c.width+1),forced:t.classList.contains('money-table1439')||!!t.querySelector('[data-money1439]'),scroll:wrap.scrollWidth,client:wrap.clientWidth,right:r.right-tr.right,left:tr.left-r.left,box:r.width,viewport:innerWidth,vertical:wrap.scrollHeight>wrap.clientHeight};
   });
   for(const width of [1440,900,768]){
    await page.setViewportSize({width,height:620});await page.waitForTimeout(180);
@@ -46,7 +46,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
    assert.equal(a.cols.length,4);assert(a.vertical,'Fixture must exercise vertical overflow');
    assert(a.scroll<=a.client+1,JSON.stringify(a));
    assert(a.right>=7&&a.left>=7,'Missing window padding '+JSON.stringify(a));
-   assert(a.numeric.every(c=>c.scroll<=c.width+1),'Overlapping numeric cells');
+   assert(!a.numeric,'Overlapping numeric cells');assert(!a.forced,'Legacy fixed-width rule still applied');
    assert(a.cols[1]>a.cols[2]&&a.cols[3]>a.cols[2],'Distinct amount lengths should produce distinct widths');
   }
   const full=await inspect();

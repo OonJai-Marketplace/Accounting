@@ -93,7 +93,7 @@ const FILES=[
  "scripts/desktop14245-3.js?v=143.535",
  "scripts/desktop14245-4.js?v=143.535",
  "scripts/desktop14245-5.js?v=143.531",
- "scripts/desktop14245-6.js?v=143.531",
+ "scripts/desktop14245-6.js?v=143.535",
  "scripts/local-events14310.js?v=143.375",
  "scripts/offline14239.js?v=143.535",
  "docs/UPDATE-v143.18.md",
