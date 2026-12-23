@@ -131,6 +131,13 @@ function syncLineRates(card){
   const key=rowDate(row)+'|'+account.currency,value=Number(row.dataset.fxRate14383);
   if(valid(value))entered.set(key,entered.has(key)&&entered.get(key)!==value?null:value);
  }
+ // Only an unambiguous two-line expense paid from existing same-currency funds
+ // is automatically valued at BR. An explicitly entered reference wins.
+ const filled=rows.filter(x=>x.account&&(num(x.row.querySelector('.je-line-dr')?.value)>0||num(x.row.querySelector('.je-line-cr')?.value)>0));
+ const fund=filled.find(x=>window.JournalCompletion258?.fund(x.account)&&num(x.row.querySelector('.je-line-cr')?.value)>0);
+ const expense=filled.find(x=>window.JournalCompletion258?.type(x.account)==='EXPENSE'&&num(x.row.querySelector('.je-line-dr')?.value)>0);
+ const autoSpend=show&&!JournalModule.editingEntryId&&window.JournalFX14383?.rateKind?.()==='valuation'&&filled.length===2&&fund&&expense&&foreign(fund.account)&&fund.account.currency===expense.account.currency&&rowDate(fund.row)===rowDate(expense.row)&&num(fund.row.querySelector('.je-line-cr')?.value)===num(expense.row.querySelector('.je-line-dr')?.value)&&filled.every(x=>!x.row.dataset.explicitFx291&&!x.row.dataset.savedRate291&&!x.row.dataset.fxRate14383&&!JournalFX14383.rate(x.account.currency)&&(!x.row.dataset.bookRate14383||x.row.dataset.averageBookRate));
+ const spendRate=autoSpend?effectiveAverage(fund.account,rowDate(fund.row),exclude):null;
  for(const {row,account} of rows){
   if(!row.querySelector('.je-line-acc'))continue;
   let state=lineState.get(row);
@@ -156,6 +163,10 @@ function syncLineRates(card){
    if(valid(value)){state.autoValue=String(value);row.dataset.bookRate14383=state.autoValue;row.dataset.averageBookRate='1';}
    else{state.autoValue=null;delete row.dataset.bookRate14383;delete row.dataset.averageBookRate;}
   }
+  delete row.dataset.autoSpend536;
+  if(active&&valid(spendRate)&&(row===fund.row||row===expense.row)){
+   row.dataset.inheritedFx294=String(spendRate);row.dataset.bookRate14383=String(spendRate);row.dataset.autoSpend536='1';state.autoValue=String(spendRate);row.dataset.averageBookRate='1';
+  }
   for(const [field,label] of rateFields){
    let input=state.inputs[field];
    if(!input?.isConnected)input=state.inputs[field]=rateCell(row,field,label);
@@ -167,10 +178,12 @@ function syncLineRates(card){
    const n=raw&&valid(Number(raw))?Number(raw):null;
    if((n===null&&input.value)||(n!==null&&readAppRateInput(input)!==n))bindAppRateInput(input,n??'');
    input.setCustomValidity('');
+   if(field==='fxRate14383')input.title=row.dataset.autoSpend536?'Automatic book rate (BR) from paying account':'Enter the selected transaction rate';
    const placeholder=active&&field==='fxRate14383'?'Enter rate':active&&row.dataset.savedRate291&&valid(Number(row.dataset.fxRate14383))?'Uses entered rate':'—';
    if(input.placeholder!==placeholder)input.placeholder=placeholder;
   }
  }
+ window.JournalFX14383?.refreshKind?.();
 }
 
 function render(){queued=false;session();const card=$('journalEntry98');if(card?.getClientRects().length){syncLineRates(card);card._rateReview143186={rows:linesMain(),chart:AccountingStore.accounts||[],exclude:JournalModule.entries?.find(l=>l.id===JournalModule.editingEntryId)?.dbEntryId||null};cards.add(card);}for(const c of cards){if(!c.isConnected){cards.delete(c);continue;}if(!c.getClientRects().length)continue;if(!owner){c.querySelector(':scope > .account-rate-review143186')?.remove();continue;}renderCard(c);}}
