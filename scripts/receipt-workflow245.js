@@ -13,17 +13,17 @@ function amountWords(value,currency=''){
  const words=integer(whole)+(unit?' '+unit:'')+(fraction?' and '+integer(fraction)+(currency?' '+sub:'/100'):'');return words[0].toUpperCase()+words.slice(1);
 }
 function choiceMark(checked){return `<span style="display:inline-block;width:3.5mm;height:3.5mm;border:1px solid #355c46;vertical-align:middle;text-align:center;line-height:3.2mm;font-family:Arial;color:#144c2a">${checked?'✓':'&nbsp;'}</span>`;}
-function choices(field,value,blank=false){const options=field==='currency'?['LAK','USD','THB']:['Cash','Bank transfer',...(value==='Other'?['Other']:[])];return options.map(option=>`<span data-receipt-choice249="${field}:${option}" contenteditable="false" style="display:inline-block;white-space:nowrap;margin-right:2mm">${choiceMark(!blank&&option===value)} ${option==='Bank transfer'?'Bank':option}</span>`).join(' ');}
+function choices(field,value,blank=false){const options=field==='currency'?['LAK','USD','THB']:['Cash','Bank transfer','Credit',...(value==='Other'?['Other']:[])];return options.map(option=>`<span data-receipt-choice249="${field}:${option}" contenteditable="false" style="display:inline-block;white-space:nowrap;margin-right:2mm">${choiceMark(!blank&&option===value)} ${option==='Bank transfer'?'Bank':option}</span>`).join(' ');}
 // Upgrade only the known generated payment layout when an editable copy is opened.
 function upgradeLayout(root){
- const tables=[...root.querySelectorAll('table[data-voucher-table14298]')].filter(t=>/^payment-(receipt|voucher)$/.test(t.dataset.voucherTable14298));
+ const tables=[...root.querySelectorAll('table[data-voucher-table14298]')].filter(t=>/^payment-(receipt|voucher|invoice)$/.test(t.dataset.voucherTable14298));
  if(!tables.length&&!root.querySelector('[data-handwritten-sheet14303]'))return;
  // The generated header places the party field in the column beside the document number.
  for(const number of root.querySelectorAll('[data-voucher-number14299]')){
   const partyColumn=number.closest('p')?.parentElement?.previousElementSibling;
   const caption=partyColumn?.querySelector(':scope > p:first-child > strong:first-child');
-  if(caption?.textContent==='Pay to')caption.textContent='Payee';
-  if(caption?.textContent==='Received from')caption.textContent='Payer';
+  if(caption?.textContent==='Payee')caption.textContent='Pay to';
+  if(caption?.textContent==='Payer')caption.textContent='Received from';
  }
  for(const table of tables){
   const heads=table.querySelectorAll('thead th');
@@ -58,6 +58,28 @@ function syncMoney(root,meta,amount){
 }
 function syncFields(root,meta,amount){
  syncMoney(root,meta,amount);
+ root.querySelectorAll('table[data-voucher-table14298]').forEach(table=>{
+  const label=table.querySelector('tfoot td:first-child strong');
+  if(label&&/^payment-(receipt|voucher|invoice)$/.test(table.dataset.voucherTable14298)){
+   const type=meta.documentType||table.dataset.voucherTable14298.slice(8);
+   const value=type==='invoice'?'TOTAL DUE':meta.paymentMethod==='Credit'?'TOTAL CHARGED':type==='receipt'?'TOTAL RECEIVED':'TOTAL PAYABLE';
+   if(label.textContent!==value)label.textContent=value;
+  }
+ });
+ root.querySelectorAll('[data-receipt-choice249="paymentMethod:Bank transfer"]').forEach(bank=>{
+  if(bank.parentElement.querySelector('[data-receipt-choice249="paymentMethod:Credit"]'))return;
+  const t=root.ownerDocument.createElement('template');t.innerHTML=choices('paymentMethod',meta.paymentMethod);
+  bank.after(' ',t.content.querySelector('[data-receipt-choice249="paymentMethod:Credit"]'));
+ });
+ // Keep user-customized signatory labels, but never imply cash was paid when Credit is selected.
+ const type=meta.documentType||'voucher',credit=meta.paymentMethod==='Credit';
+ for(const label of root.querySelectorAll('[data-receipt-field245="receive-role"],[data-receipt-field245="release-role"]')){
+  const receive=label.dataset.receiptField245==='receive-role';
+  const defaults=receive?['Received by','Acknowledged by']:['Released by','Paid by','Issued by','Authorized by'];
+  if(!defaults.some(x=>label.textContent.trim()===x+' (name and signature)'))continue;
+  const name=receive?(type==='invoice'||credit?'Acknowledged by':'Received by'):(type==='invoice'?'Issued by':credit?'Authorized by':type==='receipt'?'Paid by':'Released by');
+  if(label.textContent!==name+' (name and signature)')label.textContent=name+' (name and signature)';
+ }
  const hasAmount=[...root.querySelectorAll('table[data-voucher-table14298] tbody tr')].some(r=>r.cells[2]?.textContent.trim());
  root.querySelectorAll('[data-receipt-field245="words"]').forEach(n=>{const value=!hasAmount?'':amount===null?'—':amountWords(amount,meta.currency||'');if(n.textContent!==value)n.textContent=value;});
  root.querySelectorAll('[data-receipt-choice249]').forEach(n=>{const [field,value]=n.dataset.receiptChoice249.split(':');const checked=meta[field]===value;const html=choiceMark(checked)+' '+(value==='Bank transfer'?'Bank':value);if(n.dataset.checked250!==String(checked)){n.innerHTML=html;n.dataset.checked250=String(checked);}});
@@ -74,8 +96,8 @@ function formatAmount(node){
 function html({number,date,currency='',paymentMethod='',party='',contact='',reference='',receiver='',rows=[],blank=false,type='receipt',displayDate=date}){
  const field=(label,value='',attribute='',width=34)=>`<p style="display:flex;gap:2mm;margin:2mm 0"><strong style="flex:0 0 ${width}mm;white-space:nowrap">${label}</strong><span ${attribute} style="flex:1;min-width:0;border-bottom:1px solid #7b867e;min-height:5mm">${esc(value)||'&nbsp;'}</span></p>`;
  const block=(label,value,attrs='')=>`<div><strong style="display:block;margin-bottom:2mm">${label}</strong><div ${attrs} style="min-height:7mm;border-bottom:1px solid #7b867e">${value||'&nbsp;'}</div></div>`;
- const filled=Array.from({length:7},(_,i)=>rows[i]||{}),title=type==='receipt'?'PAYMENT RECEIPT':'PAYMENT VOUCHER',amount=blank?0:total(filled);
- return `<h2 style="background-color:#144c2a;color:#fff;font-size:16pt;padding:3mm;margin:0 0 4mm">${title}</h2><div style="display:flex;gap:6mm;margin-bottom:4mm"><div style="flex:2;min-width:0">${field(type==='receipt'?'Payer':'Payee',blank?'':party)}${field('Contact number',blank?'':contact)}</div><div style="flex:1;min-width:0">${field(type==='receipt'?'Receipt No.':'Voucher No.',number,'data-voucher-number14299="1" contenteditable="false"',25)}${field('Date',blank?'':displayDate,'data-voucher-date14299="1"',25)}</div></div><table ${blank?'data-handwritten-table14303="1"':'data-voucher-table14298="payment-'+type+'"'} style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:4mm"><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr style="background-color:#144c2a;color:#fff"><th>Description / Purpose</th><th>Quantity</th><th data-receipt-field245="amount-heading">Amount${!blank&&currency?' ('+esc(currency)+')':''}</th></tr></thead><tbody>${filled.map(r=>`<tr style="height:8mm"><td>${esc(blank?'':r.description)||'<br>'}</td><td>${esc(blank?'':r.reference)||'<br>'}</td><td>${blank||!String(r.amount??'').trim()?'<br>':fmt(Number(String(r.amount).replace(/,/g,'')),currency)}</td></tr>`).join('')}</tbody><tfoot><tr style="background-color:#eaf3e6"><td colspan="2"><strong>${type==='receipt'?'TOTAL RECEIVED':'TOTAL'}</strong></td><td style="font-weight:700">${blank?'<br>':`<span data-receipt-field245="total-currency">${currency?esc(currency)+' ':''}</span><span data-voucher-total14298="1" contenteditable="false">${fmt(amount,currency)}</span>`}</td></tr></tfoot></table><div style="display:flex;gap:6mm;margin-top:4mm"><div style="flex:2;min-width:0">${block('Amount in words',blank||!filled.some(r=>String(r.amount??'').trim())?'':esc(amountWords(amount,currency)),'data-receipt-field245="words" contenteditable="false"')}</div><div style="flex:1;min-width:0"><strong style="display:block;margin-bottom:2mm">Currency</strong>${choices('currency',currency,blank)}</div></div><div style="display:flex;gap:6mm;margin-top:4mm"><div style="flex:2;min-width:0">${block('Reference',esc(blank?'':reference))}</div><div style="flex:1;min-width:0"><strong style="display:block;margin-bottom:2mm">Payment type</strong>${choices('paymentMethod',paymentMethod,blank)}</div></div><div style="height:24mm"></div><div style="width:80mm;max-width:100%;break-inside:avoid"><div data-receipt-field245="receiver" style="min-height:8mm;border-bottom:1px solid #7b867e">${esc(receiver)||'<br>'}</div><p style="padding-top:3mm;margin:0">Received by (name and signature)</p></div>`;
+ const filled=Array.from({length:7},(_,i)=>rows[i]||{}),title=type==='receipt'?'PAYMENT RECEIPT':type==='invoice'?'INVOICE':'PAYMENT VOUCHER',amount=blank?0:total(filled);
+ return `<h2 style="background-color:#144c2a;color:#fff;font-size:16pt;padding:3mm;margin:0 0 4mm">${title}</h2><div style="display:flex;gap:6mm;margin-bottom:4mm"><div style="flex:2;min-width:0">${field(type==='receipt'?'Received from':type==='invoice'?'Bill to':'Pay to',blank?'':party)}${field('Contact number',blank?'':contact)}</div><div style="flex:1;min-width:0">${field(type==='receipt'?'Receipt No.':type==='invoice'?'Invoice No.':'Voucher No.',number,'data-voucher-number14299="1" contenteditable="false"',25)}${field('Date',blank?'':displayDate,'data-voucher-date14299="1"',25)}</div></div><table ${blank?'data-handwritten-table14303="1"':'data-voucher-table14298="payment-'+type+'"'} style="width:100%;border-collapse:collapse;table-layout:fixed;margin-top:4mm"><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr style="background-color:#144c2a;color:#fff"><th>Description / Purpose</th><th>Quantity</th><th data-receipt-field245="amount-heading">Amount${!blank&&currency?' ('+esc(currency)+')':''}</th></tr></thead><tbody>${filled.map(r=>`<tr style="height:8mm"><td>${esc(blank?'':r.description)||'<br>'}</td><td>${esc(blank?'':r.reference)||'<br>'}</td><td>${blank||!String(r.amount??'').trim()?'<br>':fmt(Number(String(r.amount).replace(/,/g,'')),currency)}</td></tr>`).join('')}</tbody><tfoot><tr style="background-color:#eaf3e6"><td colspan="2"><strong>${type==='invoice'?'TOTAL DUE':paymentMethod==='Credit'?'TOTAL CHARGED':type==='receipt'?'TOTAL RECEIVED':'TOTAL PAYABLE'}</strong></td><td style="font-weight:700">${blank?'<br>':`<span data-receipt-field245="total-currency">${currency?esc(currency)+' ':''}</span><span data-voucher-total14298="1" contenteditable="false">${fmt(amount,currency)}</span>`}</td></tr></tfoot></table><div style="display:flex;gap:6mm;margin-top:4mm"><div style="flex:2;min-width:0">${block('Amount in words',blank||!filled.some(r=>String(r.amount??'').trim())?'':esc(amountWords(amount,currency)),'data-receipt-field245="words" contenteditable="false"')}</div><div style="flex:1;min-width:0"><strong style="display:block;margin-bottom:2mm">Currency</strong>${choices('currency',currency,blank)}</div></div><div style="display:flex;gap:6mm;margin-top:4mm"><div style="flex:2;min-width:0">${block('Reference',esc(blank?'':reference))}</div><div style="flex:1;min-width:0"><strong style="display:block;margin-bottom:2mm">Payment type</strong>${choices('paymentMethod',paymentMethod,blank)}</div></div><div style="height:24mm"></div><div style="width:80mm;max-width:100%;break-inside:avoid"><div data-receipt-field245="receiver" style="min-height:8mm;border-bottom:1px solid #7b867e">${esc(receiver)||'<br>'}</div><p style="padding-top:3mm;margin:0">${type==='invoice'?'Acknowledged by':paymentMethod==='Credit'?'Acknowledged by':'Received by'} (name and signature)</p></div>`;
 }
 
 const loads=new Map();function script(path,test){if(test())return Promise.resolve();if(!loads.has(path))loads.set(path,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=path;s.onload=resolve;s.onerror=()=>{loads.delete(path);reject(Error('PDF tools did not load. Reconnect and retry.'))};document.head.append(s)}));return loads.get(path);}

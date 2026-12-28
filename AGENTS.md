@@ -833,3 +833,18 @@ The floating balance table fits each visible numeric column to its longest
 formatted value plus cell padding; reserve the vertical scrollbar and outer
 padding. Resize on filters and viewport changes; scroll horizontally only if
 selected comparative columns physically exceed available screen space.
+
+2026-12-28 document transition, phase 1: Editor Documents dropdown beside
+Reports offers Invoice, Receipt and Voucher to administrators. New forms are
+A4 portrait, seven item rows, bottom footer and their original approved branding.
+Use Pay to / Received from / Bill to, Credit payment type, and no claim of cash
+received for a credit document. The existing independent monthly R/V reference
+series retains its sequence and historical IDs; invoice extends it with I.
+Preview never consumes a number; issuance retains durable collision-checked
+numbering and does not post a journal. Do not link invoices to journals.
+Keep Bookkeeping Documents and legacy references unchanged during phase 1.
+After live Editor verification, remove clickable document references (retain
+plain reference text and historic data), then remove the Post Entry supporting
+document controls while retaining ER/VR and pending jobs. Remove the old
+Bookkeeping navigation last, preserving access to archived/issued documents.
+Never remove historic documents, numbers, scans, journals, or audit records.

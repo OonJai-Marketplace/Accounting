@@ -24,7 +24,7 @@ function paperDimensions(settings){
  return settings.orientation==='landscape'?[size[1],size[0]]:[...size];
 }
 function isPaymentForm(doc){
- return !!doc&&(!!doc.voucher14299||!!doc.settings?.paymentDesignSize||/data-voucher-table14298="payment-(?:receipt|voucher)"|data-handwritten-sheet14303=|data-receipt-field245="signatures"/.test(doc.html));
+ return !!doc&&(!!doc.voucher14299||!!doc.settings?.paymentDesignSize||/data-voucher-table14298="payment-(?:receipt|voucher|invoice)"|data-handwritten-sheet14303=|data-receipt-field245="signatures"/.test(doc.html));
 }
 function designSurface(element){return element.closest('.payment-design, .page')}
 function blank(){return {title:'Untitled document',category:'Reports',employeeId:'',source:'',capturedAt:'',html:'<p><br></p>',settings:defaults()}}
@@ -246,7 +246,7 @@ function compactMenus1426(host){
  function position(){if(!active)return;const p=panels.get(active),a=anchor.getBoundingClientRect();p.style.left=Math.max(8,Math.min(a.left,innerWidth-p.offsetWidth-8))+'px';const above=innerWidth<=700&&a.top>innerHeight/2;const space=above?a.top-16:innerHeight-a.bottom-16;p.style.maxHeight=Math.max(100,space)+'px';p.style.top=(above?Math.max(8,a.top-p.offsetHeight-6):Math.min(a.bottom+3,innerHeight-100))+'px';}
  function open(key,source=buttons.get(key),focus=false){if(key==='table'){close();remember();bookmark108();return setTableSidebar14298(true)}if(key==='reports'){close();window.ReportLibrary14285?.open();return}if(key==='page'){close();pageSetup1427();return}remember();bookmark108();close();const p=panels.get(key);if(!p)return;active=key;anchor=source;anchor?.setAttribute('aria-expanded','true');p.hidden=false;buttons.get(key)?.setAttribute('aria-expanded','true');position();if(focus)p.querySelector('button:not(:disabled),select,input')?.focus({preventScroll:true})}
  host.menu1426={open,close};host.openRibbon1424=index=>open(index===2?'page':index===1?'insert':'format');
- for(const [key,label] of [['file','File'],['edit','Edit'],['view','View'],['insert','Insert'],['format','Layout'],['reports','Reports']]){
+ for(const [key,label] of [['file','File'],['edit','Edit'],['view','View'],['insert','Insert'],['format','Layout'],['reports','Reports'],...(admin82()?[['documents','Documents']]:[])]){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.id='docMenuButton1426-'+key;b.dataset.menu1426=key;b.setAttribute('role','menuitem');b.setAttribute('aria-haspopup','true');b.setAttribute('aria-expanded','false');b.setAttribute('aria-controls','docMenu1426-'+key);bar.append(b);buttons.set(key,b);
   const panel=document.createElement('div');panel.id='docMenu1426-'+key;panel.className='doc-menu1426 doc-menu-'+key+'1426';panel.dataset.popup1426=key;panel.setAttribute('role',['table','page','format'].includes(key)?'dialog':'menu');panel.setAttribute('aria-label',label);panel.hidden=true;shell.append(panel);panels.set(key,panel);
   on(b,'mousedown',e=>e.preventDefault());on(b,'click',()=>active===key?close():open(key));
@@ -264,6 +264,11 @@ function compactMenus1426(host){
  item('view','Toolbar visibility','compact1426','Ctrl+Shift+F',()=>{quick.hidden=!quick.hidden;resizeCanvas()});
  for(const [label,type] of [['Signatories…','signatories14297'],['Image…','image109'],['Table…','table109'],['Link…','link109'],['Horizontal line','rule'],['Page break','page-break'],['Chart…','chart109'],['Banners / header & footer…','images109']])item('insert',label,type);
  const wraps=insertPanel.querySelector('.doc-image-wrap1424');line(panels.get('insert'));panels.get('insert').append(wraps);
+ if(admin82()){
+  for(const [label,type] of [['Invoice','invoice'],['Receipt','receipt'],['Voucher','voucher']]){
+   item('documents',label,'create-'+type,'',()=>window.vouchers14299?.createDocument(type).catch(error=>status(error.message)));
+  }
+ }
  const format=panels.get('format');for(const [label,type] of [['Bulleted list','insertUnorderedList'],['Numbered list','insertOrderedList'],['Increase indent','indent'],['Decrease indent','outdent']])item('format',label,type);line(format);
  const alignment=document.createElement('div');alignment.className='doc-menu-alignment1426';alignment.setAttribute('aria-label','Text alignment');for(const key of ['justifyLeft','justifyCenter','justifyRight','justifyFull'])alignment.append(home.querySelector('[data-doc-action='+key+']'));format.append(alignment);
  const columnButtons=home.querySelector('#docColumns110');columnButtons.hidden=false;columnButtons.className='doc-menu-columns1426';columnButtons.removeAttribute('role');const colLabel=document.createElement('small');colLabel.textContent='Text columns';format.append(colLabel,columnButtons);design.hidden=false;format.append(design);
@@ -324,6 +329,7 @@ function preparePaymentSignatures(root){
   const pair=doc.createElement('div');pair.dataset.receiptField245='signatures';
   pair.style.cssText='display:flex;gap:8mm;justify-content:space-between;break-inside:avoid';
   if(block&&block!==form)block.before(pair);else form.append(pair);
+  const invoice=model.voucher14299?.documentType==='invoice';
   const receipt=model.voucher14299?.documentType==='receipt'||!!form.querySelector('[data-voucher-table14298="payment-receipt"]');
   for(const [key,roleKey] of signerFields){
    const reuse=key==='receiver'&&previous;
@@ -331,7 +337,7 @@ function preparePaymentSignatures(root){
    column.style.flex='0 1 80mm';column.style.minWidth='0';
    const name=reuse||doc.createElement('div'),label=(reuse&&name.nextElementSibling)||doc.createElement('p');
    if(!reuse){name.dataset.receiptField245=key;name.style.cssText='min-height:8mm;border-bottom:1px solid #7b867e';name.append(doc.createElement('br'))}
-   if(!label.textContent.trim())label.textContent=(key==='receiver'?'Received by':receipt?'Paid by':'Released by')+' (name and signature)';
+   if(!label.textContent.trim())label.textContent=(key==='receiver'?(invoice?'Acknowledged by':'Received by'):invoice?'Issued by':receipt?'Paid by':'Released by')+' (name and signature)';
    label.dataset.receiptField245=roleKey;if(!label.style.margin)label.style.margin='0';if(!label.style.paddingTop)label.style.paddingTop='3mm';
    column.append(name,label);pair.append(column);
   }
@@ -438,7 +444,7 @@ async function receiptOutput245(output=true){
   const dom=snapshot.contentDocument;
   if(group&&dom.querySelectorAll('.page').length!==rows.length)throw Error('Each blank form must fit on one page. Check page setup.');
   if(output){
-   const name=group?(meta.documentType==='receipt'?'Receipts-':'Vouchers-')+meta.batchNumbers[0]:meta.number;
+   const name=group?(meta.documentType==='receipt'?'Receipts-':meta.documentType==='invoice'?'Invoices-':'Vouchers-')+meta.batchNumbers[0]:meta.number;
    const file=new File([await Receipt245.pdf(dom)],name+'.pdf',{type:'application/pdf'});
    checkRevision();Receipt245.release(file,check,output===true?'choose':output);
   }else{showPrintSnapshot(snapshot);snapshot=null}
@@ -450,7 +456,7 @@ async function receiptOutput245(output=true){
 async function receiptDetails245(){
  if(saving||!model?.voucher14299||!docCan1434('edit'))return;
  const current=documentGuard14370(),tab=activeTab1432,meta=model.voucher14299;
- const pending=ui108.modal('Details',`<div id="receiptDetails245">${meta.kind==='H'?'':`<label>Date<input name="date" type="date" value="${esc(meta.date)}"></label><label>Currency<select name="currency"><option value="">Select</option>${opt(['LAK','USD','THB'],meta.currency)}</select></label><label>Payment type<select name="method"><option value="">Select</option>${opt(['Cash','Bank transfer','Other'],meta.paymentMethod)}</select></label>`}<label>Number of blank forms<input name="blankCount250" type="number" min="1" max="50" step="1" value="${meta.kind==='H'?meta.count||1:1}" required></label><button type="button" data-blank250>Create blank forms</button><p data-blank-status250 role="status"></p></div>`,[{label:'Cancel',value:false},{label:'Apply',value:true,primary:true}]);
+ const pending=ui108.modal('Details',`<div id="receiptDetails245">${meta.kind==='H'?'':`<label>Date<input name="date" type="date" value="${esc(meta.date)}"></label><label>Currency<select name="currency"><option value="">Select</option>${opt(['LAK','USD','THB'],meta.currency)}</select></label><label>Payment type<select name="method"><option value="">Select</option>${opt(['Cash','Bank transfer','Credit','Other'],meta.paymentMethod)}</select></label>`}<label>Number of blank forms<input name="blankCount250" type="number" min="1" max="50" step="1" value="${meta.kind==='H'?meta.count||1:1}" required></label><button type="button" data-blank250>Create blank forms</button><p data-blank-status250 role="status"></p></div>`,[{label:'Cancel',value:false},{label:'Apply',value:true,primary:true}]);
  const form=document.getElementById('receiptDetails245'),overlay=form.closest('.ui-overlay108');
  const countField=form.querySelector('[name=blankCount250]'),apply=overlay.querySelector('footer .primary108');
  const initialCount=meta.kind==='H'?meta.count||1:1;
@@ -479,7 +485,7 @@ async function refreshPaymentIdentity401(){
  meta.id=rows[0].id;meta.version=rows[0].version;meta.number=rows[0].number;meta.local401=false;
  meta.batchIds=rows.map(r=>r.id);meta.batchNumbers=rows.map(r=>r.number);
  editor()?.querySelectorAll('[data-voucher-number14299]').forEach((el,i)=>{if(rows[i])el.textContent=rows[i].number});
- const label=meta.documentType==='receipt'?'Receipt':'Voucher';
+ const label=meta.documentType==='receipt'?'Receipt':meta.documentType==='invoice'?'Invoice':'Voucher';
  model.title=rows.length===1?label+' '+meta.number:label+'s '+meta.number+' – '+rows.at(-1).number;
  const title=document.querySelector('#'+ID+' [name=docTitle]');if(title)title.value=model.title;
  collect();await localWrite();drawTabs1432();
@@ -489,7 +495,7 @@ async function saveVoucher14299(){
  const current=documentGuard14370(),savedModel=model,actor=activeUser(),savedHTML=model.html,savedDate=model.voucher14299.date;saving=true;const b=document.querySelector('[data-doc-action=voucher-save14299]');b?.setAttribute('disabled','');status('Saving voucher…');
  try{const result=await window.vouchers14299.saveEditor(model);if(!result){status('Voucher correction canceled.');return false}if(!current()||actor!==activeUser()||savedModel!==model)return false;collect();const newerEdits=model.html!==savedHTML||model.voucher14299.date!==savedDate;const confirmedNumber=['shared245','separate401'].includes(result.data?.id_format?.scheme)||model.voucher14299.documentType==='receipt'?result.number:(result.journal_number||result.number);model.voucher14299.number=confirmedNumber;
  const numbers=result.batchNumbers||[confirmedNumber];const apply=root=>root.querySelectorAll('[data-voucher-number14299]').forEach((n,i)=>{if(numbers[i])n.textContent=numbers[i]});const node=document.createElement('div');node.innerHTML=model.html;apply(node);model.html=node.innerHTML;if(editor())apply(editor());
- model.title=numbers.length>1?(model.voucher14299.documentType==='receipt'?'Receipts ':'Vouchers ')+numbers[0]+' – '+numbers.at(-1):(model.voucher14299.documentType==='receipt'?'Receipt ':'Voucher ')+confirmedNumber;document.querySelector('#'+ID+' [name=docTitle]').value=model.title;dirty=newerEdits;await localWrite();status(confirmedNumber+(model.voucher14299.local401?(model.voucher14299.held401?' saved on this device. Ready to print offline.':' saved on this device. Sync to confirm before printing.'):newerEdits?' saved. Newer edits remain; save again before printing.':' recorded. Ready to print or download.'));return !newerEdits;
+ model.title=numbers.length>1?(model.voucher14299.documentType==='receipt'?'Receipts ':model.voucher14299.documentType==='invoice'?'Invoices ':'Vouchers ')+numbers[0]+' – '+numbers.at(-1):(model.voucher14299.documentType==='receipt'?'Receipt ':model.voucher14299.documentType==='invoice'?'Invoice ':'Voucher ')+confirmedNumber;document.querySelector('#'+ID+' [name=docTitle]').value=model.title;dirty=newerEdits;await localWrite();status(confirmedNumber+(model.voucher14299.local401?(model.voucher14299.held401?' saved on this device. Ready to print offline.':' saved on this device. Sync to confirm before printing.'):newerEdits?' saved. Newer edits remain; save again before printing.':' recorded. Ready to print or download.'));return !newerEdits;
  }catch(error){status('Voucher save failed: '+error.message);return false}finally{saving=false;b?.removeAttribute('disabled')}
 }
 let voucherOutputPending14303=false;

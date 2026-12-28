@@ -3,14 +3,14 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
   const scope = (type,date) => type + ':' + date.slice(0,7);
   const empty = () => ({stock:[], next:{}, intents:{}, pending:{}, confirmed:{}});
   function serial(number) {
-    const m = /^OJM\d{2}-[VR]([A-Z])\d{2}(\d{2})$/.exec(number);
+    const m = /^OJM\d{2}-[VRI]([A-Z])\d{2}(\d{2})$/.exec(number);
     return m ? (m[1].charCodeAt(0)-65)*99 + Number(m[2]) : 0;
   }
   function labels(type,date,start,count) {
     if(start+count-1>2574)throw Error('No more numbers are available for this type and month.');
     return Array.from({length:count},(_,i)=>{
       const n=start+i-1;
-      return 'OJM'+date.slice(2,4)+'-'+(type==='receipt'?'R':'V')+String.fromCharCode(65+Math.floor(n/99))+date.slice(5,7)+String(n%99+1).padStart(2,'0');
+      return 'OJM'+date.slice(2,4)+'-'+(type==='receipt'?'R':type==='invoice'?'I':'V')+String.fromCharCode(65+Math.floor(n/99))+date.slice(5,7)+String(n%99+1).padStart(2,'0');
     });
   }
   async function local(change,write=false,fileKey=null) {
