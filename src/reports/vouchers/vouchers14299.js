@@ -95,7 +95,7 @@ async function createReceipt(){
  const unit='Accounting',currency='',when='',issueDate=today(),number=(await numbering.preview('receipt',issueDate))[0];check();
  await openDocumentEditor105({title:'Payment Receipt · Draft',category:'Transactions',html:receiptHTML(number,when,currency),settings:sheetSettings,voucher14299:{kind:'E',documentType:'receipt',date:when,issueDate,unit,currency,paymentMethod:'',number,requestKey:crypto.randomUUID()}});
 }
-const sheetSettings={footerPosition:'bottom',footerPlacement:'last',size:10,line:1.15,font:'Arial',paper:'A4',orientation:'portrait',top:12,right:14,bottom:12,left:14,showBusinessName:false,pageNumbers:false};
+const sheetSettings={paymentModern549:true,headerImage:'',footerImage:'',headerPlacement:'none',applyHeader:false,applyFooter:true,headerHeight:0,headerGap:0,footerHeight:7,footerGap:3,footerPosition:'bottom',footerPlacement:'all',size:10,line:1.15,font:'Arial',paper:'A4',orientation:'portrait',top:12,right:14,bottom:12,left:14,showBusinessName:false,pageNumbers:false};
 async function create(){if(!admin())return;const check=guard14370();check();const unit='Accounting',currency='',when='',issueDate=today(),number=(await numbering.preview('voucher',issueDate))[0];check();await openDocumentEditor105({title:'Payment Voucher · Draft',category:'Transactions',html:voucherHTML(number,when,unit,currency),settings:sheetSettings,voucher14299:{kind:'E',documentType:'voucher',date:when,issueDate,unit,currency,paymentMethod:'',number,requestKey:crypto.randomUUID()}})}
 async function createInvoice(){
  if(!admin())return;const check=guard14370();check();
@@ -109,7 +109,7 @@ async function createDocument(type){
 function blankPages(rows,signatures){const html=rows.map((v,i)=>`<div data-handwritten-sheet14303="${i}">${Receipt245.html({number:v.number,date:v.voucher_date,blank:true,type:v.data?.documentType||'voucher'})}</div>`+(i<rows.length-1?'<div data-page-break="1"><br></div>':'')).join('');
  if(!signatures)return html;
  const template=document.createElement('template');template.innerHTML=html;
- for(const receiver of template.content.querySelectorAll('[data-receipt-field245="receiver"]'))receiver.parentElement.outerHTML=signatures;
+ for(const pair of template.content.querySelectorAll('[data-receipt-field245="signatures"]'))pair.outerHTML=signatures;
  return template.innerHTML;
 }
 
