@@ -872,3 +872,12 @@ permanent removal of old document contents, retaining original historical
 journal reference text, numbering history, and immutable legacy queued jobs.
 Do not delete or renumber journals, or reset payment_numbers401. Preserve
 reference metadata and allow existing legacy offline jobs to finish safely.
+
+2026-12-28 journal acknowledgement and company artwork: a successful edit uses
+its own immutable operation receipt, confirms the affected journal directly
+without cache, refreshes the visible journal, and clears only the unchanged
+original editor. Distinguish pending/rejected edits from confirmed writes.
+Company document artwork is a shared design dependency; retain exact image
+hashes independently of voucher content cleanup. A missing historical asset
+must not block the company document index, and substituted current artwork is
+explicitly identified before saving. Do not restore purged voucher contents.

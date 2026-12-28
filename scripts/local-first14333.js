@@ -508,13 +508,14 @@ async function send(c,{targetId=null,delivery=false}){
  await patch(c,id,j=>{j.status=j.changes.some(op=>op.status!=='saved')?'pending':'saved';j.message='Database confirmed.'});
  if(valid(c))window.dispatchEvent(new Event('journal-confirmed143523'));
  if(delivery&&valid(c))paintJournal();
- }catch(e){if(!valid(c))return;await patch(c,id,j=>{if(e.code==='P0335'){j.numberConflict335=true;j.status='conflict';j.message=e.message;return;}j.status=e.code==='40001'?'conflict':e.code==='DEPENDENCY'?'pending':window.bookkeepingDelivery516?bookkeepingDelivery516.transient(e)?'uncertain':'blocked':e.code&&!/NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED|^5\d\d$/.test(e.code)&&!/(fetch|network|timeout)/i.test(e.message||'')?'blocked':'uncertain';j.message=j.status==='conflict'?'Another session changed this entry. Your saved change is retained for review.':j.status==='blocked'?'Saved on this device; database rejected synchronization: '+e.message:'Saved on this device; database confirmation is pending. Retry uses the same reference.'});if(ownRows().find(j=>j.id===id)?.status==='uncertain')window.bookkeepingDelivery516?.retrySoon();if(offline14239.offline())break;}
+ }catch(e){if(!valid(c))return;await patch(c,id,j=>{if(e.code==='P0335'){j.numberConflict335=true;j.status='conflict';j.message=e.message;return;}j.status=['40001','PT409'].includes(e.code)?'conflict':e.code==='DEPENDENCY'?'pending':window.bookkeepingDelivery516?bookkeepingDelivery516.transient(e)?'uncertain':'blocked':e.code&&!/NETWORK|TIMEOUT|OFFLINE|DATABASE_REQUIRED|^5\d\d$/.test(e.code)&&!/(fetch|network|timeout)/i.test(e.message||'')?'blocked':'uncertain';j.message=j.status==='conflict'?'Another session changed this entry. Your saved change is retained for review.':j.status==='blocked'?'Saved on this device; database rejected synchronization: '+e.message:'Saved on this device; database confirmation is pending. Retry uses the same reference.'});if(ownRows().find(j=>j.id===id)?.status==='uncertain')window.bookkeepingDelivery516?.retrySoon();if(offline14239.offline())break;}
  }
  if(targetId||delivery){if(valid(c))paintJournal();return;}
  if(valid(c)){await window.offlineAudit143174?.sync();project();refreshAllTables();try{window.yearWindow14333?.invalidateMemory?.();await loadJournalFromSupabase({cacheFirst:false});if(valid(c))await loadTransactionAudit()}catch(e){/* Confirmed operations remain available in the durable device overlay. */}}
  }
 function paintJournal(){
  project();
+ window.preparedViews14340?.invalidate?.();
  window.workspaceViews14364?.invalidate('journal',false);
  if(document.getElementById('journal')?.classList.contains('active')){
   window.renderJournalHistoryTable?.();window.renderReopened67?.();
@@ -536,16 +537,31 @@ function project(){if(typeof JournalModule==='undefined')return;
  const jobs=pending();
  if(!jobs.length&&!JournalModule.entries.some(row=>row.localJournal14385))return;
  let base=JournalModule.entries.filter(r=>!r.localJournal14385);
+ // Projection replaces the original line objects. Recover that entry's last
+ // confirmed baseline before a rejected/foreground edit removes the overlay.
+ const savedRows=JournalModule.confirmedSnapshot14385||[];
+ const affected=new Set(jobs.flatMap(j=>(j.receipt||[]).map(r=>r.entry_id)));
+ for(const entryId of affected)if(!base.some(l=>l.dbEntryId===entryId))base.push(...savedRows.filter(l=>l.dbEntryId===entryId));
  const confirmedNumbers=new Set(base.map(line=>line.id));
  for(const job of jobs)for(const receipt of job.receipt||[])confirmedNumbers.add(receipt.entry_no);
  for(const j of jobs)for(let i=0;i<j.entries.length;i++){const r=j.receipt?.[i],value=desired(j,i),dirty=j.restored515||j.changes.some(op=>op.index===i);
  if(foreground.has(j.id)&&j.status!=='saved')continue;
  // Keep the server entry authoritative after a rejected change. The proposed
  // edit stays in Data Check and the encrypted recovery copy for human review.
- if(r&&['conflict','blocked'].includes(j.status))continue;
+ if(r&&['conflict','blocked'].includes(j.status)){
+  if(!base.some(l=>l.dbEntryId===r.entry_id)){
+   const last=(j.changes||[]).filter(o=>o.index===i&&o.status==='saved').at(-1);
+   if(last?.verifiedRows548?.length)base.push(...last.verifiedRows548);
+   else if(last?.kind!=='void'){const old=last?.value||j.entries[i];for(const l of old.lines){const a=AccountingStore.accounts.find(a=>a.id===l.account_id);base.push({id:r.entry_no,dbEntryId:r.entry_id,postingDate:old.date,date:l.line_date||old.date,created_at:j.entryCreated||j.created,account:a?.name||'Unknown Account',accountId:l.account_id,accountCode:a?.code,currency:l.currency_code,memo:l.description,generalMemo:old.memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,archived:false});}}
+  }continue;
+ }
  const original=r&&dirty?base.find(line=>line.dbEntryId===r.entry_id):null;
  if(original)base=base.filter(l=>l.dbEntryId!==r.entry_id);
  if(!value||r&&!dirty&&base.some(l=>l.dbEntryId===r.entry_id))continue;
+ const lastOp=(j.changes||[]).filter(op=>op.index===i).at(-1);
+ if(r&&j.status==='saved'&&lastOp?.status==='saved'&&lastOp.verifiedRows548?.length){
+  base.push(...lastOp.verifiedRows548.map(l=>({...l,created_at:j.payload?j.created:j.entryCreated||l.created_at,localJournal14385:true,local14333:false,pendingSync:false,journalJob14385:j.id,journalIndex14385:i,entryNumber:l.id})));continue;
+ }
  const proposed=j.localNumbers335?.[i];
  const collision=!r&&proposed&&(confirmedNumbers.has(proposed)||base.some(line=>line.id===proposed));
  const created=j.payload?j.created:(j.entryCreated||original?.created_at||original?.createdAt||j.entries[i].date);
@@ -582,6 +598,26 @@ async function retryReviewed(id){
  const job=ownRows().find(j=>j.id===id);
  if(job&&['blocked','conflict'].includes(job.status))throw Error(job.message||'The database still needs this edit reviewed.');
  if(job?.changes.some(op=>op.status!=='saved'))throw Error('The journal edit is still waiting for database confirmation.');
+}
+// An edit receipt confirms the write, not the currently displayed journal. Read
+// just that entry from the database; never substitute a cached response.
+async function readConfirmedEdit548(c,jobId,opId){
+ const job=ownRows().find(j=>j.id===jobId),op=job?.changes.find(o=>o.id===opId),ref=op&&job.receipt?.[op.index];
+ if(op?.status!=='saved'||!ref?.entry_id)return null;
+ const query=c.client.from('journal_entries').select('id,entry_no,created_at,updated_at,transaction_date,memo,cash_slip_ref,status,source,journal_fx_evidence288(entry_updated_at,display_memo,line_kinds),journal_lines(account_id,line_no,line_date,description,currency_code,debit,credit,fx_rate_lak,book_rate_lak,base_debit,base_credit,accounts(id,name,code))').eq('id',ref.entry_id).single().setHeader('x-ojm-database-only','1');
+ const result=await offline14239.request(query);assert(c);if(result.error)throw result.error;
+ const e=result.data;if(!e||e.id!==ref.entry_id||e.status!=='posted'||!Array.isArray(e.journal_lines)||e.journal_lines.length<2)throw Error('The latest database journal could not be read.');
+ const evidence=e.journal_fx_evidence288?.entry_updated_at===e.updated_at?e.journal_fx_evidence288:null;
+ const actualRows=e.journal_lines.slice().sort((a,b)=>a.line_no-b.line_no).map(l=>({cashSlipRef:e.cash_slip_ref,fxEvidenceMemo288:evidence?.display_memo||null,fxRateKind288:evidence?.line_kinds?.[l.line_no]||null,created_at:e.created_at,source:e.source,scheduleId:String(e.source||'').startsWith('scheduled:')?String(e.source).slice(10):null,dbEntryId:e.id,id:e.entry_no||ref.entry_no,postingDate:e.transaction_date,date:l.line_date||e.transaction_date,account:l.accounts?.name||AccountingStore.accounts.find(a=>a.id===l.account_id)?.name||'Unknown Account',accountId:l.account_id,accountCode:l.accounts?.code,currency:l.currency_code,memo:l.description||e.memo||'',generalMemo:e.memo||'',debit:Number(l.debit),credit:Number(l.credit),fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,base_debit:l.base_debit,base_credit:l.base_credit,editReason:'',archived:false}));
+ // The actual server row is authoritative, even where rates were normalized.
+ // Keep this row in the durable overlay until a complete fresh download.
+ await patch(c,jobId,j=>{const x=j.changes.find(o=>o.id===opId);if(x?.status==='saved')x.verifiedRows548=actualRows;});
+ assert(c);window.yearWindow14333?.invalidateMemory?.();
+ // Do not let the next rendering pass restore the pre-edit baseline.
+ const snapshot=JournalModule.confirmedSnapshot14385||JournalModule.entries.filter(l=>!l.localJournal14385);
+ const period=window.yearWindow14333?.state?.();
+ if(snapshot.some(l=>l.dbEntryId===e.id)||!period||actualRows.some(l=>l.date>=period.from&&l.date<=period.to))JournalModule.confirmedSnapshot14385=[...snapshot.filter(l=>l.dbEntryId!==e.id),...actualRows];
+ return {rows:actualRows,number:e.entry_no||ref.entry_no,matches:canonical(storedContent(fromLines(actualRows)))===canonical(storedContent(op.value))};
 }
 function deliveryMessage(id,label){const j=ownRows().find(j=>j.id===id);return j?.status==='saved'?label+' saved to Supabase.':label+' retained on this device · Pending connection. It will send automatically when connected.';}
 function requestSync(){window.idleSync14341?.request();}
@@ -683,7 +719,56 @@ function ready(){
  showCenterStatus(deliveryMessage(payload.p_request_key,'Entry'));
  }catch(e){if(valid(c))showAppNotification('Journal save needs attention',e.message+' Your editor is retained.',true)}finally{submitting=false}};
  const oldEdit=window.loadEntryForEdit;window.loadEntryForEdit=async function(id){const c=context(),lines=JournalModule.entries.filter(l=>l.id===id),expected=lines.length?fromLines(lines):null;const result=await oldEdit(id);if(valid(c)&&JournalModule.editingEntryId===id){editing={id,expected,lines:clone(lines),context:c};}return result};
- const oldConfirm=window.confirmEntryOverride;window.confirmEntryOverride=async function(){const id=JournalModule.editingEntryId,lines=JournalModule.entries.filter(l=>l.id===id);if(!lines.length)return oldConfirm();if(window.workflow136?.state.sessions.some(s=>String(s.month).slice(0,7)===lines[0].date.slice(0,7)))return oldConfirm();if(submitting)return;const c=context();submitting=true;try{if(!editing||editing.id!==id||!valid(editing.context))throw Error('Reopen the entry before saving this edit.');const entries=payloads();if(entries.length!==1)throw Error('An edit must have one transaction date.');await completedPayloads518(entries,lines[0].dbEntryId);assert(c);const target=locate(editing.lines),jobId=target?.id||'remote:'+editing.lines[0].dbEntryId;foreground.add(jobId);try{await change(editing.lines,'revise',content(entries[0]),journalEditReason(),editing.expected);assert(c);await deliver(jobId);assert(c);}finally{foreground.delete(jobId);}let unchanged=false;try{const reviewed=e=>e.map(p=>({...p,p_lines:p.p_lines.filter(l=>!window.JournalCompletion258?.technical(AccountingStore.accounts.find(a=>String(a.id)===String(l.account_id)))).map(({book_rate_lak,...l})=>l)}));unchanged=canonical(reviewed(payloads()))===canonical(reviewed(entries));}catch{}if(unchanged)finalizePostSuccess();project();refreshAllTables();showCenterStatus(deliveryMessage(jobId,'Edit'));}catch(e){if(valid(c))showAppNotification('Edit retained',e.message,true)}finally{submitting=false}};
+ const oldConfirm=window.confirmEntryOverride;
+ window.confirmEntryOverride=async function(){
+  const id=JournalModule.editingEntryId,lines=JournalModule.entries.filter(l=>l.id===id);
+  if(!lines.length){showAppNotification('Edit not saved','The original journal is no longer visible. Reopen the entry before editing.',true);return;}
+  if(window.workflow136?.state.sessions.some(s=>String(s.month).slice(0,7)===lines[0].date.slice(0,7)))return oldConfirm();
+  if(submitting){showCenterStatus('This journal save is already in progress.');return;}
+  const c=context(),opened=editing,editor=document.getElementById('journalEntry98');
+  let edited=false,jobId,opId,confirmed=false,readback=null,readError=false;
+  // Record user input before async validation or delivery. Automatically
+  // recalculated BRs and derived validation results must not retain a saved form.
+  const onEdit=e=>{if(e.isTrusted)edited=true;};
+  const sameEditor=()=>valid(c)&&editor.isConnected&&editing===opened&&JournalModule.editingEntryId===id;
+  const amountField=value=>value==null||value.trim()===''?'':Number(value.replace(/,/g,''));
+  const userFields=()=>JSON.stringify({date:document.getElementById('jeTransDate')?.value,memo:document.getElementById('jeGeneralMemo')?.value,multiple:document.getElementById('jeMultipleDates')?.checked,mode:window.entry1430?.mode,
+   rows:[...editor.querySelectorAll('#jeLinesBody tr')].map(r=>[r.querySelector('.je-line-acc')?.value,r.querySelector('.je-line-memo')?.value,amountField(r.querySelector('.je-line-dr')?.value),r.querySelector('.je-line-date')?.value,[...r.querySelectorAll('.je-line-cr')].map(n=>[n.dataset.currency,amountField(n.value)])])});
+  submitting=true;editor.addEventListener('input',onEdit,true);editor.addEventListener('change',onEdit,true);
+  try{
+   if(!opened||opened.id!==id||!valid(opened.context))throw Error('Reopen the entry before saving this edit.');
+   const entries=payloads();if(entries.length!==1)throw Error('An edit must have one transaction date.');
+   const original=userFields();
+   await completedPayloads518(entries,lines[0].dbEntryId);assert(c);
+   if(!sameEditor()||edited||userFields()!==original)throw Error('The editor changed while checking the entry. Review and update again.');
+   const target=locate(opened.lines);jobId=target?.id||'remote:'+opened.lines[0].dbEntryId;
+   foreground.add(jobId);
+   try{
+    opId=await change(opened.lines,'revise',content(entries[0]),journalEditReason(),opened.expected);assert(c);
+    await deliver(jobId);assert(c);
+    confirmed=ownRows().find(j=>j.id===jobId)?.changes.find(o=>o.id===opId)?.status==='saved';
+    if(confirmed){try{readback=await readConfirmedEdit548(c,jobId,opId);assert(c);}catch(e){assert(c);readError=true;}}
+   }finally{foreground.delete(jobId);}
+   assert(c);project();
+   // Never compare newly calculated financial payloads with the saved payload.
+   // The raw entry fields and original editor identity determine whether it is
+   // safe to clear. Keep genuine newer edits or a different open journal.
+   const editorStillOpen=sameEditor(),clear=editorStillOpen&&!edited&&userFields()===original;
+   if(clear){clearJournalEntry();editing=null;window.JournalUndo143103?.reset();window.drafts1427?.flush?.();}
+   else if(editorStillOpen){
+    const latest=JournalModule.entries.filter(l=>l.id===id||l.dbEntryId===opened.lines[0].dbEntryId&&opened.lines[0].dbEntryId);
+    if(latest.length)editing={id,expected:fromLines(latest),lines:clone(latest),context:c};
+   }
+   window.preparedViews14340?.invalidate?.();paintJournal();refreshAllTables();
+   const label=readback?.number||id;
+   if(confirmed)showCenterStatus('Entry '+label+' updated in Supabase.'+(readError?' Latest database read failed; the confirmed revision is displayed.':readback&&!readback.matches?' The latest database version is displayed.':'')+(!clear&&editorStillOpen?' Newer editor changes are retained.':!clear?' The open editor was left unchanged.':''));
+   else showCenterStatus('Edit to '+label+' saved on this device; pending database confirmation.'+(!clear?' Current editor retained.':''));
+  }catch(e){
+   if(valid(c)){if(confirmed)showAppNotification('Edit saved in Supabase','The refresh or editor reset could not finish: '+(e.message||e)+'. Your confirmed update has not been lost; use Sync Now to refresh.',true);
+   else showAppNotification('Edit retained',e.message||String(e),true);}
+  }finally{editor.removeEventListener('input',onEdit,true);editor.removeEventListener('change',onEdit,true);submitting=false;}
+ };
+
  const oldVoid=window.voidLiveJournalEntry;window.voidLiveJournalEntry=function(dbId,id){const lines=JournalModule.entries.filter(l=>l.id===id);if(!lines.some(l=>l.localJournal14385))return oldVoid(dbId,id);pendingVoidTransaction={dbId,entryNo:id,actor:actor(),client:ojmDb};document.getElementById('voidTransactionCaption').textContent='The void is sent directly to Supabase. If the connection is unavailable, it is retained for automatic delivery.';document.getElementById('voidTransactionReason').value='';document.getElementById('voidTransactionError').textContent='';openModal('modalVoidTransaction')};
  const oldVoidConfirm=window.confirmVoidTransaction;window.confirmVoidTransaction=async function(){const p=pendingVoidTransaction;if(!p||p.busy)return;const lines=JournalModule.entries.filter(l=>l.id===p.entryNo);if(!lines.length)return oldVoidConfirm();if(window.workflow136?.state.sessions.some(s=>String(s.month).slice(0,7)===lines[0].date.slice(0,7)))return oldVoidConfirm();const c=context();if(p.actor!==c.actor||p.client!==c.client)return; p.busy=true;try{if(PeriodReview.status(lines[0].date.slice(0,7))!=='open')throw Error('Reopen the period before voiding.');const target=locate(lines),jobId=target?.id||'remote:'+lines[0].dbEntryId;foreground.add(jobId);try{await change(lines,'void',null,document.getElementById('voidTransactionReason').value);assert(c);await deliver(jobId);assert(c);}finally{foreground.delete(jobId);}closeVoidTransactionModal();project();refreshAllTables();showCenterStatus(deliveryMessage(jobId,'Void'));if(ownRows().find(j=>j.id===jobId)?.status==='saved'){await loadTransactionAudit();await window.entryNumber14257?.refresh(true);}}catch(e){if(valid(c))document.getElementById('voidTransactionError').textContent=e.message}finally{p.busy=false}};
  const oldProfile=window.loadLiveProfile;window.loadLiveProfile=async function(...args){const r=await oldProfile.apply(this,args);await initialize();await window.offlineAudit143174?.initialize();project();return r};
