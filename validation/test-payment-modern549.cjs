@@ -11,12 +11,32 @@ for(const type of ['voucher','receipt','invoice']){
  assert.equal(root.querySelector('[data-voucher-total14298]').textContent,'200,000');
  assert.match(root.querySelector('[data-receipt-field245="words"]').textContent,/Two hundred thousand Lao kip/);
  assert.equal(root.querySelector('[data-receipt-field245="receive-role"]').textContent,'Acknowledged by');
- assert.equal(root.querySelector('[data-receipt-field245="release-role"]').textContent,'Verified by');
- assert.equal(root.querySelector('[data-receipt-field245="prepare-role"]').textContent,'Prepared by');
+ assert.equal(root.querySelector('[data-receipt-field245="release-role"]').textContent,type==='invoice'?'Issued by':'Authorized by');
+ assert.equal(root.querySelector('[data-receipt-field245="prepare-role"]'),null);
+ assert.equal(root.querySelector('[data-receipt-field245="signatures"]').children.length,2);
+ R.syncFields(root,{documentType:type,currency:'LAK',paymentMethod:'Cash'},200000);
+ assert.equal(root.querySelector('[data-receipt-field245="release-role"]').textContent,type==='invoice'?'Issued by':'Paid by');
+ assert.equal(root.querySelector('[data-receipt-field245="receive-role"]').textContent,type==='invoice'?'Acknowledged by':'Received by');
+ R.syncFields(root,{documentType:type,currency:'LAK',paymentMethod:'Credit'},200000);
  assert.equal(root.querySelector('[data-voucher-number14299]').getAttribute('contenteditable'),'false');
  assert.equal(root.querySelectorAll('tbody tr').length,4);
  assert.equal(root.querySelector('thead th').style.backgroundColor,'transparent');
  assert.equal(root.querySelector('[data-receipt-choice249="paymentMethod:Credit"]').dataset.checked250,'true');
+}
+// Upgrade an unused old three-party form without rewriting completed signatory names.
+for(const type of ['voucher','receipt','invoice']){
+ root.innerHTML=R.html({type,number:'sample',date:'2027-01-01'});
+ const pair=root.querySelector('[data-receipt-field245="signatures"]');
+ pair.insertAdjacentHTML('afterbegin','<div><div data-receipt-field245="preparer"><br></div><p data-receipt-field245="prepare-role">Prepared by</p></div>');
+ pair.querySelector('[data-receipt-field245="release-role"]').textContent='Verified by';
+ const old=pair.outerHTML;
+ R.upgradeLayout(root);
+ assert.equal(pair.children.length,2);
+ assert.equal(pair.querySelector('[data-receipt-field245="release-role"]').textContent,type==='invoice'?'Issued by':'Paid by');
+ pair.outerHTML=old;
+ const existing=root.querySelector('[data-receipt-field245="signatures"]');
+ existing.querySelector('[data-receipt-field245="preparer"]').textContent='Named preparer';
+ R.upgradeLayout(root);assert.equal(existing.children.length,3);
 }
 assert.equal((R.html({type:'voucher',rows:Array(9).fill({amount:'1'})}).match(/<tr style="height:7mm"/g)||[]).length,9);
 assert.match(R.paymentFooter549,/Vientiane, Lao PDR/);

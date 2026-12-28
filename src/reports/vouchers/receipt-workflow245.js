@@ -17,7 +17,19 @@ function choices(field,value,blank=false){const options=field==='currency'?['LAK
 // Upgrade only the known generated payment layout when an editable copy is opened.
 function upgradeLayout(root){
  // Modern forms already have their complete compact layout.
- if(root.querySelector('[data-payment-modern549]'))return;
+ if(root.querySelector('[data-payment-modern549]')){
+  // Existing completed or customized forms are not rewritten. Empty design-02
+  // drafts can safely adopt the new two-party layout.
+  for(const pair of root.querySelectorAll('[data-payment-modern549][data-receipt-field245="signatures"]')){
+   const prep=pair.querySelector('[data-receipt-field245="preparer"]'),prepRole=pair.querySelector('[data-receipt-field245="prepare-role"]'),giver=pair.querySelector('[data-receipt-field245="releaser"]'),giverRole=pair.querySelector('[data-receipt-field245="release-role"]'),receiver=pair.querySelector('[data-receipt-field245="receiver"]');
+   if(prep&&prepRole?.textContent.trim()==='Prepared by'&&giverRole?.textContent.trim()==='Verified by'&&[prep,giver,receiver].every(n=>n&&!n.textContent.trim())){
+    const form=pair.closest('[data-handwritten-sheet14303]')||root;
+    const invoice=!!form.querySelector('[data-voucher-table14298="payment-invoice"]')||/^INVOICE/.test(form.querySelector('[data-payment-modern549]')?.lastElementChild?.textContent.trim()||'');
+    prep.parentElement.remove();giverRole.textContent=invoice?'Issued by':pair.querySelector('[data-receipt-field245="receive-role"]')?.textContent.trim()==='Acknowledged by'?'Authorized by':'Paid by';
+   }
+  }
+  return;
+ }
  const tables=[...root.querySelectorAll('table[data-voucher-table14298]')].filter(t=>/^payment-(receipt|voucher|invoice)$/.test(t.dataset.voucherTable14298));
  if(!tables.length&&!root.querySelector('[data-handwritten-sheet14303]'))return;
  // The generated header places the party field in the column beside the document number.
@@ -81,7 +93,7 @@ function syncFields(root,meta,amount){
   const defaults=receive?['Received by','Acknowledged by']:['Released by','Paid by','Issued by','Authorized by'];
   const compact=label.closest('[data-payment-modern549]');
   if(!defaults.some(x=>label.textContent.trim()===x+(compact?'':' (name and signature)')))continue;
-  const name=receive?(type==='invoice'||credit?'Acknowledged by':'Received by'):(type==='invoice'?'Issued by':credit?'Authorized by':type==='receipt'?'Paid by':'Released by');
+  const name=receive?(type==='invoice'||credit?'Acknowledged by':'Received by'):(type==='invoice'?'Issued by':credit?'Authorized by':compact||type==='receipt'?'Paid by':'Released by');
   const text=name+(compact?'':' (name and signature)');if(label.textContent!==text)label.textContent=text;
  }
  const hasAmount=[...root.querySelectorAll('table[data-voucher-table14298] tbody tr')].some(r=>r.cells[2]?.textContent.trim());
@@ -114,7 +126,7 @@ function html({number,date,currency='',paymentMethod='',party='',contact='',refe
  <div style="display:flex;justify-content:space-between;align-items:center;gap:3mm;margin:3mm 0;color:#222"><div><strong>Payment type:</strong> ${choices('paymentMethod',paymentMethod,blank)}</div><div><strong>Currency:</strong> ${choices('currency',currency,blank)}</div></div>
  <table data-payment-modern549="1" ${blank?'data-handwritten-table14303="1"':'data-voucher-table14298="payment-'+type+'"'} style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2mm 0 3mm;color:#222"><colgroup><col style="width:66%"><col style="width:12%"><col style="width:22%"></colgroup><thead><tr><th style="${head}text-align:left">Description</th><th style="${head}text-align:center">Qty</th><th style="${head}text-align:right" data-receipt-field245="amount-heading">Amount${!blank&&currency?' ('+esc(currency)+')':''}</th></tr></thead><tbody>${filled.map(r=>`<tr style="height:7mm"><td style="${cell}text-align:left">${esc(blank?'':r.description)||'<br>'}</td><td style="${cell}text-align:center">${esc(blank?'':r.reference)||'<br>'}</td><td style="${cell}text-align:right">${blank||!String(r.amount??'').trim()?'<br>':fmt(Number(String(r.amount).replace(/,/g,'')),currency)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2" style="border:0;border-top:1px solid #222;border-bottom:1px solid #222;background-color:transparent;color:#222;padding:2mm 1.5mm"><strong>${type==='invoice'?'Total due':paymentMethod==='Credit'?'Total charged':'Total'}</strong></td><td style="border:0;border-top:1px solid #222;border-bottom:1px solid #222;background-color:transparent;color:#222;padding:2mm 1.5mm;text-align:right;font-weight:700">${blank?'<br>':`<span data-receipt-field245="total-currency">${currency?esc(currency)+' ':''}</span><span data-voucher-total14298="1" contenteditable="false">${fmt(amount,currency)}</span>`}</td></tr></tfoot></table>
  <p style="display:flex;align-items:end;gap:3mm;margin:3mm 0;color:#222"><strong style="white-space:nowrap">Amount in words:</strong><span data-receipt-field245="words" contenteditable="false" style="flex:1;min-height:5mm">${blank||!filled.some(r=>String(r.amount??'').trim())?'&nbsp;':esc(amountWords(amount,currency))}</span></p>
- <div data-payment-modern549="1" data-receipt-field245="signatures" style="display:flex;gap:12mm;justify-content:space-between;break-inside:avoid;margin-top:13mm">${sig('preparer','prepare-role','Prepared by')}${sig('releaser','release-role','Verified by')}${sig('receiver','receive-role',type==='invoice'||paymentMethod==='Credit'?'Acknowledged by':'Received by',receiver)}</div>`;
+ <div data-payment-modern549="1" data-receipt-field245="signatures" style="display:flex;gap:12mm;justify-content:space-between;break-inside:avoid;margin-top:13mm">${sig('releaser','release-role',type==='invoice'?'Issued by':paymentMethod==='Credit'?'Authorized by':'Paid by')}${sig('receiver','receive-role',type==='invoice'||paymentMethod==='Credit'?'Acknowledged by':'Received by',receiver)}</div>`;
 }
 
 const loads=new Map();function script(path,test){if(test())return Promise.resolve();if(!loads.has(path))loads.set(path,new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=path;s.onload=resolve;s.onerror=()=>{loads.delete(path);reject(Error('PDF tools did not load. Reconnect and retry.'))};document.head.append(s)}));return loads.get(path);}

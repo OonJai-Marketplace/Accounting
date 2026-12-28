@@ -1,7 +1,6 @@
 {
-  "version": "143.549",
+  "version": "143.550",
   "changes": [
-    "Modern A4 voucher, receipt and invoice design with the company tree logo, compact black-and-white table, credit option, three signature lines, and simple bottom footer. Date and line amounts remain editable; totals recalculate automatically.",
-    "Payment reference numbering and historical journals are unchanged."
+    "Modern payment documents now use two signature lines only: Paid by / Received by for receipts and vouchers, Authorized by / Acknowledged by for credit, and Issued by / Acknowledged by for invoices. Existing customized or completed signatures are preserved."
   ]
 }
