@@ -6,6 +6,7 @@ for(const type of ['voucher','receipt','invoice']){
  root.innerHTML=R.html({type,number:'OJM27-VA0101',date:'2027-01-01',displayDate:'01/01/2027',currency:'LAK',paymentMethod:'Credit',party:'Ryan',reference:'Personal account',rows:[{description:'Office supplies',reference:'1',amount:'150000'},{description:'Transport',reference:'1',amount:'50000'}]});
  R.upgradeLayout(root);R.syncFields(root,{documentType:type,currency:'LAK',paymentMethod:'Credit'},200000);
  assert.equal(root.querySelector('img').alt,'Oon Jai Company Limited bilingual header');assert(root.querySelector('img').src.startsWith('data:image/webp;base64,'));
+ assert.equal(root.querySelector('img').style.width,'62%');assert.equal(root.querySelector('img').parentElement.style.display,'flex');
  assert.equal(Buffer.from(root.querySelector('img').src.split(',')[1],'base64').length,65334);
  const partyDate=root.querySelector('[data-voucher-date14299]').parentElement.parentElement;assert.equal(partyDate.firstElementChild.querySelector('strong').textContent,type==='invoice'?'Bill to':type==='receipt'?'Received from':'Pay to');assert.equal(partyDate.children.length,2);assert.equal(partyDate.style.display,'flex');
  const date=root.querySelector('[data-voucher-date14299]');assert.notEqual(date.getAttribute('contenteditable'),'false');
@@ -54,6 +55,9 @@ w.installPaymentDatePickers551(root);
 let picker=root.querySelector('.payment-date-picker551 input[type=date]');assert(picker);assert.equal(picker.value,'2027-02-05');assert.equal(picker.getAttribute('aria-label'),'Choose document date');
 picker.value='2027-03-01';picker.dispatchEvent(new w.Event('change',{bubbles:true}));assert.equal(w.model.voucher14299.date,'2027-03-01');assert.equal(root.querySelector('[data-voucher-date14299]').textContent,'2027-03-01');assert.equal(changes,1);
 w.installPaymentDatePickers551(root);assert.equal(root.querySelectorAll('.payment-date-picker551').length,1);
+picker=root.querySelector('.payment-date-picker551 input');picker.value='';picker.dispatchEvent(new w.Event('change'));
+const prompt=picker.parentElement.querySelector('span');assert.equal(prompt.textContent,'Select date');assert.equal(prompt.hidden,false);
+picker.value='2027-03-02';picker.dispatchEvent(new w.Event('change'));assert.equal(prompt.hidden,true);
 assert(source.includes("pages.querySelectorAll('.image-handle109,.payment-date-picker551')"));assert(source.includes("out.querySelectorAll('.payment-date-picker551')"));
 assert(source.includes("modern?window.Receipt245.paymentFooter549"));
 const settings=fs.readFileSync('src/reports/vouchers/vouchers14299.js','utf8');

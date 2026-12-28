@@ -613,8 +613,10 @@ function installPaymentDatePickers551(root){
  root.querySelectorAll('.payment-date-picker551').forEach(n=>n.remove());
  for(const date of root.querySelectorAll('[data-voucher-date14299]')){
   const doc=date.ownerDocument,box=doc.createElement('span'),picker=doc.createElement('input');
-  box.className='payment-date-picker551';box.contentEditable='false';box.style.cssText='display:inline-flex;flex:0 0 6mm;width:6mm;height:6mm;position:relative;align-items:center;justify-content:center;color:#376d47;border:1px solid #b7c9bb;border-radius:3px;vertical-align:middle';
-  box.innerHTML='<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+  date.parentElement.style.position='relative';
+  box.className='payment-date-picker551';box.contentEditable='false';
+  box.style.cssText='position:absolute;right:0;top:0;bottom:0;width:29mm;display:flex;align-items:center;justify-content:flex-end;color:#376d47';
+  const prompt=doc.createElement('span');prompt.textContent='Select date';prompt.hidden=!!date.textContent.trim();box.append(prompt);
   picker.type='date';picker.title='Choose document date';picker.setAttribute('aria-label','Choose document date');picker.value=model.voucher14299.date||'';picker.style.cssText='position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer';
   box.append(picker);date.after(box);
   const current=()=>date.isConnected&&model?.voucher14299&&docCan1434('edit');
@@ -625,7 +627,7 @@ function installPaymentDatePickers551(root){
   picker.addEventListener('click',()=>{if(current())try{picker.showPicker?.()}catch{}});
   picker.addEventListener('keydown',e=>{if(['Enter',' ','ArrowDown'].includes(e.key)&&picker.showPicker){try{picker.showPicker();e.preventDefault()}catch{}}});
   picker.addEventListener('input',e=>e.stopPropagation());
-  picker.addEventListener('change',e=>{e.stopPropagation();if(!current())return;model.voucher14299.date=picker.value;date.textContent=picker.value?formatAppDate(picker.value):'\u00a0';changed();});
+  picker.addEventListener('change',e=>{e.stopPropagation();if(!current())return;model.voucher14299.date=picker.value;date.textContent=picker.value?formatAppDate(picker.value):'\u00a0';prompt.hidden=!!picker.value;changed();});
  }
 }
 function readPaymentDate549(){
