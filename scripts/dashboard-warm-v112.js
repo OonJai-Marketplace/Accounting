@@ -499,7 +499,7 @@ function secondary(){
  case 'People':return directory('Staff & payroll accounts',branches(['1200','2200','5300']))+(allowed('user-entry-review')?approval():'')+workLinks('People & payroll',[['sub-users-workspace','Sub-users'],['payroll-overview','Payroll overview'],['payroll-employees','Employees']]);
  case 'Operation':return directory('Operating accounts',branches(['1000','1100','1300','1400','1500','2000','2300','4000','5000','5100','5400']))+(allowed('transactions-recurring')?obligations():'');
  case 'Compliance':return directory('Tax, statutory & control accounts',[...branches(['2100','5200']),'system'])+workLinks('Closing & compliance',[['period-review','Period closing'],['tax-overview','Tax & SSO'],['transactions-voided','Audit log']]);
- case 'Documents':return recentDocuments()+workLinks('Documents & reports',[['document-editor105','Document editor'],['transactions-vouchers14299','Bookkeeping documents'],['report-pl','Profit & loss'],['report-bs','Balance sheet']])+(allowed('transactions-all')?journal():'');
+ case 'Documents':return recentDocuments()+workLinks('Documents & reports',[['document-editor105','Document editor'],['report-pl','Profit & loss'],['report-bs','Balance sheet']])+(allowed('transactions-all')?journal():'');
  }
  return '';
 }

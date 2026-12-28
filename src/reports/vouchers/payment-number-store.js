@@ -165,7 +165,7 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
     const result=await local((s,bytes,files)=>{
       const item=s.pending[id];
       if(!item)return {confirmed:s.confirmed[id]?.[index]};
-      if(!item.held)throw Error('This number is pending confirmation. Use Sync in Documents when connected before printing.');
+      if(!item.held)throw Error('This number is pending confirmation. Use Sync in Editor → Documents → Reference numbers when connected before printing.');
       if(index<0||index>=item.numbers.length)throw Error('Document page not found.');
       if(args.p_pdf){
         if(item.pdfs[index]&&bytes!==args.p_pdf)throw Error('A different device PDF is already retained.');
@@ -186,7 +186,7 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
     return syncOne(id);
   }
   const summary=()=>local(s=>({stock:s.stock.reduce((map,x)=>(map[x.scope]=(map[x.scope]||0)+1,map),{}),
-    pending:Object.entries(s.pending).map(([id,i])=>({id,type:i.request.p_data.documentType||'voucher',date:i.request.p_date,kind:i.request.p_kind,numbers:i.numbers,conflict:i.conflict,blocked:!!i.blocked,held:i.held}))}));
+    pending:Object.entries(s.pending).map(([id,i])=>({id,type:i.request.p_data.documentType||'voucher',date:i.request.p_date,kind:i.request.p_kind,numbers:i.numbers,conflict:i.conflict,blocked:!!i.blocked,held:i.held,legacyContents:!!i.request.p_data.html}))}));
   return {preview,syncOne,acceptNext,summary,pendingPdf,
     prepareStock:(type,date)=>withSeries(type,date,()=>prepareStock(type,date)),
     issue:request=>withSeries(request.p_data.documentType||'voucher',request.p_date,()=>issue(request)),

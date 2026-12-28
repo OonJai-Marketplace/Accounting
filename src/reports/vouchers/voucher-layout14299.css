@@ -1,6 +1,6 @@
 /* Focused voucher register and Journal field sizing. */
-#transactions-vouchers14299 .voucher-actions14299,
-#transactions-vouchers14299 .actions-column99{
+#documentReferences547 .voucher-actions14299,
+#documentReferences547 .actions-column99{
   width:84px!important;
   min-width:84px!important;
   max-width:84px!important;
@@ -9,7 +9,7 @@
   text-align:center!important;
   padding-inline:8px!important;
 }
-#transactions-vouchers14299 .row-menu99>summary{
+#documentReferences547 .row-menu99>summary{
   margin-inline:auto;
 }
 /* Compact journal FX rates share the description row. */
@@ -24,16 +24,23 @@
 @media print{.table-pages14383,.transaction-pages14340{display:none!important}tr[data-page-hidden14383]{display:table-row!important}}
 @media screen{tr[data-page-hidden14383]{display:none!important}}
 
-#transactions-vouchers14299 .document-create-actions{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
-#transactions-vouchers14299 .document-create-actions button{white-space:nowrap;padding-inline:10px}
-#transactions-vouchers14299 .document-filterbar{display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap;margin:12px;padding:10px 12px;background:#eff4ef;border-block:1px solid #d4e2d8}
-#transactions-vouchers14299 .document-filterbar label{display:grid;gap:3px;font-size:13px;color:#294b39}
-#transactions-vouchers14299 .document-filterbar select{width:auto;min-height:32px;max-width:100%;padding-inline:8px}
-#transactions-vouchers14299 .document-filterbar button{margin-inline-start:auto}
+#documentReferences547 .document-create-actions{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+#documentReferences547 .document-create-actions button{white-space:nowrap;padding-inline:10px}
+#documentReferences547 .document-filterbar{display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap;margin:12px;padding:10px 12px;background:#eff4ef;border-block:1px solid #d4e2d8}
+#documentReferences547 .document-filterbar label{display:grid;gap:3px;font-size:13px;color:#294b39}
+#documentReferences547 .document-filterbar select{width:auto;min-height:32px;max-width:100%;padding-inline:8px}
+#documentReferences547 .document-filterbar button{margin-inline-start:auto}
 #voucherStatus14299:empty{display:none}
-#transactions-vouchers14299 .document-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 12px;color:#395442}
-@media(max-width:540px){#transactions-vouchers14299 .document-create-actions button{padding-inline:7px}#transactions-vouchers14299 .document-filterbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#transactions-vouchers14299 .document-filterbar button{margin:0;justify-self:start}}
+#documentReferences547 .document-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 12px;color:#395442}
+@media(max-width:540px){#documentReferences547 .document-create-actions button{padding-inline:7px}#documentReferences547 .document-filterbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#documentReferences547 .document-filterbar button{margin:0;justify-self:start}}
 
 /* Independent transaction-level rate selector. */
 #journalRateKind536{flex:0 0 auto;min-width:44px;padding:0 9px;font-weight:700}
 #journalRateKind536[hidden]{display:none!important}
+
+/* Editor reference-number history, not a Bookkeeping tab. */
+#documentReferences547:not([hidden]){position:fixed;inset:0;z-index:100020;display:grid;place-items:center;padding:12px;background:#15352d80}
+#documentReferences547[hidden]{display:none!important}
+#documentReferences547>.je-card{max-width:1000px;width:100%;max-height:90dvh;overflow:auto;background:#fff;border-radius:8px}
+#documentReferences547 .je-card-header{display:flex;justify-content:space-between;align-items:center;padding:12px}
+#documentReferences547 .table-container{margin:0 12px}

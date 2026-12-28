@@ -268,6 +268,7 @@ function compactMenus1426(host){
   for(const [label,type] of [['Invoice','invoice'],['Receipt','receipt'],['Voucher','voucher']]){
    item('documents',label,'create-'+type,'',()=>window.vouchers14299?.createDocument(type).catch(error=>status(error.message)));
   }
+  line(panels.get('documents'));item('documents','Reference numbers…','reference-numbers547','',()=>window.vouchers14299?.open());
  }
  const format=panels.get('format');for(const [label,type] of [['Bulleted list','insertUnorderedList'],['Numbered list','insertOrderedList'],['Increase indent','indent'],['Decrease indent','outdent']])item('format',label,type);line(format);
  const alignment=document.createElement('div');alignment.className='doc-menu-alignment1426';alignment.setAttribute('aria-label','Text alignment');for(const key of ['justifyLeft','justifyCenter','justifyRight','justifyFull'])alignment.append(home.querySelector('[data-doc-action='+key+']'));format.append(alignment);
@@ -492,11 +493,11 @@ async function refreshPaymentIdentity401(){
 }
 async function saveVoucher14299(){
  if(saving)return false;const original=model,viewer=activeUser();await refreshPaymentIdentity401();if(saving||model!==original||viewer!==activeUser())return false;collect();if(!recalculateVoucher14298(editor())){status('Enter numeric voucher amounts before saving.');return false}if(!model?.voucher14299)return false;
- const current=documentGuard14370(),savedModel=model,actor=activeUser(),savedHTML=model.html,savedDate=model.voucher14299.date;saving=true;const b=document.querySelector('[data-doc-action=voucher-save14299]');b?.setAttribute('disabled','');status('Saving voucher…');
+ const current=documentGuard14370(),savedModel=model,actor=activeUser(),savedHTML=model.html,savedDate=model.voucher14299.date;saving=true;const b=document.querySelector('[data-doc-action=voucher-save14299]');b?.setAttribute('disabled','');status('Recording reference number…');
  try{const result=await window.vouchers14299.saveEditor(model);if(!result){status('Voucher correction canceled.');return false}if(!current()||actor!==activeUser()||savedModel!==model)return false;collect();const newerEdits=model.html!==savedHTML||model.voucher14299.date!==savedDate;const confirmedNumber=['shared245','separate401'].includes(result.data?.id_format?.scheme)||model.voucher14299.documentType==='receipt'?result.number:(result.journal_number||result.number);model.voucher14299.number=confirmedNumber;
  const numbers=result.batchNumbers||[confirmedNumber];const apply=root=>root.querySelectorAll('[data-voucher-number14299]').forEach((n,i)=>{if(numbers[i])n.textContent=numbers[i]});const node=document.createElement('div');node.innerHTML=model.html;apply(node);model.html=node.innerHTML;if(editor())apply(editor());
  model.title=numbers.length>1?(model.voucher14299.documentType==='receipt'?'Receipts ':model.voucher14299.documentType==='invoice'?'Invoices ':'Vouchers ')+numbers[0]+' – '+numbers.at(-1):(model.voucher14299.documentType==='receipt'?'Receipt ':model.voucher14299.documentType==='invoice'?'Invoice ':'Voucher ')+confirmedNumber;document.querySelector('#'+ID+' [name=docTitle]').value=model.title;dirty=newerEdits;await localWrite();status(confirmedNumber+(model.voucher14299.local401?(model.voucher14299.held401?' saved on this device. Ready to print offline.':' saved on this device. Sync to confirm before printing.'):newerEdits?' saved. Newer edits remain; save again before printing.':' recorded. Ready to print or download.'));return !newerEdits;
- }catch(error){status('Voucher save failed: '+error.message);return false}finally{saving=false;b?.removeAttribute('disabled')}
+ }catch(error){status('Document reference failed: '+error.message);return false}finally{saving=false;b?.removeAttribute('disabled')}
 }
 let voucherOutputPending14303=false;
 async function recordBeforeOutput14303(){

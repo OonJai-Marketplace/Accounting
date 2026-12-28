@@ -6802,6 +6802,6 @@ body .money-field14231[hidden]{display:none!important}
 
 .voucher-sheet-ref14299{display:block;font-size:11px;color:#52665d;margin-top:4px}.voucher-detail14299{box-sizing:border-box}.voucher-detail14299 footer{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}.voucher-config14299 .settings-compact-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.voucher-config14299 input,.voucher-config14299 select{width:100%;min-width:0;box-sizing:border-box}@media(max-width:850px){.voucher-config14299 .settings-compact-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
-#transactions-vouchers14299 .table-container{overflow-x:auto;max-width:100%}#transactions-vouchers14299 .je-table{min-width:650px;font-size:13px}#voucherRows14299 td:last-child{display:table-cell}
+#documentReferences547 .table-container{overflow-x:auto;max-width:100%}#documentReferences547 .je-table{min-width:650px;font-size:13px}#voucherRows14299 td:last-child{display:table-cell}
 
-#transactions-vouchers14299 .voucher-controls14299{margin:16px 12px}#voucherStatus14299{margin:12px;font-size:13px;line-height:1.5}
+#documentReferences547 .voucher-controls14299{margin:16px 12px}#voucherStatus14299{margin:12px;font-size:13px;line-height:1.5}

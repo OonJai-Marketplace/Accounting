@@ -864,3 +864,11 @@ text into the memo; retain stored slip references during existing journal edits,
 all issued documents and historical associations, and pending durable deliveries
 including their original voucher IDs and slip payloads. No database changes.
 Keep Bookkeeping Documents until phase 4.
+
+2026-12-28 document transition phase 4: remove the Bookkeeping Documents panel,
+link action and link reminders. Editor issues independent reference numbers;
+only numbers and minimal metadata are stored in Supabase. User confirmed
+permanent removal of old document contents, retaining original historical
+journal reference text, numbering history, and immutable legacy queued jobs.
+Do not delete or renumber journals, or reset payment_numbers401. Preserve
+reference metadata and allow existing legacy offline jobs to finish safely.

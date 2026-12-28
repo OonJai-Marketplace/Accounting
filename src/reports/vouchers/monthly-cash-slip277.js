@@ -14,7 +14,7 @@ function reference(text){
  const period=full?.[1]||currentMonth().slice(2).replace('-','');
  return 'S'+period+'-'+String(row).padStart(2,'0');
 }
-const permitted=()=>typeof liveProfile!=='undefined'&&liveProfile?.role==='admin'&&liveProfile.status==='active'&&(!window.access113||access113.can('transactions-vouchers14299','view')&&access113.can('document-editor105','edit'));
+const permitted=()=>typeof liveProfile!=='undefined'&&liveProfile?.role==='admin'&&liveProfile.status==='active'&&(!window.access113||access113.can('document-editor105','edit'));
 function validate(value){
  const legend=(value.legend||[]).map(r=>({initials:String(r.initials||'').trim().toUpperCase(),name:String(r.name||'').trim()})).filter(r=>r.initials||r.name);
  if(legend.length>12)throw Error('Use up to 12 names so the legend fits on the page.');
@@ -52,7 +52,7 @@ async function create(){
  options={...value,month,start};overlay.resolve108(true);
  }catch(e){if(form.isConnected)form.querySelector('[role=alert]').textContent=e.message;}finally{button.disabled=false;}};
  if(!await pending||!options||!current())return;
- await openDocumentEditor105({title:'Monthly Cash Slip · '+monthLabel(options.month),category:'Transactions',cashSlip277:true,source:'transactions-vouchers14299',html:html(options),settings:sheetSettings});
+ await openDocumentEditor105({title:'Monthly Cash Slip · '+monthLabel(options.month),category:'Transactions',cashSlip277:true,source:'document-editor105',html:html(options),settings:sheetSettings});
  }finally{opening=false;}
 }
 async function pickMonth(node,changed,isCurrent){

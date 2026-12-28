@@ -1,8 +1,8 @@
 {
-  "version": "143.546",
+  "version": "143.547",
   "changes": [
-    "Phase 3: removed the Supporting document ID textbox, options and new posting-time document linking. Enter new references directly in General Description.",
-    "ER/VR remains available independently in the journal header for foreign-currency double-entry transactions.",
-    "Existing document records, journal links, historical slip references and pending offline deliveries remain intact. Old draft reference text is retained in the memo. Bookkeeping Documents stays available until phase 4."
+    "Removed Bookkeeping Documents and new journal-document links. Existing journal descriptions, references and historical queued deliveries are preserved.",
+    "Editor issues independent A4 voucher, receipt and invoice numbers; the optional reference-number register lists numbers only. PDFs and document details are not saved in Supabase.",
+    "Historical document contents and revision contents removed; number reservations and annual/monthly numbering retained. January 2027 begins OJM27-VA0101 and OJM27-RA0101."
   ]
 }

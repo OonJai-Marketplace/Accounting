@@ -46,7 +46,7 @@ const books=[{label:'Bookkeeping',icon:'▤',items:[
  item('Submitted','user-entry-review','final','submitted'),
  item('Reconcile','user-entry-review','final','reconciliation','report-reconciliation'),
  item('Data Check','transactions-closing14325'),item('Closing','period-review'),
- item('Budget','transactions-budget14313'),item('Documents','transactions-vouchers14299'),
+ item('Budget','transactions-budget14313'),
  item('Recurring','transactions-recurring','upcoming','recurring'),
  item('Amortization','transactions-recurring','upcoming','amortization'),
  item('To-do List','transactions-recurring','upcoming','todos'),item('Audits','transactions-voided')

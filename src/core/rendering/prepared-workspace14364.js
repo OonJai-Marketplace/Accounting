@@ -29,7 +29,6 @@ function schedule(){if(window.idleSync14341&&!idleSync14341.allowed())return;if(
 function renderer(id){
  if(id==='dashboard')return ()=>window.dashboardWarm112?.render();
  if(id==='entry-submissions')return ()=>window.renderEntrySubmissions?.();
- if(id==='transactions-vouchers14299')return ()=>window.vouchers14299?.open();
  if(id==='journal')return ()=>{renderJournalHistoryTable();renderReopened67()};
  if(id==='transactions-all')return ()=>{window.budgetWorkflow14316?.prepareHistory?.();renderAllTransactionsTable()};
  if(id==='transactions-voided')return ()=>renderVoidedTransactionsTable();
