@@ -86,7 +86,7 @@ console.log('PASS native currencies, personal receipts, original rates, combined
  console.log('PASS preparation evidence is account-scoped');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
-const controls={jeTransDate:{value:''},jeGeneralMemo:{value:'',dispatchEvent(){}},journalDocumentRef:{value:''}};
+const controls={jeTransDate:{value:''},jeGeneralMemo:{value:'',dispatchEvent(){}}};
 const body={rows:[],replaceChildren(){this.rows=[]},get lastElementChild(){return this.rows.at(-1)}};controls.jeLinesBody=body;
 context.document={getElementById:id=>controls[id],querySelectorAll:()=>[]};
 context.access113={can:()=>true};context.JournalModule={};context.pendingWorkspacePostJournalId=null;context.pendingWorkspacePostOwnerId=null;context.PeriodReview={};

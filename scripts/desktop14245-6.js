@@ -76,7 +76,7 @@ window.carryForward142={load,render,reportHTML,printRecord};
 (function(){'use strict';
  const byId=id=>document.getElementById(id);
  let touched=false,batchDepth261=0,batchDirty261=false,generalPresent261=false;
- function started(){return touched||!!JournalModule.editingEntryId||!!byId('jeGeneralMemo')?.value.trim()||!!byId('journalDocumentRef')?.value||[...document.querySelectorAll('#jeLinesBody .je-line-acc,#jeLinesBody .je-line-dr,#jeLinesBody .je-line-cr,#jeLinesBody .je-line-memo')].some(n=>n.value.trim())}
+ function started(){return touched||!!JournalModule.editingEntryId||!!byId('jeGeneralMemo')?.value.trim()||[...document.querySelectorAll('#jeLinesBody .je-line-acc,#jeLinesBody .je-line-dr,#jeLinesBody .je-line-cr,#jeLinesBody .je-line-memo')].some(n=>n.value.trim())}
  const number=(value,input)=>{const clean=String(value??'').trim();if(!clean)return 0;const n=input?.dataset.numeric88||input?.type==='number'?Number(clean):parseAppNumber(clean);return Number.isFinite(n)?n:NaN};
  const money=value=>typeof formatAppNumber==='function'?formatAppNumber(value):Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
  function diagnose(){
@@ -886,10 +886,17 @@ const isAccountForm=id=>id==='formAccount'||id==='formSubAccount';
 const accountKey=id=>prefix+id+':account-forms272';
 const safeParse=text=>JSON.parse(text,(k,v)=>['__proto__','constructor','prototype'].includes(k)?undefined:v);
 const validFields=entry=>entry&&typeof entry==='object'&&entry.fields&&typeof entry.fields==='object'&&!Array.isArray(entry.fields);
+// Retain previously typed supporting IDs as plain memo text when recovering an old draft.
+function migrateJournalDocumentFields(entry){
+ if(entry.panel!=='journal')return;
+ const fields=entry.fields,ref=typeof fields['#journalDocumentRef']==='string'?fields['#journalDocumentRef'].trim():'';
+ if(ref){const memo=String(fields['#jeGeneralMemo']||'');if(!memo.includes(ref))fields['#jeGeneralMemo']=[memo,ref].filter(Boolean).join(' · ');}
+ delete fields['#journalDocumentRef'];delete fields['#jeVoucher14299'];
+}
 function read(id){
  let data={forms:{}};
  try{const saved=safeParse(localStorage.getItem(prefix+id));if(saved&&typeof saved==='object'&&!Array.isArray(saved)&&saved.forms&&typeof saved.forms==='object'&&!Array.isArray(saved.forms))data=saved}catch{}
- for(const [key,entry] of Object.entries(data.forms))if(!validFields(entry))delete data.forms[key];
+ for(const [key,entry] of Object.entries(data.forms))if(!validFields(entry))delete data.forms[key];else migrateJournalDocumentFields(entry);
  try{const accounts=safeParse(localStorage.getItem(accountKey(id)));if(accounts?.version===1&&accounts.forms&&typeof accounts.forms==='object'&&!Array.isArray(accounts.forms)&&Object.values(accounts.forms).every(entry=>validFields(entry)&&isAccountForm(entry.id))){
   // An empty copy is intentional: a reset must not revive an older full draft.
   for(const [key,entry] of Object.entries(data.forms))if(isAccountForm(entry.id))delete data.forms[key];
@@ -1023,7 +1030,7 @@ function close(restore=false){if(!active)return;const {input,source,box,initial}
 function position(){if(!active)return;const {input,source,box}=active,field=(window.desktopScale14320?.rect(input)||input.getBoundingClientRect()),r=field.width?field:(input.closest('label')?window.desktopScale14320?.rect(input.closest('label'))||input.closest('label').getBoundingClientRect():null);if(!input.isConnected||!r?.width){close();return}
  const vv=tabletPicker()?window.visualViewport:null,left=vv?.offsetLeft||0,top=(vv?.offsetTop||0)+8,right=left+(vv?.width||window.desktopScale14320?.width||innerWidth),bottom=(vv?.offsetTop||0)+(vv?.height||window.desktopScale14320?.height||innerHeight)-8;
  const below=Math.max(0,bottom-r.bottom-4),above=Math.max(0,r.top-top-4),down=below>=200||below>=above,room=down?below:above;
- box.style.width=Math.min(right-left-16,Math.max(r.width,source.closest('.voucher-pick14299')?0:280))+'px';box.style.maxHeight=Math.max(0,Math.min(290,room,bottom-top))+'px';box.style.left=Math.max(left+8,Math.min(r.left,right-box.offsetWidth-8))+'px';
+ box.style.width=Math.min(right-left-16,Math.max(r.width,280))+'px';box.style.maxHeight=Math.max(0,Math.min(290,room,bottom-top))+'px';box.style.left=Math.max(left+8,Math.min(r.left,right-box.offsetWidth-8))+'px';
  const y=down?r.bottom+4:r.top-box.offsetHeight-4;box.style.top=Math.max(top,Math.min(y,bottom-box.offsetHeight))+'px';}
 
 function pickerState(input,source){return {value:source.value,text:input.value,draft:input.dataset.pickerDraft1444==='true'}}
@@ -1931,9 +1938,9 @@ function restore(d){restoring=true;try{
  entry1430.restore(d?.mode||(scope?preferredMode(scope):'single'),d?.single||[],d?.retained14232);window.JournalFX14383?.restore(d?.fxRates||{});calculateJournalBalance();
  window.dropdown1434?.enhance(card);if(!d)window.JournalUndo143103?.reset();
 }finally{restoring=false;if(busy)card.querySelectorAll('input,select,textarea,button').forEach(n=>{if(!n.disabled){n.dataset.pendingSaveDisabled1437='1';n.disabled=true}})}}
-function detach(){if(!scope)return;remember();const sameActor=scopeActor===liveProfile?.id&&scopeClient===ojmDb;scope='';scopeActor='';scopeClient=null;card.removeAttribute('data-personal-owner1437');anchor.after(card);card.querySelectorAll('[data-personal-disabled1437]').forEach(n=>{n.disabled=false;delete n.dataset.personalDisabled1437});restore(sameActor?mainSnapshot:null);mainSnapshot=null;window.vouchers14299?.picker?.();label();}
+function detach(){if(!scope)return;remember();const sameActor=scopeActor===liveProfile?.id&&scopeClient===ojmDb;scope='';scopeActor='';scopeClient=null;card.removeAttribute('data-personal-owner1437');anchor.after(card);card.querySelectorAll('[data-personal-disabled1437]').forEach(n=>{n.disabled=false;delete n.dataset.personalDisabled1437});restore(sameActor?mainSnapshot:null);mainSnapshot=null;window.JournalFX14383?.refreshKind?.();label();}
 function mount(id){const host=$('personalEditor1437');if(!host)return;if(scope===id&&scopeActor===liveProfile?.id&&scopeClient===ojmDb){if(card.parentElement!==host)host.append(card);return}
- detach();mainSnapshot=capture();scope=id;scopeActor=liveProfile?.id||'';scopeClient=ojmDb;card.dataset.personalOwner1437=id;host.append(card);window.vouchers14299?.picker?.();document.getElementById('journalIdAction335')?.remove();restore(readDraft(id));card.hidden=false;card.querySelectorAll('input,select,textarea').forEach(n=>{if(!access113.can('sub-users-workspace','edit')&&!n.disabled){n.dataset.personalDisabled1437='1';n.disabled=true}});label();}
+ detach();mainSnapshot=capture();scope=id;scopeActor=liveProfile?.id||'';scopeClient=ojmDb;card.dataset.personalOwner1437=id;host.append(card);window.JournalFX14383?.refreshKind?.();document.getElementById('journalIdAction335')?.remove();restore(readDraft(id));card.hidden=false;card.querySelectorAll('input,select,textarea').forEach(n=>{if(!access113.can('sub-users-workspace','edit')&&!n.disabled){n.dataset.personalDisabled1437='1';n.disabled=true}});label();}
 function label(){if(!card)return;const button=$('btnPostJournal'),sub=card.querySelector('.je-subtitle');
  refreshJournalPostAccess();
  if(scope){button.textContent=card._editIds1437?.length?'Save Changes':'Post Entry';sub.textContent='Save to this personal journal, then submit for review.';$('jeNextIdDisplay').textContent=localWorkspaceEntryPreview(user(scope));}
@@ -2422,7 +2429,7 @@ function capture(){for(const n of document.querySelectorAll('input[data-fx-rate1
 function rate(c){if(c==='LAK')return 1;const n=parse(capture()[c]);return positive(n)?n:null}
 function lineRate(row,c){return c==='LAK'?1:positive(row?.dataset.fxRate14383)?Number(row.dataset.fxRate14383):positive(row?.dataset.inheritedFx294)?Number(row.dataset.inheritedFx294):rate(c)}
 function restore(value={}){rates={...value};const host=$('journalRates14383');if(host)host.replaceChildren();draw()}
-function draw(){queued=false;refreshKind();const grid=document.querySelector('#journalEntry98 .je-meta-grid');if(!grid)return;let host=$('journalRates14383');if(!host){host=document.createElement('div');host.id='journalRates14383';host.className='journal-rates14383';const voucher=grid.querySelector('.voucher-pick14299');if(voucher)voucher.before(host);else grid.append(host)}const inline=!!window.AccountRates143186&&!$('journalEntry98').classList.contains('single-entry1430');
+function draw(){queued=false;refreshKind();const grid=document.querySelector('#journalEntry98 .je-meta-grid');if(!grid)return;let host=$('journalRates14383');if(!host){host=document.createElement('div');host.id='journalRates14383';host.className='journal-rates14383';grid.append(host)}const inline=!!window.AccountRates143186&&!$('journalEntry98').classList.contains('single-entry1430');
  const cs=inline?[]:currencies();
  if(host.hidden!==!cs.length)host.hidden=!cs.length;grid.classList.toggle('has-fx14383',!!cs.length);for(const n of [...host.children])if(!cs.includes(n.dataset.currency))n.remove();for(const c of cs){if(host.querySelector(`[data-currency="${c}"]`))continue;const label=document.createElement('label');label.dataset.currency=c;label.textContent=`LAK / 1 ${c}`;const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.className='je-input';input.dataset.fxRate14383=c;input.setAttribute('aria-label',`LAK per 1 ${c}`);input.placeholder='Rate';bindAppRateInput(input,rates[c]??'');input.autocomplete='off';input.addEventListener('input',()=>{rates[c]=readAppRateInput(input);input.setCustomValidity('');document.querySelectorAll('#jeLinesBody tr').forEach(tr=>{if(!tr.dataset.explicitFx291&&!JournalModule.editingEntryId&&getSelectedAccountInfo(tr.querySelector('.je-line-acc')?.value)?.currency===c)delete tr.dataset.fxRate14383})});input.addEventListener('blur',()=>{const n=readAppRateInput(input);if(positive(n)){rates[c]=n}else input.setCustomValidity('Enter a positive exchange rate.')});label.append(input);host.append(label)}}
 function schedule(){if(!queued){queued=true;requestAnimationFrame(draw)}}
@@ -3830,7 +3837,7 @@ const $=id=>document.getElementById(id);let busy=false;
 const admin=()=>typeof liveProfile!=='undefined'&&liveProfile?.role==='admin'&&!window.workspaceRequest138?.target;
 const key=()=> 'ojm_journal_opening143112:'+String(window.OJM_SUPABASE_URL||location.origin)+':'+liveProfile?.id;
 function pending(){const raw=localStorage.getItem(key());if(!raw)return null;try{return JSON.parse(raw)}catch{throw Error('The saved opening request cannot be read. Keep device data and review it before posting.')}}
-function eligible(){if(!admin())throw Error('Administrator access required in your own workspace.');if(JournalModule.editingEntryId||pendingWorkspacePostJournalId||pendingWorkspacePostOwnerId||PeriodReview.pendingAdjustment||window.personalJournal1437?.active||window.workflow136?.state.adjustmentReview||$('btnPostJournal')?.dataset.payroll1429)throw Error('Start a new journal entry before recording opening balances.');if($('journalDocumentRef')?.value)throw Error('Finish the supporting document reference before recording opening balances.');}
+function eligible(){if(!admin())throw Error('Administrator access required in your own workspace.');if(JournalModule.editingEntryId||pendingWorkspacePostJournalId||pendingWorkspacePostOwnerId||PeriodReview.pendingAdjustment||window.personalJournal1437?.active||window.workflow136?.state.adjustmentReview||$('btnPostJournal')?.dataset.payroll1429)throw Error('Start a new journal entry before recording opening balances.');}
 function dateYear(){const date=$('jeTransDate')?.value||'';if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||$('jeMultipleDates')?.checked)throw Error('Choose one valid recording date for these opening amounts.');const year=Number(date.slice(0,4));if(year<1900||year>2198)throw Error('Choose a valid opening year.');return year;}
 async function status(year,db=ojmDb){const r=await db.rpc('annual_opening_status143109',{p_year:year});if(r.error)throw r.error;if(typeof r.data?.available!=='boolean')throw Error('Opening eligibility could not be confirmed. Connect and retry.');return r.data;}
 function check(){const button=$('journalOpening143112');if(!button)return;button.hidden=false;button.disabled=busy;button.textContent='Opening Balance';button.title='Record opening balances or an opening balance adjustment.';try{if(pending()){button.textContent='Retry Opening Balance';button.title='Retry the saved opening request with the same amounts and reference.';}}catch(e){button.title=e.message;}}

@@ -5834,7 +5834,7 @@ function journalContext67(text='') {
 }
 function clearJournalEntry() {
   window.BudgetUtilizationJournal?.restore(null);
-  window.vouchers14299?.setDocument();
+
   JournalModule.editingEntryId=null;JournalModule.pendingLines=null;PeriodReview.pendingAdjustment=null;
   pendingWorkspacePostOwnerId=null;pendingWorkspacePostJournalId=null;pendingWorkspacePostIsLocal=false;
   document.getElementById('jeGeneralMemo').value='';

@@ -12,7 +12,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
    const payload={p_request_key:crypto.randomUUID(),p_transaction_date:'2026-11-04',p_memo:'Voucher test',p_lines:[]};
    await journalDurable14385.create(payload,{voucher});
    const pendingText=document.querySelector('#voucherRows14299').textContent;
-   const offered=()=>[...document.querySelector('#jeVoucher14299').options].some(o=>o.value===voucher);
+   const offered=()=>!!document.querySelector('#jeVoucher14299');
    const pendingOffered=offered();
    let conflict='';try{await journalDurable14385.create({...payload,p_request_key:crypto.randomUUID()},{voucher});}catch(e){conflict=e.message;}
    const dbEntry=crypto.randomUUID();

@@ -74,7 +74,7 @@ await check('Review popup stays on screen and background cannot scroll',async()=
 });
 await check('Entry header remains still when toggling single / double mode',async()=>{
  await page.evaluate(()=>switchTab('journal'));await page.waitForTimeout(150);
- const measure=()=>page.evaluate(()=>['.transaction-date-field','#jeGeneralMemo','.voucher-pick14299'].map(s=>{const r=document.querySelector('#journalEntry98 '+s).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}));
+ const measure=()=>page.evaluate(()=>['.transaction-date-field','#jeGeneralMemo'].map(s=>{const r=document.querySelector('#journalEntry98 '+s).getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}));
  for(const width of [1440,1024,820]){await page.setViewportSize({width,height:950});await page.waitForTimeout(200);const before=await measure();await page.locator('#jeEntryMode1430').click();await page.waitForTimeout(100);assert.deepEqual(await measure(),before,'header shift at '+width);await page.locator('#jeEntryMode1430').click();}await page.setViewportSize({width:1440,height:1050});
 });
 await check('Fullscreen preserves floating button sizes and centers the smaller logo',async()=>{

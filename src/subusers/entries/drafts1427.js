@@ -8,10 +8,17 @@ const isAccountForm=id=>id==='formAccount'||id==='formSubAccount';
 const accountKey=id=>prefix+id+':account-forms272';
 const safeParse=text=>JSON.parse(text,(k,v)=>['__proto__','constructor','prototype'].includes(k)?undefined:v);
 const validFields=entry=>entry&&typeof entry==='object'&&entry.fields&&typeof entry.fields==='object'&&!Array.isArray(entry.fields);
+// Retain previously typed supporting IDs as plain memo text when recovering an old draft.
+function migrateJournalDocumentFields(entry){
+ if(entry.panel!=='journal')return;
+ const fields=entry.fields,ref=typeof fields['#journalDocumentRef']==='string'?fields['#journalDocumentRef'].trim():'';
+ if(ref){const memo=String(fields['#jeGeneralMemo']||'');if(!memo.includes(ref))fields['#jeGeneralMemo']=[memo,ref].filter(Boolean).join(' · ');}
+ delete fields['#journalDocumentRef'];delete fields['#jeVoucher14299'];
+}
 function read(id){
  let data={forms:{}};
  try{const saved=safeParse(localStorage.getItem(prefix+id));if(saved&&typeof saved==='object'&&!Array.isArray(saved)&&saved.forms&&typeof saved.forms==='object'&&!Array.isArray(saved.forms))data=saved}catch{}
- for(const [key,entry] of Object.entries(data.forms))if(!validFields(entry))delete data.forms[key];
+ for(const [key,entry] of Object.entries(data.forms))if(!validFields(entry))delete data.forms[key];else migrateJournalDocumentFields(entry);
  try{const accounts=safeParse(localStorage.getItem(accountKey(id)));if(accounts?.version===1&&accounts.forms&&typeof accounts.forms==='object'&&!Array.isArray(accounts.forms)&&Object.values(accounts.forms).every(entry=>validFields(entry)&&isAccountForm(entry.id))){
   // An empty copy is intentional: a reset must not revive an older full draft.
   for(const [key,entry] of Object.entries(data.forms))if(isAccountForm(entry.id))delete data.forms[key];

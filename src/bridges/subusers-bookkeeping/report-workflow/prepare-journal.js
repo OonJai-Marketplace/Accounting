@@ -25,7 +25,7 @@ async function previewReport260(j,current){
 function journalOccupiedForReport(){
  if((typeof JournalModule!=='undefined'&&JournalModule.editingEntryId)||(typeof PeriodReview!=='undefined'&&PeriodReview.pendingAdjustment)||pendingWorkspacePostJournalId||
   pendingWorkspacePostOwnerId||window.personalJournal1437?.active||window.payrollJournal1429?.snapshot()||window.BudgetUtilizationJournal?.snapshot())return true;
- if($('jeGeneralMemo')?.value.trim()||$('journalDocumentRef')?.value.trim())return true;
+ if($('jeGeneralMemo')?.value.trim())return true;
  if(window.entry1430?.mode==='single'&&entry1430.read().some(r=>r.source||r.affected||r.amount||r.memo))return true;
  return [...document.querySelectorAll('#jeLinesBody .je-line-acc,#jeLinesBody .je-line-memo,#jeLinesBody .je-line-dr,#jeLinesBody .je-line-cr')].some(n=>n.value.trim()&&(!n.matches('.je-line-dr,.je-line-cr')||Number(n.value.replaceAll(',',''))!==0));
 }

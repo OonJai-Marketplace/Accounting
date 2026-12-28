@@ -57,7 +57,7 @@ function close(restore=false){if(!active)return;const {input,source,box,initial}
 function position(){if(!active)return;const {input,source,box}=active,field=(window.desktopScale14320?.rect(input)||input.getBoundingClientRect()),r=field.width?field:(input.closest('label')?window.desktopScale14320?.rect(input.closest('label'))||input.closest('label').getBoundingClientRect():null);if(!input.isConnected||!r?.width){close();return}
  const vv=tabletPicker()?window.visualViewport:null,left=vv?.offsetLeft||0,top=(vv?.offsetTop||0)+8,right=left+(vv?.width||window.desktopScale14320?.width||innerWidth),bottom=(vv?.offsetTop||0)+(vv?.height||window.desktopScale14320?.height||innerHeight)-8;
  const below=Math.max(0,bottom-r.bottom-4),above=Math.max(0,r.top-top-4),down=below>=200||below>=above,room=down?below:above;
- box.style.width=Math.min(right-left-16,Math.max(r.width,source.closest('.voucher-pick14299')?0:280))+'px';box.style.maxHeight=Math.max(0,Math.min(290,room,bottom-top))+'px';box.style.left=Math.max(left+8,Math.min(r.left,right-box.offsetWidth-8))+'px';
+ box.style.width=Math.min(right-left-16,Math.max(r.width,280))+'px';box.style.maxHeight=Math.max(0,Math.min(290,room,bottom-top))+'px';box.style.left=Math.max(left+8,Math.min(r.left,right-box.offsetWidth-8))+'px';
  const y=down?r.bottom+4:r.top-box.offsetHeight-4;box.style.top=Math.max(top,Math.min(y,bottom-box.offsetHeight))+'px';}
 
 function pickerState(input,source){return {value:source.value,text:input.value,draft:input.dataset.pickerDraft1444==='true'}}

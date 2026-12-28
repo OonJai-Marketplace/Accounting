@@ -855,3 +855,12 @@ source details. Preserve stored document/journal associations, original referenc
 numbers, access rules, pending links, scanner receipts and unrelated source URLs.
 No database migration or journal data modification. Keep the posting selector,
 ER/VR switch and Bookkeeping Documents register until their respective phases.
+
+2026-12-28 document transition, phase 3: remove the supporting document ID
+input, dropdown and new journal linking from Post Entry. Keep ER/VR as an
+independent button in the posting header; foreign-currency visibility and
+historical edit classification are unchanged. Recover legacy unsaved document
+text into the memo; retain stored slip references during existing journal edits,
+all issued documents and historical associations, and pending durable deliveries
+including their original voucher IDs and slip payloads. No database changes.
+Keep Bookkeeping Documents until phase 4.
