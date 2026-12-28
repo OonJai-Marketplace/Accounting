@@ -428,50 +428,14 @@ function installDocumentField(field){
  input.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Escape'){refreshDocumentChoices(false);return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(list.hidden)refreshDocumentChoices();const opts=[...list.children];if(!opts.length)return;const old=opts.findIndex(b=>b.getAttribute('aria-selected')==='true');const index=e.key==='ArrowDown'?Math.min(opts.length-1,old+1):Math.max(0,old<0?opts.length-1:old-1);opts.forEach((b,i)=>b.setAttribute('aria-selected',String(i===index)));input.setAttribute('aria-activedescendant',opts[index].id);opts[index].scrollIntoView({block:'nearest'});return;}if(e.key==='Enter'){e.preventDefault();const active=list.hidden?null:list.querySelector('[aria-selected=true]');if(active){setDocument(active.textContent);return;}commit();}};
  window.JournalFX14383?.refreshKind?.();
 }
-// Use the saved sheet or batch page. Each click resolves the specific document.
-async function openJournalDocument(doc){
- const check=guard14370();check();
- if(window.deviceVault14334?.unlocked===false)throw Error('Sign in to open supporting documents.');
- let row=state.actor===liveProfile.id&&state.client===ojmDb&&state.rows.find(v=>v.id===doc.id);
- if(row)row=await savedForm(row);
- if(!row){
-  const response=await ojmDb.from('voucher_documents_read').select('*').eq('id',doc.id).single();check();
-  if(response.error||!response.data)throw Error('The saved document could not be opened. Refresh and try again.');
-  row=response.data;
- }
- const type=row.data?.documentType==='receipt'?'Receipt':'Voucher';
- const title=type+' '+row.number;
- if(!row.data?.html&&!row.data?.photos245?.length)return view(row);
- const html=row.kind==='H'?handwrittenHTML([row]):linkedHTML(row);
- const template=document.createElement('template');template.innerHTML=documentWorkspace105.sanitize(html);
- for(const field of template.content.querySelectorAll('[contenteditable]'))field.removeAttribute('contenteditable');
- for(const a of template.content.querySelectorAll('a'))a.removeAttribute('href');
- const d=document.createElement('dialog');d.className='journal-document-preview';d.setAttribute('aria-label',title);
- const heading=document.createElement('h3');heading.textContent=title;
- const close=document.createElement('button');close.type='button';close.className='je-btn je-btn-secondary';close.textContent='Close';close.onclick=()=>d.close();
- const header=document.createElement('header');header.append(heading,close);
- const frame=document.createElement('iframe');frame.title=title;frame.setAttribute('sandbox','');
- frame.srcdoc=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>body{font:10pt Arial,sans-serif;color:#17231c;padding:12px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #7b867e;padding:2mm;text-align:left}img{max-width:100%}</style>`+template.innerHTML;
- d.append(header,frame);
- for(const photo of row.data?.photos245||[]){if(!/^data:image\/(png|jpeg|webp);base64,/.test(photo.image||''))continue;const img=document.createElement('img');img.src=photo.image;img.alt='Completed '+type.toLowerCase();d.append(img);}
- const gate=$('loginGate'),observer=new MutationObserver(()=>{if(!gate.classList.contains('is-authenticated'))d.close()});
- if(gate)observer.observe(gate,{attributes:true,attributeFilter:['class']});
- d.onclose=()=>{observer.disconnect();d.remove()};document.body.append(d);d.showModal();
-}
+// Display the original references without opening or changing any linked records.
 function appendJournalDocuments(cell,entry,refs){
- if(!entry)return;
+ if(!cell||!entry)return;
  const doc=admin()&&(refs?.get(entry.dbEntryId||entry.journalJob14385)||entry.supportingDocument);
- const add=(label,action)=>{
-  const b=document.createElement('button');b.type='button';b.className='journal-document-link';b.textContent=label;
-  b.onclick=async e=>{e.stopPropagation();try{await action()}catch(error){showCenterStatus(error.message,true)}};
-  b.ondblclick=e=>e.stopPropagation();cell.append(' · ',b);
- };
- if(doc)add(((doc.documentType||doc.data?.documentType)==='receipt'?'Receipt ':'Voucher ')+doc.number,()=>openJournalDocument(doc));
+ const add=label=>cell.append(document.createTextNode(' · '+label));
+ if(doc)add(documentName(doc.documentType||doc.data?.documentType)+' '+doc.number);
  const slip=entry.cashSlipRef;
- if(slip&&MonthlyCashSlip277.reference(slip)===slip){
-  const period='20'+slip.slice(1,3)+'-'+slip.slice(3,5),row=Number(slip.split('-')[1]);
-  add('Monthly slip '+slip,()=>ui108.modal('Monthly Cash Slip',`<p><strong>${esc(MonthlyCashSlip277.monthLabel(period))}</strong> · Printed row ${row}</p><p>${esc(slip)}</p>`,[{label:'Close',value:true}]));
- }
+ if(slip&&MonthlyCashSlip277.reference(slip)===slip)add('Monthly slip '+slip);
 }
 function pendingEditorCount(){const reserved=reservedIds();return state.rows.filter(x=>x.kind==='E'&&!x.journal_entry_id&&!reserved.has(x.id)&&x.status!=='void'&&x.data?.documentType!=='invoice').length}
 function notices(){if(!admin()||!state.ready||state.actor!==liveProfile.id)return[];const count=pendingEditorCount();return count?[{type:'Editor vouchers to link',title:`${count} editor voucher${count===1?'':'s'} awaiting journal link`,detail:'Open Bookkeeping → Documents',target:'transactions-vouchers14299',count}]:[]}

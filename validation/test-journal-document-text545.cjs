@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {JSDOM}=require('jsdom');
+const dom=new JSDOM('<!doctype html><body><table><tbody id="active"></tbody><tbody id="history"></tbody><tbody id="periodTransactionsBody"></tbody></table></body>',{runScripts:'outside-only'});
+const w=dom.window;
+const load=f=>w.eval(fs.readFileSync(path.join(__dirname,'..',f),'utf8'));
+w.liveProfile={id:'admin',role:'admin',status:'active'};
+w.ojmDb={};
+w.MonthlyCashSlip277={reference:s=>/^S\d{4}-\d{2,}$/.test(s)?s:null};
+const receipt={id:'receipt',number:'OJM26-RA1104',journal_entry_id:'historic',data:{documentType:'receipt'}};
+const voucher={id:'voucher',number:'OJM26-VA1105',data:{documentType:'voucher'}};
+const job={id:'pending',voucher:'voucher'};
+w.journalDurable14385={pending:()=>[job]};
+load('src/reports/vouchers/payment-number-store.js');
+load('src/reports/vouchers/vouchers14299.js');
+const api=w.vouchers14299;
+Object.assign(api.state,{actor:w.liveProfile.id,client:w.ojmDb,rows:[receipt,voucher]});
+const refs=api.journalReferences(true),before=JSON.stringify({receipt,voucher,job});
+assert.equal(refs.get('historic'),receipt);assert.equal(refs.get('pending'),voucher);
+function check(entry,expected,memo='Memo'){
+ const cell=w.document.createElement('td');cell.textContent=memo;
+ api.appendJournalDocuments(cell,entry,refs);
+ assert.equal(cell.textContent,memo+expected);
+ assert.equal(cell.children.length,0);
+ assert.equal(cell.onclick,null);
+}
+check({dbEntryId:'historic'},' · Receipt OJM26-RA1104');
+check({journalJob14385:'pending',cashSlipRef:'S2611-04'},' · Voucher OJM26-VA1105 · Monthly slip S2611-04');
+check({supportingDocument:{number:'1104',documentType:'receipt'}},' · Receipt 1104');
+check({supportingDocument:{number:'<img onerror=alert(1)>',documentType:'voucher'}},' · Voucher <img onerror=alert(1)>');
+check({cashSlipRef:'invalid'},'');check({},'');check(null,'');
+w.liveProfile.role='manager';check({dbEntryId:'historic',cashSlipRef:'S2611-04'},' · Monthly slip S2611-04');w.liveProfile.role='admin';
+assert.equal(JSON.stringify({receipt,voucher,job}),before);
+const rows=[{id:'OJM260377',dbEntryId:'historic',generalMemo:'Bank transfer',memo:'Payment'}];
+w.journalMemoHtml143187=s=>s;
+const render=(body,records)=>{body.innerHTML=records.map(r=>'<tr data-entry-id="'+r.id+'" data-line-index="0"><td>'+r.memo+'</td></tr>').join('');};
+w.renderTransactionReviewTable=render;
+w.periodEntries=()=>rows;
+w.renderPeriodReview=()=>render(w.document.getElementById('periodTransactionsBody'),rows);
+load('src/bookkeeping/journal/journal-description14281.js');
+for(const name of ['active','history'])w.renderTransactionReviewTable(w.document.getElementById(name),rows);
+w.renderPeriodReview();
+for(const name of ['active','history','periodTransactionsBody']){
+ const cell=w.document.querySelector('#'+name+' .general-description14281');
+ assert.equal(cell.textContent,'Bank transfer · Receipt OJM26-RA1104');
+ assert.equal(cell.querySelector('button,a,[role=button]'),null);
+}
+assert.equal(JSON.stringify({receipt,voucher,job}),before);
+dom.window.close();console.log('PASS plain references in active, historic and period journals; pending links, role rules and stored data preserved.');

@@ -43,13 +43,6 @@
   font:600 12px/1.4 system-ui;pointer-events:none
 }
 
-.general-description14281 .journal-document-link{border:0;background:none;color:#05654c;font:inherit;text-decoration:underline;text-underline-offset:2px;padding:0;cursor:pointer}
-.journal-document-preview{width:min(840px,94vw);max-height:90vh;padding:0 12px 12px;border:1px solid #bdcdc5;border-radius:8px}
-.journal-document-preview::backdrop{background:rgba(12,31,24,.6)}
-.journal-document-preview header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.journal-document-preview iframe{width:100%;height:68vh;border:0;background:white}
-.journal-document-preview img{display:block;max-width:100%}
-
 #transactions-vouchers14299 .document-create-actions{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
 #transactions-vouchers14299 .document-create-actions button{white-space:nowrap;padding-inline:10px}
 #transactions-vouchers14299 .document-filterbar{display:flex;align-items:end;gap:8px 12px;flex-wrap:wrap;margin:12px;padding:10px 12px;background:#eff4ef;border-block:1px solid #d4e2d8}

@@ -848,3 +848,10 @@ plain reference text and historic data), then remove the Post Entry supporting
 document controls while retaining ER/VR and pending jobs. Remove the old
 Bookkeeping navigation last, preserving access to archived/issued documents.
 Never remove historic documents, numbers, scans, journals, or audit records.
+
+2026-12-28 document transition, phase 2: show existing journal supporting-document
+references as plain text across active, historic and period journals and ledger
+source details. Preserve stored document/journal associations, original reference
+numbers, access rules, pending links, scanner receipts and unrelated source URLs.
+No database migration or journal data modification. Keep the posting selector,
+ER/VR switch and Bookkeeping Documents register until their respective phases.
