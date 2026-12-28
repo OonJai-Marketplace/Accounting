@@ -305,7 +305,7 @@ function payloads(){const slip=existingSlip();const invalid=document.querySelect
 async function completedPayloads518(entries,exclude=null){
  const chart=AccountingStore.accounts||[],byId=new Map(chart.map(a=>[String(a.id),a]));
  for(const entry of entries){
-  const lines=entry.p_lines.map(l=>({account:byId.get(String(l.account_id)),currency:l.currency_code,memo:l.description,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,fx_rate_kind:l.fx_rate_kind}));
+  const lines=entry.p_lines.map(l=>({account:byId.get(String(l.account_id)),currency:l.currency_code,memo:l.description,debit:l.debit,credit:l.credit,line_date:l.line_date||entry.p_transaction_date,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,fx_rate_kind:l.fx_rate_kind}));
   if(lines.some(l=>!l.account))throw Error('Reselect the journal account and try again.');
   const complete=window.completeDirectForeignJournal518;
   if(complete){const completed=await complete({lines},entry.p_transaction_date,exclude);

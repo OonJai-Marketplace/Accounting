@@ -17,13 +17,13 @@ const line=(code,debit,credit,book)=>({account:chart.find(a=>a.code===code),curr
 const net=(rows,code)=>rows.filter(r=>r.account.code===code).reduce((n,r)=>n+r.debit-r.credit,0);
 const base=rows=>rows.reduce((n,r)=>n+Math.round((r.debit-r.credit)*(r.currency==='LAK'?1:r.book_rate_lak||r.fx_rate_lak)*100)/100,0);
 (async()=>{
- const receipt=await c.completeDirectForeignJournal518({lines:[line('1041',55,0,22278.6909205814),line('4121',0,55,22233)]},'2026-11-20',null);
- assert.equal(receipt.length,2);assert(receipt.every(r=>r.book_rate_lak===22332));assert.equal(net(receipt,'1041'),55);assert.equal(base(receipt),0);
- const fee=await c.completeDirectForeignJournal518({lines:[line('5422',.5,0,21650.5685565846),{...line('1041',0,.5,null),fx_rate_lak:22351}]},'2026-11-26','old-entry');
+ const receipt=await c.completeDirectForeignJournal518({lines:[{...line('1041',55,0,22278.6909205814),line_date:'2026-11-18'},{...line('4121',0,55,22233),line_date:'2026-11-19'}]},'2026-11-20',null);
+ assert.equal(receipt.length,2);assert.equal(receipt.find(r=>r.account.code==='1041').line_date,'2026-11-18');assert.equal(receipt.find(r=>r.account.code==='4121').line_date,'2026-11-19');assert(receipt.every(r=>r.book_rate_lak===22332));assert.equal(net(receipt,'1041'),55);assert.equal(base(receipt),0);
+ const fee=await c.completeDirectForeignJournal518({lines:[{...line('5422',.5,0,21650.5685565846),line_date:'2026-11-23'},{...line('1041',0,.5,null),fx_rate_lak:22351,line_date:'2026-11-25'}]},'2026-11-26','old-entry');
  assert.deepEqual(Array.from(requested),[chart[0],'2026-11-26','old-entry']);
  assert.equal(fee.find(r=>r.account.code==='5422').book_rate_lak,22351);
  assert.equal(fee.find(r=>r.account.code==='1041').book_rate_lak,available);
- assert.equal(fee.filter(r=>r.account.code==='9011').length,2);
+ assert.equal(fee.filter(r=>r.account.code==='9011').length,2);assert.equal(fee.find(r=>r.account.code==='5422').line_date,'2026-11-23');assert.equal(fee.find(r=>r.account.code==='1041').line_date,'2026-11-25');assert(fee.filter(r=>!['5422','1041'].includes(r.account.code)).every(r=>r.line_date==='2026-11-26'));
  assert.equal(net(fee,'5419'),-31.14);assert.equal(net(fee,'9010'),31.14);assert.equal(Math.round(base(fee)*100),0);
  const spend=[{...line('5422',10,0,available),fx_rate_lak:available,fx_rate_kind:'book'},{...line('1041',0,10,available),fx_rate_lak:available,fx_rate_kind:'book'}];
  const paid=await c.completeDirectForeignJournal518({lines:spend},'2026-12-22',null);

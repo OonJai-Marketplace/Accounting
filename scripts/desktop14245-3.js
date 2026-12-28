@@ -3474,9 +3474,14 @@ async function completeDirectForeignJournal518(group,date,exclude) {
   const completed=fx.complete({chart:AccountingStore.accounts,rows:source,rates:{[currency]:rates[0]},balances});
   if(completed.errors.length)throw Error(completed.errors[0].message);
   const accounts=new Map(AccountingStore.accounts.map(a=>[a.id,a]));
-  return completed.rows.filter(l=>l.debit||l.credit).map(l=>({account:accounts.get(l.account_id),currency:fx.currency(accounts.get(l.account_id)),
-    memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
-    line_date:date,fx_rate_kind:fx.currency(accounts.get(l.account_id))==='LAK'?undefined:lines.find(x=>x.account.id===l.account_id)?.fx_rate_kind}));
+  return completed.rows.filter(l=>l.debit||l.credit).map(l=>{
+    // Original transaction lines retain their selected dates. Newly generated
+    // FX balancing lines belong to the main accounting date.
+    const original=lines.find(x=>x.account.id===l.account_id&&Boolean(x.debit)===Boolean(l.debit)&&Boolean(x.credit)===Boolean(l.credit));
+    const account=accounts.get(l.account_id),currency=fx.currency(account);
+    return {account,currency,memo:l.line_memo||lines[0].memo,debit:l.debit,credit:l.credit,fx_rate_lak:l.fx_rate_lak,book_rate_lak:l.book_rate_lak,
+      line_date:original?.line_date||date,fx_rate_kind:currency==='LAK'?undefined:original?.fx_rate_kind};
+  });
 }
 window.completeDirectForeignJournal518=completeDirectForeignJournal518;
 
