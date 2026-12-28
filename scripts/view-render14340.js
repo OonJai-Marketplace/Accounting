@@ -18,7 +18,7 @@ function ready(){
   const query=document.getElementById('jeSearchInput')?.value||'';
   if(lastRevision===revision&&records===lastRecords&&query===lastQuery)return;
   lastRecords=records;lastQuery=query;lastRevision=revision;
-  let rows=records.filter(r=>!journalIsHistory14342(r)&&!isReopened67(String(r.date).slice(0,7)));const term=query.trim().toLowerCase();if(term){const refs=window.vouchers14299?.journalReferences?.();const matches=new Set(rows.filter(r=>[r.id,r.account,r.memo,r.generalMemo,r.cashSlipRef,r.supportingDocument?.number,refs?.get(r.dbEntryId||r.journalJob14385)].some(v=>String(v||'').toLowerCase().includes(term))).map(r=>String(r.id)));rows=rows.filter(r=>matches.has(String(r.id)));}
+  let rows=records.filter(r=>!journalIsHistory14342(r)&&!isReopened67(String(r.date).slice(0,7)));const term=query.trim().toLowerCase();if(term){const refs=window.vouchers14299?.journalReferences?.();const matches=new Set(rows.filter(r=>[r.id,r.account,r.memo,r.generalMemo,r.supportingDocument?.number,refs?.get(r.dbEntryId||r.journalJob14385)].some(v=>String(v||'').toLowerCase().includes(term))).map(r=>String(r.id)));rows=rows.filter(r=>matches.has(String(r.id)));}
   journal.call(this,rows);
  };
  const archive=window.renderAllTransactionsTable;let archiveRevision=-1,archiveMonth='',archiveRecords;

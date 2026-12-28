@@ -26,11 +26,11 @@ function check(entry,expected,memo='Memo'){
  assert.equal(cell.onclick,null);
 }
 check({dbEntryId:'historic'},' · Receipt OJM26-RA1104');
-check({journalJob14385:'pending',cashSlipRef:'S2611-04'},' · Voucher OJM26-VA1105 · Monthly slip S2611-04');
+check({journalJob14385:'pending',cashSlipRef:'S2611-04'},' · Voucher OJM26-VA1105');
 check({supportingDocument:{number:'1104',documentType:'receipt'}},' · Receipt 1104');
 check({supportingDocument:{number:'<img onerror=alert(1)>',documentType:'voucher'}},' · Voucher <img onerror=alert(1)>');
 check({cashSlipRef:'invalid'},'');check({},'');check(null,'');
-w.liveProfile.role='manager';check({dbEntryId:'historic',cashSlipRef:'S2611-04'},' · Monthly slip S2611-04');w.liveProfile.role='admin';
+w.liveProfile.role='manager';check({dbEntryId:'historic',cashSlipRef:'S2611-04'},'');w.liveProfile.role='admin';
 assert.equal(JSON.stringify({receipt,voucher,job}),before);
 const rows=[{id:'OJM260377',dbEntryId:'historic',generalMemo:'Bank transfer',memo:'Payment'}];
 w.journalMemoHtml143187=s=>s;

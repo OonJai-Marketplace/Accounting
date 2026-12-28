@@ -68,30 +68,6 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
     const locks=globalThis.navigator?.locks;
     return locks?locks.request('payment-stock401:'+actor()+':'+scope(type,date),run):run();
   }
-  async function prepareStock(type,date) {
-    if(offline())return;
-    const check=guard(),key=scope(type,date);
-    // Check stock and persist its retry key in the same device transaction, across tabs.
-    const intent=await local(s=>{
-      if(s.intents[key])return s.intents[key];
-      if(s.stock.some(x=>x.scope===key))return null;
-      // A reservation must not take the numbers of an unconfirmed offline save.
-      if(Object.values(s.pending).some(i=>!i.held&&scope(i.request.p_data.documentType||'voucher',i.request.p_date)===key))return null;
-      return s.intents[key]={key:crypto.randomUUID(),type,date,count:10};
-    },true);
-    if(!intent)return;
-    check();
-    const numbers=await rpc('payment_reserve401',{p_type:type,p_date:intent.date,p_count:intent.count,p_key:intent.key});
-    check();
-    if(!Array.isArray(numbers)||numbers.length!==intent.count||numbers.some(n=>!serial(n)))throw Error('Number reservation was not confirmed.');
-    await local(s=>{
-      if(s.intents[key]?.key!==intent.key)return;
-      s.stock.push(...numbers.map(number=>({number,key:intent.key,scope:key})));
-      s.next[key]=Math.max(s.next[key]||1,serial(numbers.at(-1))+1);
-      delete s.intents[key];
-    },true);
-    return numbers;
-  }
   function localRows(item) {
     return item.numbers.map((number,i)=>({id:item.request.p_request_key+':'+i,number,version:1,local401:true,held401:item.held}));
   }
@@ -188,7 +164,6 @@ function paymentNumberStore401({rpc, guard, actor, offline}) {
   const summary=()=>local(s=>({stock:s.stock.reduce((map,x)=>(map[x.scope]=(map[x.scope]||0)+1,map),{}),
     pending:Object.entries(s.pending).map(([id,i])=>({id,type:i.request.p_data.documentType||'voucher',date:i.request.p_date,kind:i.request.p_kind,numbers:i.numbers,conflict:i.conflict,blocked:!!i.blocked,held:i.held,legacyContents:!!i.request.p_data.html}))}));
   return {preview,syncOne,acceptNext,summary,pendingPdf,
-    prepareStock:(type,date)=>withSeries(type,date,()=>prepareStock(type,date)),
     issue:request=>withSeries(request.p_data.documentType||'voucher',request.p_date,()=>issue(request)),
     confirmed:id=>local(s=>s.confirmed[id]),pending:id=>local(s=>s.pending[id]),localRows};
 }

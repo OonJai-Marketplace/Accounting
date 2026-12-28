@@ -782,7 +782,7 @@ function signatureHtml277(signers,attributes='',height='14mm',margin='3mm'){
 }
 // Update saved presentation in place, keeping typed names, custom roles and figures.
 function prepare277(model){
- if(!model?.html||model.voucher14299||model.cashSlip277)return;
+ if(!model?.html||model.voucher14299)return;
  if(!model.printPreview&&!model.reportSignatories275&&!model.payrollVouchers&&!['Reports','Payroll','Tax & SSO','Accounting'].includes(model.category))return;
  const root=document.createElement('div');root.innerHTML=model.html;
  const first=root.querySelector('h1')||root.querySelector('h2'),titleText=first?.textContent.trim();
@@ -1793,9 +1793,10 @@ window.workspaceLinks123={menu,sync};if(document.readyState==='loading')document
 /* Account workflow, saved preferences, audit actions and activity-based sessions. */
 (()=>{'use strict';
 const esc=v=>escapeHtml(String(v??''));
+const withoutRetiredSlip552=value=>{if(!value||typeof value!=='object')return value;const {cashSlip277,...rest}=value;return rest};
 window.printPreferences1434={
- async load(){const id=liveProfile?.id;if(!id)return null;let local;try{local=JSON.parse(localStorage.getItem('ojm-print-defaults1434:'+id)||'null')}catch{}try{const r=await ojmDb.from('user_print_preferences1434').select('data').eq('owner_id',id).maybeSingle();if(liveProfile?.id!==id)return null;if(!r.error&&r.data?.data){try{localStorage.setItem('ojm-print-defaults1434:'+id,JSON.stringify(r.data.data))}catch{}return r.data.data}}catch{}return local},
- async save(data){const id=liveProfile?.id;if(!id)throw Error('Sign in before saving defaults.');const r=await ojmDb.from('user_print_preferences1434').upsert({owner_id:id,data,updated_at:new Date().toISOString()},{onConflict:'owner_id'});if(r.error)throw Error('Defaults could not be saved: '+r.error.message+'. Install setup/INSTALL-WORKFLOWS-v142.14.sql if needed.');if(liveProfile?.id===id)localStorage.setItem('ojm-print-defaults1434:'+id,JSON.stringify(data))}
+ async load(){const id=liveProfile?.id;if(!id)return null;let local;try{local=withoutRetiredSlip552(JSON.parse(localStorage.getItem('ojm-print-defaults1434:'+id)||'null'));if(local)localStorage.setItem('ojm-print-defaults1434:'+id,JSON.stringify(local))}catch{}try{const r=await ojmDb.from('user_print_preferences1434').select('data').eq('owner_id',id).maybeSingle();if(liveProfile?.id!==id)return null;if(!r.error&&r.data?.data){try{localStorage.setItem('ojm-print-defaults1434:'+id,JSON.stringify(withoutRetiredSlip552(r.data.data)))}catch{}return withoutRetiredSlip552(r.data.data)}}catch{}return local},
+ async save(data){data=withoutRetiredSlip552(data);const id=liveProfile?.id;if(!id)throw Error('Sign in before saving defaults.');const r=await ojmDb.from('user_print_preferences1434').upsert({owner_id:id,data,updated_at:new Date().toISOString()},{onConflict:'owner_id'});if(r.error)throw Error('Defaults could not be saved: '+r.error.message+'. Install setup/INSTALL-WORKFLOWS-v142.14.sql if needed.');if(liveProfile?.id===id)localStorage.setItem('ojm-print-defaults1434:'+id,JSON.stringify(data))}
 };
 // Inactivity logout removed. Manual sign-out and authentication revocation remain in the auth flow.
 window.bindSessionActivity1434=()=>{};

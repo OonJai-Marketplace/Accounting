@@ -212,5 +212,17 @@ function release(file,check,action){
  try{Promise.resolve(share(file,check)).catch(failed);}catch(e){failed(e);}
 }
 async function pdf(dom){await script('scripts/document-downloads14311.js?v=143.405',()=>window.documentDownloads14311);return documentDownloads14311.pdf(dom);}
-window.Receipt245={upgradeHeader551,paymentFooter549,upgradeLayout,amountWords,groupAmount,formatAmount,choices,syncFields,html,total,fmt,esc,frameHTML,expandForm,savedPage,delivery,release,pdf,base64,script};
+function packDocument552(html){
+ const t=document.createElement('template');t.innerHTML=html;
+ t.content.querySelectorAll('[data-voucher-number14299]').forEach(n=>n.textContent='');
+ for(const img of t.content.querySelectorAll('img'))if(img.getAttribute('src')===paymentHeader551){img.removeAttribute('src');img.dataset.paymentArt551='header'}
+ return t.innerHTML;
+}
+function restoreDocument552(html,number){
+ const t=document.createElement('template');t.innerHTML=html;
+ for(const img of t.content.querySelectorAll('img[data-payment-art551="header"]')){img.src=paymentHeader551;img.removeAttribute('data-payment-art551')}
+ t.content.querySelectorAll('[data-voucher-number14299]').forEach(n=>n.textContent=number);
+ return t.innerHTML;
+}
+window.Receipt245={packDocument552,restoreDocument552,upgradeHeader551,paymentFooter549,upgradeLayout,amountWords,groupAmount,formatAmount,choices,syncFields,html,total,fmt,esc,frameHTML,expandForm,savedPage,delivery,release,pdf,base64,script};
 })();

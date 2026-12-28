@@ -53,7 +53,7 @@ function signatureHtml277(signers,attributes='',height='14mm',margin='3mm'){
 }
 // Update saved presentation in place, keeping typed names, custom roles and figures.
 function prepare277(model){
- if(!model?.html||model.voucher14299||model.cashSlip277)return;
+ if(!model?.html||model.voucher14299)return;
  if(!model.printPreview&&!model.reportSignatories275&&!model.payrollVouchers&&!['Reports','Payroll','Tax & SSO','Accounting'].includes(model.category))return;
  const root=document.createElement('div');root.innerHTML=model.html;
  const first=root.querySelector('h1')||root.querySelector('h2'),titleText=first?.textContent.trim();
