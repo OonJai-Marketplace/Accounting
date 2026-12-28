@@ -38,6 +38,13 @@ Deno.serve(async req=>{
       return send(200,await submitClock(db,req,await digest(bearer)));
     }
     let b;try{b=await body(req);}catch{return send(400,{error:'Invalid request.'});}
+    if(b.action==='locationClock'){
+      if(!hr)return send(401,{error:'Sign in to HR.'});
+      if(!validId(b.data?.submission))return send(400,{error:'Invalid submission.'});
+      const result=await db.rpc('hr_location_clock',{p_digest:await digest(bearer),p_data:b.data});
+      if(result.error)return send(409,{error:result.error.code==='P0001'?result.error.message:'Unable to save clock-in.'});
+      return result.data?send(200,result.data):send(401,{error:'Sign in to HR.'});
+    }
     if(['clockBegin','clockReceipt','clockCancel'].includes(b.action)){
       if(!hr)return send(401,{error:'Sign in to HR before registering attendance.'});
       const d=b.data;

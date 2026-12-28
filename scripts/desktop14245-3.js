@@ -9739,6 +9739,32 @@ function addClockRegisters(root,month){
    admin82()&&liveProfile?.id===actor&&ojmDb===db&&Work82.run?.month===month;
  const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Vientiane',hour:'2-digit',minute:'2-digit',second:'2-digit'});
  function formatTime(stamp){return stamp?time.format(new Date(stamp)):'—'}
+ function clockLocationCell(record){
+   const {latitude,longitude,distanceMetres,accuracyMetres}=record;
+   if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)return '—';
+   const distance=Number.isFinite(distanceMetres)&&distanceMetres>=0
+     ? (distanceMetres<1000?Math.round(distanceMetres)+' m':(distanceMetres/1000).toFixed(1)+' km')+' away'
+     : 'Distance unavailable';
+   const accuracy=Number.isFinite(accuracyMetres)&&accuracyMetres>=0?' · ±'+Math.ceil(accuracyMetres)+' m':'';
+   const url='https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(latitude+','+longitude);
+   return distance+accuracy+' <a href="'+url+'" target="_blank" rel="noopener noreferrer">View on Google Maps</a>';
+ }
+ function reviewCell(r){
+   const details=r.requested?esc(formatTime(r.requested))+' · '+esc(r.reason):'';
+   if(r.reviewStatus!=='pending')return details;
+   return details+' <button type="button" data-review="approve" data-id="'+esc(r.requestId)+'">Approve</button> <button type="button" data-review="decline" data-id="'+esc(r.requestId)+'">Decline</button>';
+ }
+ results.onclick=async event=>{
+   const choice=event.target.closest('button[data-review]');
+   if(!choice||!current()||button.disabled)return;
+   button.disabled=true;
+   try{
+     const {error}=await db.rpc('hr_review_clock',{p_id:choice.dataset.id,p_approve:choice.dataset.review==='approve'});
+     if(!current())return;
+     if(error)throw Error(error.message);
+     button.disabled=false;await button.onclick();
+   }catch(error){if(current()){results.textContent=error.message;button.disabled=false;}}
+ };
  function elapsed(seconds){
    if(seconds==null)return '—';
    const minutes=Math.floor(seconds/60);
@@ -9752,8 +9778,8 @@ function addClockRegisters(root,month){
      const {data,error}=await db.rpc('hr_clock_registers',{p_month:month+'-01'});
      if(!current())return;
      if(error)throw Error(error.code==='42501'?'An active HR administrator must sign in to view these records.':'Clock records could not be loaded. Check your connection and retry.');
-     results.innerHTML=data?.length?table82(['Employee','Date','Clock In (Laos)','Clock Out (Laos)','Elapsed time','Status'],
-       data.map(r=>[esc(r.name||r.employeeId),esc(formatAppDate(r.date)),esc(formatTime(r.clockIn)),esc(formatTime(r.clockOut)),esc(elapsed(r.durationSeconds)),esc(r.status)])):'';
+     results.innerHTML=data?.length?table82(['Employee','Date','Clock In (Laos)','Clock Out (Laos)','Elapsed time','Status','Clock-in location','Correction / review'],
+       data.map(r=>[esc(r.name||r.employeeId),esc(formatAppDate(r.date)),esc(formatTime(r.clockIn)),esc(formatTime(r.clockOut)),esc(elapsed(r.durationSeconds)),esc(r.reviewStatus||r.status),clockLocationCell(r),reviewCell(r)])):'';
      if(!data?.length)results.textContent='No clock records for this month.';
      button.textContent='Refresh clock records';
    }catch(error){if(current()){results.textContent=error.message;button.textContent='Retry clock records'}}
