@@ -5,7 +5,9 @@ const R=w.Receipt245,root=w.document.querySelector('main');
 for(const type of ['voucher','receipt','invoice']){
  root.innerHTML=R.html({type,number:'OJM27-VA0101',date:'2027-01-01',displayDate:'01/01/2027',currency:'LAK',paymentMethod:'Credit',party:'Ryan',reference:'Personal account',rows:[{description:'Office supplies',reference:'1',amount:'150000'},{description:'Transport',reference:'1',amount:'50000'}]});
  R.upgradeLayout(root);R.syncFields(root,{documentType:type,currency:'LAK',paymentMethod:'Credit'},200000);
- assert.equal(root.querySelector('img').alt,'Oon Jai tree logo');assert(root.querySelector('img').src.startsWith('data:image/png;base64,'));
+ assert.equal(root.querySelector('img').alt,'Oon Jai Company Limited bilingual header');assert(root.querySelector('img').src.startsWith('data:image/webp;base64,'));
+ assert.equal(Buffer.from(root.querySelector('img').src.split(',')[1],'base64').length,65334);
+ const partyDate=root.querySelector('[data-voucher-date14299]').parentElement.parentElement;assert.equal(partyDate.firstElementChild.querySelector('strong').textContent,type==='invoice'?'Bill to':type==='receipt'?'Received from':'Pay to');assert.equal(partyDate.children.length,2);assert.equal(partyDate.style.display,'flex');
  const date=root.querySelector('[data-voucher-date14299]');assert.notEqual(date.getAttribute('contenteditable'),'false');
  for(const c of root.querySelectorAll('tbody tr td:last-child'))assert.notEqual(c.getAttribute('contenteditable'),'false');
  assert.equal(root.querySelector('[data-voucher-total14298]').textContent,'200,000');
@@ -40,8 +42,20 @@ for(const type of ['voucher','receipt','invoice']){
 }
 assert.equal((R.html({type:'voucher',rows:Array(9).fill({amount:'1'})}).match(/<tr style="height:7mm"/g)||[]).length,9);
 assert.match(R.paymentFooter549,/Vientiane, Lao PDR/);
+root.innerHTML='<div data-payment-modern549="1"><div><img alt="Oon Jai tree logo"></div><div><div>INVOICE</div><p><strong data-voucher-number14299="1">OLD-12</strong></p></div></div><p><strong>Date:</strong><span data-voucher-date14299="1">2027-02-05</span></p><p><strong>Bill to</strong><span>Ryan</span></p><p>Keep reference</p>';
+R.upgradeHeader551(root);
+assert.equal(root.querySelector('img').alt,'Oon Jai Company Limited bilingual header');assert.equal(root.querySelector('[data-voucher-number14299]').textContent,'OLD-12');assert.equal(root.querySelector('[data-voucher-date14299]').parentElement.parentElement.firstElementChild.textContent,'Bill toRyan');assert.match(root.textContent,/Keep reference/);
 const source=fs.readFileSync('src/documents/editor/document-editor-v105.js','utf8');
-assert(source.includes('readPaymentDate549()'));assert(source.includes("modern?window.Receipt245.paymentFooter549"));
+assert(source.includes('readPaymentDate549()'));
+const install=source.slice(source.indexOf('function installPaymentDatePickers551'),source.indexOf('function readPaymentDate549'));
+w.model={voucher14299:{kind:'E',date:'2027-02-05'}};w.docCan1434=()=>true;w.readPaymentDate549=()=>true;w.formatAppDate=d=>d;let changes=0;w.changed=()=>changes++;
+w.eval(install+';window.installPaymentDatePickers551=installPaymentDatePickers551;');
+w.installPaymentDatePickers551(root);
+let picker=root.querySelector('.payment-date-picker551 input[type=date]');assert(picker);assert.equal(picker.value,'2027-02-05');assert.equal(picker.getAttribute('aria-label'),'Choose document date');
+picker.value='2027-03-01';picker.dispatchEvent(new w.Event('change',{bubbles:true}));assert.equal(w.model.voucher14299.date,'2027-03-01');assert.equal(root.querySelector('[data-voucher-date14299]').textContent,'2027-03-01');assert.equal(changes,1);
+w.installPaymentDatePickers551(root);assert.equal(root.querySelectorAll('.payment-date-picker551').length,1);
+assert(source.includes("pages.querySelectorAll('.image-handle109,.payment-date-picker551')"));assert(source.includes("out.querySelectorAll('.payment-date-picker551')"));
+assert(source.includes("modern?window.Receipt245.paymentFooter549"));
 const settings=fs.readFileSync('src/reports/vouchers/vouchers14299.js','utf8');
 assert(settings.includes("paymentModern549:true,headerImage:'',footerImage:''"));
 root.innerHTML=R.html({type:'voucher',number:'OJM27-VA0101',displayDate:'01/01/2027',currency:'LAK',paymentMethod:'Cash',party:'Ryan',reference:'Personal account',rows:[{description:'Office supplies',reference:'1',amount:'150000'},{description:'Transport',reference:'1',amount:'50000'}]});

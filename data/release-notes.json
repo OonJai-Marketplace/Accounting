@@ -1,6 +1,6 @@
 {
-  "version": "143.550",
+  "version": "143.551",
   "changes": [
-    "Modern payment documents now use two signature lines only: Paid by / Received by for receipts and vouchers, Authorized by / Acknowledged by for credit, and Issued by / Acknowledged by for invoices. Existing customized or completed signatures are preserved."
+    "Voucher, receipt and invoice use the supplied bilingual company header, with the party name and date on the same line. The native calendar picker is always visible to editors and omitted from printed and downloaded copies. Existing issued forms and reference numbering are unchanged."
   ]
 }
