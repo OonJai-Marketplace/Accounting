@@ -1,6 +1,8 @@
 {
-  "version": "143.561",
+  "version": "143.562",
   "changes": [
-    "Payment receipts, invoices and vouchers: original tree logo enlarged 10%, prominent matched green titles, smaller contact details, vertical divider, aligned No. and Ref stamp rows, and more space before the first form field."
+    "Approved A4 payment receipt, voucher and invoice headers: compact two-line company details, bottom-aligned matching green titles, original tree logo, vertical divider and aligned No. and Ref stamp area. Prevent contact details from overflowing into document numbers.",
+    "Fix both independent signatory dropdowns so chosen roles persist in saved and printed documents; add extra breathing room below payment type and currency.",
+    "Recipient, reference and date on one line with flexible entry widths; payment type and currency on the next line."
   ]
 }

@@ -899,3 +899,14 @@ company and document titles, 6.75 pt address and contact line, a vertical
 divider, and equally aligned No. and Ref: rows in a dedicated right column.
 Leave 7 mm between the header rule and first form field. Existing issued
 documents retain their original artwork and layout; upgrade only unissued drafts.
+
+2026-12-29 approved final payment header: bottom-align both title/contact blocks
+with the original 19.8 mm logo; the address and telephone/TIN/enterprise line
+remain compact, confined to the company column. Keep titles PAYMENT RECEIPT,
+PAYMENT VOUCHER and INVOICE, the divider, aligned No. and Ref: stamp area,
+7 mm form spacing, adjustable rows and signature controls. Publish together.
+Native role dropdown input must not reset a selection before its change event.
+Retain independent chosen signatory labels through save, reopening and output.
+Leave 6 mm bottom margin beneath Payment type and Currency.
+Combine recipient, Reference and Date in one compact row on the three A4 forms;
+retain payment type and currency on the next row and preserve existing draft data.

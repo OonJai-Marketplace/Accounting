@@ -8,7 +8,7 @@ for(const type of ['voucher','receipt','invoice']){
  assert.equal(root.querySelector('img').alt,'Oon Jai tree logo');assert(root.querySelector('img').src.startsWith('data:image/webp;base64,'));
  assert.equal(root.querySelector('img').style.width,'19.8mm');assert.equal(root.querySelector('img').parentElement.style.display,'flex');
  assert.equal(Buffer.from(root.querySelector('img').src.split(',')[1],'base64').length,27798);
- const partyDate=root.querySelector('[data-voucher-date14299]').parentElement.parentElement;assert.equal(partyDate.firstElementChild.querySelector('strong').textContent,type==='invoice'?'Bill to':type==='receipt'?'Received from':'Pay to');assert.equal(partyDate.children.length,2);assert.equal(partyDate.style.display,'flex');
+ const partyDate=root.querySelector('[data-voucher-date14299]').parentElement.parentElement;assert.equal(partyDate.firstElementChild.querySelector('strong').textContent,type==='invoice'?'Bill to':type==='receipt'?'Received from':'Pay to');assert.equal(partyDate.children.length,3);assert.equal(partyDate.children[1].querySelector('strong').textContent,'Reference');assert.equal(partyDate.lastElementChild.querySelector('strong').textContent,'Date:');assert.equal(partyDate.style.display,'flex');
  const date=root.querySelector('[data-voucher-date14299]');assert.notEqual(date.getAttribute('contenteditable'),'false');
  for(const c of root.querySelectorAll('tbody tr td:last-child'))assert.notEqual(c.getAttribute('contenteditable'),'false');
  assert.equal(root.querySelector('[data-voucher-total14298]').textContent,'200,000');
