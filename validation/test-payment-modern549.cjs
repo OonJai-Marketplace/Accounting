@@ -26,6 +26,34 @@ for(const type of ['voucher','receipt','invoice']){
  assert.equal(root.querySelector('thead th').style.backgroundColor,'transparent');
  assert.equal(root.querySelector('[data-receipt-choice249="paymentMethod:Credit"]').dataset.checked250,'true');
 }
+// Preserve the exact decimal amount and currency; make long amounts wrap at
+// their first-line baseline in every payment document, including saved forms.
+for(const type of ['receipt','voucher','invoice']){
+ root.innerHTML=R.html({type,number:'sample',date:'2026-12-29',currency:'LAK',rows:[{description:'Decimal amount',amount:'324093.30'}]});
+ const words=root.querySelector('[data-receipt-field245="words"]'),label=words.previousElementSibling;
+ assert.equal(root.querySelector('[data-voucher-total14298]').textContent,'324,093.30');
+ assert.equal(root.querySelector('tbody td:last-child').textContent,'324,093.30');
+ assert.equal(words.textContent,'Three hundred twenty-four thousand ninety-three point three zero Lao kip');
+ assert.equal(words.parentElement.style.alignItems,'baseline');
+ assert.equal(parseFloat(words.style.minWidth),0);
+ assert.equal(words.style.whiteSpace,'normal');
+ assert.equal(words.style.overflowWrap,'anywhere');
+ assert.equal(words.style.lineHeight,label.style.lineHeight);
+ // Simulate reopening a previously saved document with the old alignment.
+ words.parentElement.style.alignItems='end';words.style.minHeight='5mm';words.style.minWidth='';
+ R.upgradeLayout(root);R.syncFields(root,{documentType:type,currency:'LAK',paymentMethod:'Cash'},324093.30);
+ assert.equal(words.parentElement.style.alignItems,'baseline');assert.equal(parseFloat(words.style.minHeight),0);assert.equal(parseFloat(words.style.minWidth),0);
+ assert.equal(words.textContent,'Three hundred twenty-four thousand ninety-three point three zero Lao kip');
+ const restored=w.document.createElement('div');restored.innerHTML=R.restoreDocument552(R.packDocument552(root.innerHTML),'sample');
+ assert.equal(restored.querySelector('[data-receipt-field245="words"]').textContent,words.textContent);
+}
+assert.equal(R.amountWords(0.05,'LAK'),'Zero point zero five Lao kip');
+assert.equal(R.amountWords(42.09,'LAK'),'Forty-two point zero nine Lao kip');
+assert.equal(R.amountWords(42.30,'USD'),'Forty-two US dollars and thirty cents');
+assert.equal(R.amountWords(42.30,'THB'),'Forty-two baht and thirty satang');
+assert.equal(R.amountWords(200000,'LAK'),'Two hundred thousand Lao kip');
+assert.equal(R.fmt(324093.3,'LAK'),'324,093.30');
+assert.equal(R.fmt(324093.05,'LAK'),'324,093.05');
 // Upgrade an unused old three-party form without rewriting completed signatory names.
 for(const type of ['voucher','receipt','invoice']){
  root.innerHTML=R.html({type,number:'sample',date:'2027-01-01'});

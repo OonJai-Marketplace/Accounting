@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const image=v=>/^data:image\/(png|jpeg|webp);base64,/i.test(v||'')?v:'';
-const fmt=(n,currency='')=>Number(n).toLocaleString('en-US',{minimumFractionDigits:currency==='LAK'?0:2,maximumFractionDigits:2});
+const fmt=(n,currency='')=>Number(n).toLocaleString('en-US',{minimumFractionDigits:currency==='LAK'&&Number.isInteger(Number(n))?0:2,maximumFractionDigits:2});
 function total(rows){let cents=0;for(const r of rows){const raw=String(r.amount??'').trim().replace(/,/g,'');if(!raw)continue;if(!/^\d+(?:\.\d{1,2})?$/.test(raw))throw Error('Use nonnegative amounts with at most two decimal places.');cents+=Math.round(Number(raw)*100);if(!Number.isSafeInteger(cents))throw Error('Amount is too large.');}return cents/100;}
 function amountWords(value,currency=''){
  const cents=Math.round(Number(value)*100);if(!Number.isSafeInteger(cents)||cents<0)throw Error('Amount is outside the supported range.');
@@ -10,12 +10,31 @@ function amountWords(value,currency=''){
  const small=n=>n<20?ones[n]:n<100?tens[Math.floor(n/10)]+(n%10?'-'+ones[n%10]:''):ones[Math.floor(n/100)]+' hundred'+(n%100?' '+small(n%100):'');
  const integer=n=>{if(!n)return 'zero';const parts=[],scales=['','thousand','million','billion','trillion'];let i=0;while(n){const group=n%1000;if(group)parts.unshift(small(group)+(scales[i]?' '+scales[i]:''));n=Math.floor(n/1000);i++;}return parts.join(' ');};
  const whole=Math.floor(cents/100),fraction=cents%100,unit=currency==='USD'?(whole===1?'US dollar':'US dollars'):currency==='THB'?'baht':currency==='LAK'?'Lao kip':'',sub=currency==='THB'?'satang':currency==='USD'?(fraction===1?'cent':'cents'):'att';
- const words=integer(whole)+(unit?' '+unit:'')+(fraction?' and '+integer(fraction)+(currency?' '+sub:'/100'):'');return words[0].toUpperCase()+words.slice(1);
+ // For LAK, spell out the two fractional digits before the currency,
+ // avoiding the ambiguous abbreviated fractional unit in English.
+ const decimal=String(fraction).padStart(2,'0').split('').map(n=>ones[Number(n)]).join(' ');
+ const words=currency==='LAK'?integer(whole)+(fraction?' point '+decimal:'')+' Lao kip':integer(whole)+(unit?' '+unit:'')+(fraction?' and '+integer(fraction)+(currency?' '+sub:'/100'):'');return words[0].toUpperCase()+words.slice(1);
 }
 function choiceMark(checked){return `<span style="display:inline-block;width:3.5mm;height:3.5mm;border:1px solid #333;vertical-align:middle;text-align:center;line-height:3.2mm;font-family:Arial;color:#144c2a">${checked?'✓':'&nbsp;'}</span>`;}
 function choices(field,value,blank=false){const options=field==='currency'?['LAK','USD','THB']:['Cash','Bank transfer','Credit',...(value==='Other'?['Other']:[])];return options.map(option=>`<span data-receipt-choice249="${field}:${option}" contenteditable="false" style="display:inline-block;white-space:nowrap;margin-right:2mm">${choiceMark(!blank&&option===value)} ${option==='Bank transfer'?'Bank':option}</span>`).join(' ');}
+const wordsLine564='display:flex;align-items:baseline;gap:3mm;margin:3mm 0;color:#222;break-inside:avoid;line-height:1.2';
+const wordsLabel564='flex:0 0 auto;white-space:nowrap;line-height:1.2';
+const wordsText564='display:block;flex:1 1 0%;min-width:0;min-height:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2';
+function layoutAmountWords564(root){
+ if(!root.querySelector('[data-payment-modern549]'))return;
+ for(const words of root.querySelectorAll('[data-receipt-field245="words"]')){
+  const row=words.parentElement,label=row?.querySelector(':scope > strong');
+  if(!row?.matches('p')||label?.textContent.trim()!=='Amount in words:')continue;
+  // Preserve the whole calculated text and let it grow to additional lines.
+  for(const [node,css] of [[row,wordsLine564],[label,wordsLabel564],[words,wordsText564]]){
+   const style=root.ownerDocument.createElement('span').style;style.cssText=css;
+   for(const key of Array.from(style))if(node.style.getPropertyValue(key)!==style.getPropertyValue(key))node.style.setProperty(key,style.getPropertyValue(key));
+  }
+ }
+}
 // Upgrade only the known generated payment layout when an editable copy is opened.
 function upgradeLayout(root){
+ layoutAmountWords564(root);
  // Modern forms already have their complete compact layout.
  if(root.querySelector('[data-payment-modern549]')){
   // Existing completed or customized forms are not rewritten. Empty design-02
@@ -71,6 +90,7 @@ function syncMoney(root,meta,amount){
  root.querySelectorAll('table[data-voucher-table14298] tbody tr').forEach(row=>{const cell=row.cells[2],raw=cell?.textContent.trim().replace(/,/g,'');if(!raw||cell===active&&doc.hasFocus()||!/^\d+(?:\.\d{1,2})?$/.test(raw))return;const value=fmt(Number(raw),currency);if(cell.textContent!==value)cell.textContent=value;});
 }
 function syncFields(root,meta,amount){
+ layoutAmountWords564(root);
  syncMoney(root,meta,amount);
  root.querySelectorAll('table[data-voucher-table14298]').forEach(table=>{
   const label=table.querySelector('tfoot td:first-child strong');
@@ -200,7 +220,7 @@ function html({number,date,currency='',paymentMethod='',party='',contact='',refe
  ${contact?field('Contact number',blank?'':contact):''}
  <div style="${paymentChoices563}"><div><strong>Payment type:</strong> ${choices('paymentMethod',paymentMethod,blank)}</div><div><strong>Currency:</strong> ${choices('currency',currency,blank)}</div></div>
  <table data-payment-modern549="1" ${blank?'data-handwritten-table14303="1"':'data-voucher-table14298="payment-'+type+'"'} style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2mm 0 3mm;color:#222"><colgroup><col style="width:66%"><col style="width:12%"><col style="width:22%"></colgroup><thead><tr><th style="${head}text-align:left">Description</th><th style="${head}text-align:center">Qty</th><th style="${head}text-align:right" data-receipt-field245="amount-heading">Amount${!blank&&currency?' ('+esc(currency)+')':''}</th></tr></thead><tbody>${filled.map(r=>`<tr style="height:7mm"><td style="${cell}text-align:left;white-space:pre-wrap;overflow-wrap:anywhere">${esc(blank?'':r.description)||'<br>'}</td><td style="${cell}text-align:center">${esc(blank?'':r.reference)||'<br>'}</td><td style="${cell}text-align:right">${blank||!String(r.amount??'').trim()?'<br>':fmt(Number(String(r.amount).replace(/,/g,'')),currency)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2" style="border:0;border-top:1px solid #222;border-bottom:1px solid #222;background-color:transparent;color:#222;padding:2mm 1.5mm"><strong>${type==='invoice'?'Total due':paymentMethod==='Credit'?'Total charged':'Total'}</strong></td><td style="border:0;border-top:1px solid #222;border-bottom:1px solid #222;background-color:transparent;color:#222;padding:2mm 1.5mm;text-align:right;font-weight:700">${blank?'<br>':`<span data-receipt-field245="total-currency">${currency?esc(currency)+' ':''}</span><span data-voucher-total14298="1" contenteditable="false">${fmt(amount,currency)}</span>`}</td></tr></tfoot></table>
- <p style="display:flex;align-items:end;gap:3mm;margin:3mm 0;color:#222"><strong style="white-space:nowrap">Amount in words:</strong><span data-receipt-field245="words" contenteditable="false" style="flex:1;min-height:5mm">${blank||!filled.some(r=>String(r.amount??'').trim())?'&nbsp;':esc(amountWords(amount,currency))}</span></p>
+ <p style="${wordsLine564}"><strong style="${wordsLabel564}">Amount in words:</strong><span data-receipt-field245="words" contenteditable="false" style="${wordsText564}">${blank||!filled.some(r=>String(r.amount??'').trim())?'&nbsp;':esc(amountWords(amount,currency))}</span></p>
  <div data-payment-modern549="1" data-receipt-field245="signatures" style="display:flex;gap:12mm;justify-content:space-between;break-inside:avoid;margin-top:13mm">${sig('releaser','release-role',type==='invoice'?'Issued by':paymentMethod==='Credit'?'Authorized by':'Paid by')}${sig('receiver','receive-role',type==='invoice'||paymentMethod==='Credit'?'Acknowledged by':'Received by',receiver)}</div>`;
 }
 

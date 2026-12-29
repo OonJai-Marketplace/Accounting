@@ -915,3 +915,8 @@ retain payment type and currency on the next row and preserve existing draft dat
 description/amount, and signatures. Use 8 mm bottom padding in the payment
 choice group; align typed signature names at the line and compact role labels
 below it. Apply to new forms and existing unissued drafts only.
+
+2026-12-29: amount in words must wrap without clipping and align its first
+line with the label. For fractional LAK totals retain two decimal places and
+spell decimal digits before Lao kip; preserve whole LAK and USD/THB wording.
+Apply to receipts, vouchers and invoices, including reopened saved forms.
