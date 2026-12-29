@@ -910,3 +910,8 @@ Retain independent chosen signatory labels through save, reopening and output.
 Leave 6 mm bottom margin beneath Payment type and Currency.
 Combine recipient, Reference and Date in one compact row on the three A4 forms;
 retain payment type and currency on the next row and preserve existing draft data.
+
+2026-12-29: group the payment forms into header, recipient/payment details,
+description/amount, and signatures. Use 8 mm bottom padding in the payment
+choice group; align typed signature names at the line and compact role labels
+below it. Apply to new forms and existing unissued drafts only.

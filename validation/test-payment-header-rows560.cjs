@@ -18,7 +18,10 @@ for(const type of ['receipt','voucher','invoice']){
  assert.match(company.lastElementChild.textContent,/Tel:.*TIN:.*Enterprise Code:/);
  const no=document.children[1],ref=document.children[2];assert.equal(no.firstElementChild.textContent,'No.');assert.equal(ref.firstElementChild.textContent,'Ref:');
  assert.equal(no.style.minHeight,'3.8mm');assert.equal(ref.style.minHeight,'3.8mm');assert.equal(no.firstElementChild.style.cssText,ref.firstElementChild.style.cssText);assert.equal(no.lastElementChild.style.cssText,ref.lastElementChild.style.cssText);assert.equal(ref.lastElementChild.textContent,'');
- assert.equal([...root.querySelectorAll('div')].find(n=>n.firstElementChild?.firstElementChild?.textContent==='Payment type:').style.marginBottom,'6mm');
+ const group=root.querySelector('[data-receipt-choice249="paymentMethod:Cash"]').parentElement.parentElement;
+ assert.equal(group.style.paddingBottom,'8mm');assert.equal(group.style.marginBottom,'0px');assert.equal(group.nextElementSibling.tagName,'TABLE');
+ for(const key of ['releaser','receiver']){const name=root.querySelector('[data-receipt-field245="'+key+'"]');assert.equal(name.style.minHeight,'9mm');assert.equal(name.style.justifyContent,'flex-end');assert.equal(name.nextElementSibling.style.paddingTop,'0.8mm');}
+
  assert.equal(root.querySelectorAll('tbody tr').length,1);
  assert.equal(root.querySelector('td').style.whiteSpace,'pre-wrap');
  const packed=R.packDocument552(root.innerHTML);
@@ -34,7 +37,12 @@ assert.equal(root.querySelector('[data-voucher-number14299]').textContent,'OJM26
 assert.match(root.textContent,/Santos Cabbigat/);
 const partyRow=root.querySelector('[data-voucher-date14299]').parentElement.parentElement;
 const refField=partyRow.children[1];refField.querySelector('span').textContent='OJM26-1234';partyRow.after(refField);
-R.upgradeHeader551(root);assert.equal(partyRow.children.length,3);assert.equal(partyRow.children[1].querySelector('span').textContent,'OJM26-1234');assert.match(partyRow.firstElementChild.textContent,/Santos Cabbigat/);
+R.upgradeHeader551(root);assert.equal(partyRow.children.length,3);assert.equal(partyRow.children[1].querySelector('span').textContent,'OJM26-1234');
+const oldGroup=root.querySelector('[data-receipt-choice249="paymentMethod:Cash"]').parentElement.parentElement;
+oldGroup.style.paddingBottom='';oldGroup.style.marginBottom='6mm';
+const oldName=root.querySelector('[data-receipt-field245="receiver"]');oldName.style.cssText='min-height:9mm;border-bottom:1px solid #555';oldName.innerHTML='<p>Santos Cabbigat</p>';const oldRole=oldName.nextElementSibling;oldRole.textContent='Verified by';oldRole.style.paddingTop='2mm';oldRole.setAttribute('data-payment-role-custom560','1');
+R.upgradeHeader551(root);assert.equal(oldGroup.style.paddingBottom,'8mm');assert.equal(oldName.style.justifyContent,'flex-end');assert.equal(oldName.textContent,'Santos Cabbigat');assert.equal(oldName.querySelector('p').style.margin,'0px');assert.equal(oldRole.textContent,'Verified by');assert.equal(oldRole.style.paddingTop,'0.8mm');
+assert.match(partyRow.firstElementChild.textContent,/Santos Cabbigat/);
 
 const source=fs.readFileSync('src/documents/editor/document-editor-v105.js','utf8');
 w.eval(source.slice(source.indexOf('function safeHTML('),source.indexOf('function collect('))+';window.safeForTest=safeHTML;');

@@ -133,6 +133,13 @@ const compactRef562='display:flex;flex:1 1 0%;min-width:0;gap:2mm;align-items:en
 const compactFieldLabel562='flex:0 0 auto;white-space:nowrap';
 const compactFieldValue562='flex:1;min-width:0;min-height:5mm;border-bottom:1px solid #aaa;overflow-wrap:anywhere';
 const dateStyle551='display:flex;flex:0 0 auto;align-items:center;gap:2mm;margin:0;color:#222;white-space:nowrap';
+// Internal padding stays intact even when the document paginator normalizes
+// adjacent block margins. Keep the existing signature writing height while
+// aligning typed names at the bottom of that space.
+const paymentChoices563='display:flex;justify-content:space-between;align-items:center;gap:3mm;margin:3mm 0 0;padding-bottom:8mm;color:#222';
+const paymentSignName563='display:flex;flex-direction:column;justify-content:flex-end;min-height:9mm;border-bottom:1px solid #555;padding:0;line-height:1.12;margin:0';
+const paymentSignLabel563='padding-top:0.8mm;margin:0;color:#222;line-height:1.12';
+
 function upgradeHeader551(root){
  // Upgrade only the former generated header of an unissued draft. Leave the
  // user-entered party/date/reference, all amounts and the original ID intact.
@@ -164,6 +171,22 @@ function upgradeHeader551(root){
   for(const field of [party,reference]){field.querySelector('strong').style.cssText=compactFieldLabel562;const value=field.querySelector('span');if(value)value.style.cssText=compactFieldValue562;}
   row.insertBefore(reference,dateLine);
  }
+ // Apply spacing to previously saved, unissued modern drafts as well as
+ // newly generated documents. Change styling only, never entered values.
+ if(root.querySelector('[data-payment-header560]')){
+  for(const cash of root.querySelectorAll('[data-receipt-choice249="paymentMethod:Cash"]')){
+   const group=cash.parentElement?.parentElement;
+   if(!group?.querySelector('[data-receipt-choice249^="currency:"]')||!group.nextElementSibling?.matches('table[data-payment-modern549]'))continue;
+   group.style.paddingBottom='8mm';group.style.marginBottom='0';
+  }
+  for(const pair of root.querySelectorAll('[data-payment-modern549][data-receipt-field245="signatures"]')){
+   for(const name of pair.querySelectorAll('[data-receipt-field245="releaser"],[data-receipt-field245="receiver"]')){
+    name.style.display='flex';name.style.flexDirection='column';name.style.justifyContent='flex-end';name.style.padding='0';name.style.lineHeight='1.12';name.style.margin='0';
+    for(const block of name.querySelectorAll('p,div')){block.style.margin='0';block.style.padding='0';}
+   }
+   for(const label of pair.querySelectorAll('[data-receipt-field245="release-role"],[data-receipt-field245="receive-role"]')){label.style.paddingTop='0.8mm';label.style.lineHeight='1.12';}
+  }
+ }
 }
 const paymentFooter549='<div style="width:100%;border-top:1px solid #477b4d;padding-top:2mm;text-align:center;color:#222;font-size:9pt">Oon Jai Co., Ltd. • Vientiane, Lao PDR</div>';
 function html({number,date,currency='',paymentMethod='',party='',contact='',reference='',receiver='',rows=[],blank=false,type='receipt',displayDate=date}){
@@ -171,11 +194,11 @@ function html({number,date,currency='',paymentMethod='',party='',contact='',refe
  const filled=Array.from({length:Math.max(blank?7:1,rows.length)},(_,i)=>rows[i]||{}),title=type==='receipt'?'PAYMENT RECEIPT':type==='invoice'?'INVOICE':'PAYMENT VOUCHER',amount=blank?0:total(filled);
  const cell='border:0;border-bottom:1px solid #b5b5b5;background-color:transparent;color:#222;padding:1.8mm 1.5mm;';
  const head=cell+'border-top:1px solid #222;border-bottom:1px solid #222;';
- const sig=(key,role,label,name='')=>`<div style="flex:1;min-width:0;text-align:center"><div data-receipt-field245="${key}" style="min-height:9mm;border-bottom:1px solid #555">${esc(name)||'<br>'}</div><p data-receipt-field245="${role}" style="padding-top:2mm;margin:0;color:#222">${label}</p></div>`;
+ const sig=(key,role,label,name='')=>`<div style="flex:1;min-width:0;text-align:center"><div data-receipt-field245="${key}" style="${paymentSignName563}">${esc(name)||'<br>'}</div><p data-receipt-field245="${role}" style="${paymentSignLabel563}">${label}</p></div>`;
  return `${headerHTML551(title,number)}
  <div data-payment-modern549="1" style="${partyDateStyle551}"><p style="${compactParty562}"><strong style="${compactFieldLabel562}">${type==='receipt'?'Received from':type==='invoice'?'Bill to':'Pay to'}</strong><span style="${compactFieldValue562}">${esc(blank?'':party)||'&nbsp;'}</span></p><p style="${compactRef562}"><strong style="${compactFieldLabel562}">Reference</strong><span style="${compactFieldValue562}">${esc(blank?'':reference)||'&nbsp;'}</span></p><p style="${dateStyle551}"><strong>Date:</strong><span data-voucher-date14299="1" style="display:inline-block;min-width:29mm;min-height:5mm;text-align:right">${esc(blank?'':displayDate)||'&nbsp;'}</span></p></div>
  ${contact?field('Contact number',blank?'':contact):''}
- <div style="display:flex;justify-content:space-between;align-items:center;gap:3mm;margin:3mm 0 6mm;color:#222"><div><strong>Payment type:</strong> ${choices('paymentMethod',paymentMethod,blank)}</div><div><strong>Currency:</strong> ${choices('currency',currency,blank)}</div></div>
+ <div style="${paymentChoices563}"><div><strong>Payment type:</strong> ${choices('paymentMethod',paymentMethod,blank)}</div><div><strong>Currency:</strong> ${choices('currency',currency,blank)}</div></div>
  <table data-payment-modern549="1" ${blank?'data-handwritten-table14303="1"':'data-voucher-table14298="payment-'+type+'"'} style="width:100%;border-collapse:collapse;table-layout:fixed;margin:2mm 0 3mm;color:#222"><colgroup><col style="width:66%"><col style="width:12%"><col style="width:22%"></colgroup><thead><tr><th style="${head}text-align:left">Description</th><th style="${head}text-align:center">Qty</th><th style="${head}text-align:right" data-receipt-field245="amount-heading">Amount${!blank&&currency?' ('+esc(currency)+')':''}</th></tr></thead><tbody>${filled.map(r=>`<tr style="height:7mm"><td style="${cell}text-align:left;white-space:pre-wrap;overflow-wrap:anywhere">${esc(blank?'':r.description)||'<br>'}</td><td style="${cell}text-align:center">${esc(blank?'':r.reference)||'<br>'}</td><td style="${cell}text-align:right">${blank||!String(r.amount??'').trim()?'<br>':fmt(Number(String(r.amount).replace(/,/g,'')),currency)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2" style="border:0;border-top:1px solid #222;border-bottom:1px solid #222;background-color:transparent;color:#222;padding:2mm 1.5mm"><strong>${type==='invoice'?'Total due':paymentMethod==='Credit'?'Total charged':'Total'}</strong></td><td style="border:0;border-top:1px solid #222;border-bottom:1px solid #222;background-color:transparent;color:#222;padding:2mm 1.5mm;text-align:right;font-weight:700">${blank?'<br>':`<span data-receipt-field245="total-currency">${currency?esc(currency)+' ':''}</span><span data-voucher-total14298="1" contenteditable="false">${fmt(amount,currency)}</span>`}</td></tr></tfoot></table>
  <p style="display:flex;align-items:end;gap:3mm;margin:3mm 0;color:#222"><strong style="white-space:nowrap">Amount in words:</strong><span data-receipt-field245="words" contenteditable="false" style="flex:1;min-height:5mm">${blank||!filled.some(r=>String(r.amount??'').trim())?'&nbsp;':esc(amountWords(amount,currency))}</span></p>
  <div data-payment-modern549="1" data-receipt-field245="signatures" style="display:flex;gap:12mm;justify-content:space-between;break-inside:avoid;margin-top:13mm">${sig('releaser','release-role',type==='invoice'?'Issued by':paymentMethod==='Credit'?'Authorized by':'Paid by')}${sig('receiver','receive-role',type==='invoice'||paymentMethod==='Credit'?'Acknowledged by':'Received by',receiver)}</div>`;
