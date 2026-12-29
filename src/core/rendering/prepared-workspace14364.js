@@ -47,7 +47,7 @@ function renderer(id){
  if(id.startsWith('payroll-')||['transactions-budget14313','report-subusers82','report-financing82','report-payroll'].includes(id))return ()=>window.renderWork82?.();
  if(id.startsWith('report-')&&typeof reportNames79!=='undefined'&&reportNames79[id.replace(/^report-(open-)?/,'')])return ()=>renderReports79();
  if(id==='report-reconciliation')return ()=>window.workspace14337?.summary();
- if(id==='local-events'||id==='local-events-account')return ()=>window.localEvents14364?.render();
+ if(id==='local-events')return ()=>window.localEvents14364?.render();
  return null;
 }
 async function build(initial=true,all=initial&&!window.startup14257?.restoring&&!window.startup14257?.onDemand?.()){if(pendingBuild){if(initial&&!all){const who=actor(),db=client();return pendingBuild.then(()=>actor()===who&&client()===db?build(initial,all):undefined);}return pendingBuild;}const who=actor(),db=client();if(!who)return;if(owner!==who||ownerClient!==db){prepared.clear();shelves.clear();owner=who;ownerClient=db}

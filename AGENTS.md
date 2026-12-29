@@ -881,3 +881,9 @@ Company document artwork is a shared design dependency; retain exact image
 hashes independently of voucher content cleanup. A missing historical asset
 must not block the company document index, and substituted current artwork is
 explicitly identified before saving. Do not restore purged voucher contents.
+
+2026-12-29: News and Events retains News and Calendar only. Move the existing
+Google Sheets connection, administrator handover, saved account and connection
+status to Settings → Accounting → Google Drive and Sheets. Preserve existing
+company credentials, receipt destinations, news review and calendar data,
+permissions and explicit authentication. Do not create a duplicate integration.
