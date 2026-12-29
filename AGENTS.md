@@ -881,3 +881,15 @@ Company document artwork is a shared design dependency; retain exact image
 hashes independently of voucher content cleanup. A missing historical asset
 must not block the company document index, and substituted current artwork is
 explicitly identified before saving. Do not restore purged voucher contents.
+
+2026-12-29 payment document design: English company name and title share
+matching size, weight and green color; retain original tree artwork, address and
+telephone/TIN/enterprise code each on their own aligned line. Receipt number
+remains independent; a blank Ref: stamp space is below it. A4 portrait retained.
+Editable forms start with one item, support explicit plus/minus and Enter for
+new rows, Shift+Enter for multiline text, and exclude editing controls from
+print and saved markup. Preserve historical issued documents, existing date,
+numbering, totals and original asset recovery; no journal posting or DB changes.
+Signature labels keep their current document-specific defaults; clicking either
+label permits a per-document alternative such as Verified by or Approved by.
+Print only the selected label; no cash-payment assertion for credit forms.
