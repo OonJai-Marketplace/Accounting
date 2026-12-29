@@ -1,6 +1,6 @@
 {
-  "version": "143.556",
+  "version": "143.557",
   "changes": [
-    "Google authorization and automatic accounting archive synchronization status are visible in Account & Handover."
+    "HR attendance: edit or reset a manual attendance override from the calendar or attendance summary, without deleting clock records or affecting other employees."
   ]
 }

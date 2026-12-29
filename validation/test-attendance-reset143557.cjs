@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('src/payroll/workspace/groups-v96/drafts-and-finalization.js','utf8');
+const c={};vm.createContext(c);vm.runInContext(src.slice(src.indexOf('function resetAttendanceOverride143557'),src.indexOf('window.payDay95=')),c);
+const date='2026-12-29',otherDate='2026-12-28';
+const wrong={date,mark95:'25',late:0,override95:{amount:1000,reason:'wrong person'},note:'Late',overtime:0};
+const other={date:otherDate,mark95:'12'},right={date,mark95:'7'};
+const a={input:{attendance:[other,wrong]}},b={input:{attendance:[right]}},run={status:'draft',reviewed:true,rows:[a,b]};
+assert.equal(c.resetAttendanceOverride143557(run,a,date,wrong),true);
+assert.deepEqual(a.input.attendance,[other]);assert.deepEqual(b.input.attendance,[right]);assert.equal(run.reviewed,false);
+const retained={date,mark95:'30',late:30,note:'wrong person',override95:{amount:100},overtime:2,source:'clock',clockIn:'08:00'};
+a.input.attendance.push(retained);assert.equal(c.resetAttendanceOverride143557(run,a,date,retained),true);
+assert.equal(JSON.stringify(a.input.attendance[1]),JSON.stringify({date,overtime:2,source:'clock',clockIn:'08:00'}));
+assert.equal(c.resetAttendanceOverride143557(run,a,date,retained),false,'stale original entry');
+run.status='finalized';assert.equal(c.resetAttendanceOverride143557(run,b,date,right),false);assert.deepEqual(b.input.attendance,[right]);
+assert.match(src,/data-reset-attendance143557/);assert.match(src,/ui108.confirm\('Reset attendance\?'/);assert.match(src,/actor!==liveProfile\?\.id\|\|client!==ojmDb/);
+console.log('PASS reset clears only selected employee/date, retains overtime and unrelated metadata, rejects stale and finalized records.');
