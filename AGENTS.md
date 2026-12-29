@@ -893,3 +893,9 @@ numbering, totals and original asset recovery; no journal posting or DB changes.
 Signature labels keep their current document-specific defaults; clicking either
 label permits a per-document alternative such as Verified by or Approved by.
 Print only the selected label; no cash-payment assertion for credit forms.
+
+2026-12-29 payment header refinement: logo 19.8 mm (+10%), equal 14 pt
+company and document titles, 6.75 pt address and contact line, a vertical
+divider, and equally aligned No. and Ref: rows in a dedicated right column.
+Leave 7 mm between the header rule and first form field. Existing issued
+documents retain their original artwork and layout; upgrade only unissued drafts.

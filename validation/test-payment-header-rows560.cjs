@@ -7,13 +7,17 @@ for(const type of ['receipt','voucher','invoice']){
  const header=root.querySelector('[data-payment-header560]');
  assert(header);
  assert.equal(header.querySelector('img').alt,'Oon Jai tree logo');
- assert.equal(header.querySelector('img').style.height,'18mm');
- const head=header.lastElementChild.firstElementChild;
- assert.equal(head.children[0].style.fontSize,head.children[1].style.fontSize);
- assert.equal(head.children[0].style.fontWeight,head.children[1].style.fontWeight);
- assert.equal(head.children[0].style.color,head.children[1].style.color);
- assert.equal(header.lastElementChild.children.length,3);
- assert.match(header.lastElementChild.lastElementChild.textContent,/Tel:.*TIN:.*Enterprise Code:.*Ref:/);
+ assert.equal(header.querySelector('img').style.height,'19.8mm');
+ assert.equal(header.style.marginBottom,'7mm');assert.equal(header.dataset.paymentHeader560,'561');
+ const company=header.children[1],document=header.children[2],head=company.firstElementChild,heading=document.firstElementChild;
+ assert.equal(head.style.fontSize,'14pt');assert.equal(head.style.fontSize,heading.style.fontSize);
+ assert.equal(head.style.fontWeight,heading.style.fontWeight);
+ assert.equal(head.style.color,heading.style.color);
+ assert.equal(company.children[1].style.fontSize,'6.75pt');assert.equal(company.children[2].style.fontSize,'6.75pt');
+ assert(document.style.borderLeft);assert.equal(document.children.length,3);
+ assert.match(company.lastElementChild.textContent,/Tel:.*TIN:.*Enterprise Code:/);
+ const no=document.children[1],ref=document.children[2];assert.equal(no.firstElementChild.textContent,'No.');assert.equal(ref.firstElementChild.textContent,'Ref:');
+ assert.equal(no.firstElementChild.style.cssText,ref.firstElementChild.style.cssText);assert.equal(no.lastElementChild.style.cssText,ref.lastElementChild.style.cssText);assert.equal(ref.lastElementChild.textContent,'');
  assert.equal(root.querySelectorAll('tbody tr').length,1);
  assert.equal(root.querySelector('td').style.whiteSpace,'pre-wrap');
  const packed=R.packDocument552(root.innerHTML);
@@ -21,6 +25,12 @@ for(const type of ['receipt','voucher','invoice']){
  assert.equal(R.restoreDocument552(packed,'OJM26-RA1212').includes('OJM26-RA1212'),true);
  assert.equal(R.restoreDocument552(packed,'OJM26-RA1212').includes(header.querySelector('img').src),true);
 }
+root.innerHTML=R.html({type:'receipt',number:'OJM26-RA1211',party:'Santos Cabbigat'});
+const oldHeader=root.querySelector('[data-payment-header560]');oldHeader.dataset.paymentHeader560='1';
+R.upgradeHeader551(root);
+assert.equal(root.querySelector('[data-payment-header560]').dataset.paymentHeader560,'561');
+assert.equal(root.querySelector('[data-voucher-number14299]').textContent,'OJM26-RA1211');
+assert.match(root.textContent,/Santos Cabbigat/);
 const source=fs.readFileSync('src/documents/editor/document-editor-v105.js','utf8');
 let changes=0;w.model={voucher14299:{kind:'E'}};w.docCan1434=()=>true;w.remember=()=>{};w.checkpoint=()=>{};w.changed=()=>changes++;
 w.eval(source.slice(source.indexOf('const paymentRowSelector560'),source.indexOf('function installPaymentDatePickers551'))+';window.installRows=installPaymentRows560;window.rowEnter=paymentRowEnter560;');

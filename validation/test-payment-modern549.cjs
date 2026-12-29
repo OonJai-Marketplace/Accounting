@@ -6,7 +6,7 @@ for(const type of ['voucher','receipt','invoice']){
  root.innerHTML=R.html({type,number:'OJM27-VA0101',date:'2027-01-01',displayDate:'01/01/2027',currency:'LAK',paymentMethod:'Credit',party:'Ryan',reference:'Personal account',rows:[{description:'Office supplies',reference:'1',amount:'150000'},{description:'Transport',reference:'1',amount:'50000'}]});
  R.upgradeLayout(root);R.syncFields(root,{documentType:type,currency:'LAK',paymentMethod:'Credit'},200000);
  assert.equal(root.querySelector('img').alt,'Oon Jai tree logo');assert(root.querySelector('img').src.startsWith('data:image/webp;base64,'));
- assert.equal(root.querySelector('img').style.width,'18mm');assert.equal(root.querySelector('img').parentElement.style.display,'flex');
+ assert.equal(root.querySelector('img').style.width,'19.8mm');assert.equal(root.querySelector('img').parentElement.style.display,'flex');
  assert.equal(Buffer.from(root.querySelector('img').src.split(',')[1],'base64').length,27798);
  const partyDate=root.querySelector('[data-voucher-date14299]').parentElement.parentElement;assert.equal(partyDate.firstElementChild.querySelector('strong').textContent,type==='invoice'?'Bill to':type==='receipt'?'Received from':'Pay to');assert.equal(partyDate.children.length,2);assert.equal(partyDate.style.display,'flex');
  const date=root.querySelector('[data-voucher-date14299]');assert.notEqual(date.getAttribute('contenteditable'),'false');
