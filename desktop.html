@@ -48,7 +48,7 @@
 <script src="scripts/system-diagnostics14324.js?v=143.26"></script><script>(()=>{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));if(q.has('password-recovery')||q.get('type')==='recovery'||h.get('type')==='recovery'||q.has('error_description')||h.has('error_description')){window.recoveryRedirect14257=true;const u=new URL('recovery.html',location.href);u.search=location.search;u.hash=location.hash;location.replace(u.href)}})();</script>
 
   <script src="deployment-config.js?v=143.109"></script><script src="scripts/supabase-config.js?v=143.109"></script><script src="scripts/operational-reset143108.js?v=143.184"></script><script src="assets/vendor/noble-gcm14334.js?v=143.34"></script><script src="scripts/device-vault14334.js?v=143.490"></script><script>if(!window.OJM_DEPLOYMENT?.supabase?.url||!window.OJM_DEPLOYMENT?.supabase?.publishableKey)location.replace(new URL("setup.html",location.href).href)</script>
-  <script src="scripts/offline14239.js?v=143.557"></script>
+  <script src="scripts/offline14239.js?v=143.559"></script>
   <link rel="stylesheet" href="styles/desktop14245.css?v=143.547">
   <link rel="stylesheet" href="styles/voucher-layout14299.css?v=143.547">
 
@@ -86,7 +86,7 @@
 
 <script src="scripts/desktop14245-2.js?v=143.492"></script>
 <script src="scripts/numeric-caret14257.js?v=142.57"></script>
-<script src="scripts/login-notifications14293.js?v=142.94"></script><link rel="stylesheet" href="styles/login-notifications14293.css?v=142.94"><link rel="stylesheet" href="styles/account-parent14287.css?v=142.96"><script src="scripts/feedback-viewport14295.js?v=143.20"></script><link rel="stylesheet" href="styles/hr-workspace14306.css?v=143.527">
+<script src="scripts/login-notifications14293.js?v=142.94"></script><link rel="stylesheet" href="styles/login-notifications14293.css?v=142.94"><link rel="stylesheet" href="styles/account-parent14287.css?v=142.96"><script src="scripts/feedback-viewport14295.js?v=143.20"></script><link rel="stylesheet" href="styles/hr-workspace14306.css?v=143.559">
   <link rel="stylesheet" href="styles/budget-messages14314.css?v=143.413">
 <link rel="stylesheet" href="styles/desktop-scale14320.css?v=143.20"><script src="scripts/desktop-scale14320.js?v=143.23"></script><link rel="stylesheet" href="styles/compact14327.css?v=143.419-polish">
 <script src="scripts/summary-period14331.js?v=143.491"></script>
@@ -195,7 +195,6 @@
           <button type="button" class="tab-btn" onclick="switchTab('hr-leave')">Leave</button>
           <button type="button" class="tab-btn" onclick="switchTab('hr-assessments')">Assessment</button>
           <button type="button" class="tab-btn" onclick="switchTab('hr-contracts')">Contract Documents</button>
-          <button type="button" class="tab-btn" onclick="switchTab('hr-calendar')">Calendar</button>
         </div>
       </div>
 
@@ -890,7 +889,7 @@
 <div id="hr-attendance" data-module="hr" class="tab-content"></div>
 <div id="hr-leave" data-module="hr" class="tab-content"></div>
 <div id="hr-assessments" data-module="hr" class="tab-content"></div>
-<div id="hr-calendar" data-module="hr" class="tab-content"></div>
+
         <div id="payroll-history" data-module="payroll" class="tab-content"><div class="placeholder-warning">No data available for Salary History.</div></div>
         <div id="payroll-deductions" data-module="payroll" class="tab-content"><div class="placeholder-warning">No data available for Payroll Deductions.</div></div>
         <div id="report-pl" data-module="reports" class="tab-content"><div class="placeholder-warning">No data available for Profit and Loss.</div></div>
@@ -1288,13 +1287,13 @@
   <script src="assets/vendor/supabase.js?v=142.47"></script>
 
   <!-- Backbone Script Engine -->
-  <script src="scripts/desktop14245-3.js?v=143.557"></script>
+  <script src="scripts/desktop14245-3.js?v=143.559"></script>
 <script src="scripts/optional-tools14335.js?v=143.275"></script>
 
 
-<script src="scripts/desktop14245-4.js?v=143.554"></script>
+<script src="scripts/desktop14245-4.js?v=143.559"></script>
 
-<script src="scripts/desktop14245-5.js?v=143.538"></script>
+<script src="scripts/desktop14245-5.js?v=143.559"></script>
 <style>#workspaceSwitchBusy141{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(255,250,241,.96);color:#064e3b;font:600 18px sans-serif;padding:24px;text-align:center}[data-switch-error141]{padding:10px;color:#9f321b;background:#fff0e8;white-space:normal}</style>
 
 <script src="scripts/desktop14245-6.js?v=143.552"></script>
@@ -1347,13 +1346,13 @@
 <link rel="stylesheet" href="styles/layout-voucher-polish14301.css?v=143.400">
 <script src="scripts/layout-voucher-polish14301.js?v=143.490"></script>
 <link rel="stylesheet" href="styles/controls14305.css?v=143.265">
-<script src="scripts/hr-calendar-model14306.js?v=143.527"></script>
-<script src="scripts/hr-calendar14306.js?v=143.527"></script>
-<script src="scripts/hr-calendar-news14309.js?v=143.509"></script>
+<script src="scripts/hr-calendar-model14306.js?v=143.559"></script>
+<script src="scripts/hr-calendar14306.js?v=143.559"></script>
+<script src="scripts/hr-calendar-news14309.js?v=143.559"></script>
 <script src="scripts/hr-workspace14306.js?v=143.527"></script>
 
-<script src="scripts/company-accounts14319.js?v=143.327"></script>
-<script src="scripts/local-events14310.js?v=143.557"></script>
+<script src="scripts/company-accounts14319.js?v=143.559"></script>
+<script src="scripts/local-events14310.js?v=143.559"></script>
 <link rel="stylesheet" href="styles/local-events14310.css?v=143.189">
 <script src="scripts/document-downloads14311.js?v=143.406"></script>
 <script src="scripts/navigation-badges14311.js?v=143.547"></script>
@@ -1362,7 +1361,7 @@
 <script src="scripts/budget14313.js?v=143.375"></script>
 <link rel="stylesheet" href="styles/workflow14316.css?v=143.546">
 <script src="scripts/budget-workflow14316.js?v=143.546"></script>
-<script src="scripts/navigation-workflow14316.js?v=143.547"></script>
+<script src="scripts/navigation-workflow14316.js?v=143.559"></script>
 <link rel="stylesheet" href="styles/controls14317.css?v=143.62">
 <script src="scripts/controls14317.js?v=143.325-review2"></script>
 <script src="scripts/period-closing14317.js?v=143.70"></script>
@@ -1372,7 +1371,7 @@
 <script src="scripts/maintenance-reports14326.js?v=143.70"></script>
 <script src="scripts/maintenance14324.js?v=143.538"></script>
 <link rel="stylesheet" href="styles/sync-assessment14332.css?v=143.376"><script src="scripts/sync-assessment14332.js?v=143.543"></script>
-<link rel="stylesheet" href="styles/statutory14332.css?v=143.154"><link rel="stylesheet" href="styles/settings-groups14332.css?v=143.375"><script src="scripts/settings-groups14332.js?v=143.547"></script>
+<link rel="stylesheet" href="styles/statutory14332.css?v=143.154"><link rel="stylesheet" href="styles/settings-groups14332.css?v=143.375"><script src="scripts/settings-groups14332.js?v=143.559"></script>
 <link rel="stylesheet" href="styles/polish14325.css?v=143.546"><script src="scripts/polish14325.js?v=143.25"></script>
 <script src="scripts/period-filters14331.js?v=143.531"></script>
 <script src="scripts/workspace14331.js?v=143.439"></script>
@@ -1390,15 +1389,15 @@
 <script src="scripts/workspace-consistency14343.js?v=143.475"></script>
 <link rel="stylesheet" href="styles/workspace-consistency14343.css?v=143.543">
 <script src="scripts/closing-eligibility14346.js?v=143.321"></script>
-<script src="scripts/prepared-workspace14364.js?v=143.547"></script>
+<script src="scripts/prepared-workspace14364.js?v=143.559"></script>
 <link rel="stylesheet" href="styles/font-size14380.css?v=143.80">
 <script src="scripts/font-size14380.js?v=143.364"></script>
 <script src="scripts/editor-protection14380.js?v=143.494"></script>
 <script src="scripts/undo143103.js?v=143.261"></script>
-<script src="scripts/receipt-settings.js?v=143.499"></script>
+<script src="scripts/receipt-settings.js?v=143.559"></script>
 <script src="scripts/notification-focus143139.js?v=143.375"></script>
 <link rel="stylesheet" href="styles/settings-stack143176.css?v=143.364">
-<script src="scripts/settings-stack143176.js?v=143.479"></script>
+<script src="scripts/settings-stack143176.js?v=143.559"></script>
 <link rel="stylesheet" href="styles/account-groups143180.css?v=143.491">
 <script src="scripts/organization-zoom143180.js?v=143.180"></script>
 <script src="scripts/account-groups143180.js?v=143.531"></script>

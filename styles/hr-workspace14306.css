@@ -286,3 +286,12 @@ body #hr-contracts .hr-employee-select14306{display:block;max-width:360px;margin
 .leave-balance489 [data-history]>div{display:grid;gap:3px;padding:6px 0;overflow-wrap:anywhere}
 .leave-balance489 [role=alert]:empty{display:none}
 @media(max-width:380px){.leave-balance489 .leave-entry489{grid-template-columns:1fr}}
+
+/* Annual company holiday manager within the existing HR dialog system. */
+.hr-dialog14306.holiday-manager559{width:min(820px,calc(100vw - 32px))}
+.holiday-manager559 .hr-dialog-body14306>label{max-width:150px;margin:8px 0}
+.holiday-manager559 .table-scroll{overflow-x:auto}
+.holiday-manager559 table{width:100%;border-collapse:collapse}
+.holiday-manager559 :is(td,th){padding:6px 8px;border-bottom:1px solid #d1dfd5;text-align:left;vertical-align:middle}
+.holiday-manager559 td:last-child .je-btn{margin:2px}
+.hr-news-dialog14309 article.accounting-news143189{border-left:4px solid #b42318}
