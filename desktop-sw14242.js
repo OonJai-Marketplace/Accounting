@@ -1,6 +1,6 @@
 /* Static application files only. Each release has an isolated cache.
    Never overwrite old version caches: open tabs may still require those bytes. */
-const VERSION='143.564',CACHE='ojm-desktop-shell-'+VERSION;
+const VERSION='143.565',CACHE='ojm-desktop-shell-'+VERSION;
 const FILES=[
  "scripts/desktop-status-dock.js?v=143.543",
  "docs/protocols/index.html?v=143.413",
@@ -39,7 +39,7 @@ const FILES=[
  "scripts/journal-generator257.js?v=143.527",
  "scripts/upcoming-plans280.js?v=143.531",
  "styles/upcoming-plans280.css?v=143.377",
- "scripts/receipt-workflow245.js?v=143.564",
+ "scripts/receipt-workflow245.js?v=143.565",
  "scripts/receipt-phone245.js?v=143.547",
  "scripts/journal-receipts224.js?v=143.494",
  "styles/journal-receipts224.css?v=143.498",
@@ -91,11 +91,11 @@ const FILES=[
  "scripts/module-dock14269.js?v=143.20",
  "scripts/desktop14245-2.js?v=143.492",
  "scripts/desktop14245-3.js?v=143.557",
- "scripts/desktop14245-4.js?v=143.562",
+ "scripts/desktop14245-4.js?v=143.565",
  "scripts/desktop14245-5.js?v=143.538",
  "scripts/desktop14245-6.js?v=143.552",
  "scripts/local-events14310.js?v=143.557",
- "scripts/offline14239.js?v=143.564",
+ "scripts/offline14239.js?v=143.565",
  "docs/UPDATE-v143.18.md",
  "docs/UPDATE-v143.19.md",
  "scripts/company-accounts14319.js?v=143.327",
@@ -230,7 +230,7 @@ const FILES=[
  "scripts/settings-groups14332.js?v=143.547",
  "styles/settings-groups14332.css?v=143.375",
  "styles/statutory14332.css?v=143.154",
- "scripts/phone-runtime14242.js?v=143.564",
+ "scripts/phone-runtime14242.js?v=143.565",
  "scripts/local-first14333.js?v=143.553",
  "scripts/session-cache14333.js?v=143.543",
  "scripts/year-window14333.js?v=143.543",
@@ -269,7 +269,7 @@ const FILES=[
  "scripts/workspace-consistency14343.js?v=143.475",
  "styles/workspace-consistency14343.css?v=143.543",
  "docs/UPDATE-v143.43.md",
- "phone-sw.js?v=143.564",
+ "phone-sw.js?v=143.565",
  "scripts/personal-journal1437.js?v=143.546",
  "docs/UPDATE-v143.44.md",
  "docs/UPDATE-v143.45.md",
@@ -289,7 +289,7 @@ const FILES=[
  "docs/UPDATE-v143.49.md",
  "setup/INSTALL-REPORT-POSTING-v143.49.sql",
  "scripts/corrections14231.js?v=143.330",
- "scripts/document-editor-v105.js?v=143.562",
+ "scripts/document-editor-v105.js?v=143.565",
  "scripts/hr-calendar-model14306.js?v=143.527",
  "scripts/opening-balances14234.js?v=143.546",
  "scripts/dashboard-warm-v112.js?v=143.547",

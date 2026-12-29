@@ -920,3 +920,10 @@ below it. Apply to new forms and existing unissued drafts only.
 line with the label. For fractional LAK totals retain two decimal places and
 spell decimal digits before Lao kip; preserve whole LAK and USD/THB wording.
 Apply to receipts, vouchers and invoices, including reopened saved forms.
+
+2026-12-29: In editable payment documents, mirror the header counterparty
+to the matching signatory name (Received from → Paid by, Pay to → Received by,
+Bill to → Acknowledged by; credit voucher → Acknowledged by). Keep the name
+editable; a manual edit including clearing disables autofill for that name.
+Do not fill a verifier or approver, and do not overwrite existing saved names.
+Preserve roles, numbering, journal records and the approved layout.

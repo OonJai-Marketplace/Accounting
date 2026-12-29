@@ -93,3 +93,39 @@ assert(settings.includes("paymentModern549:true,headerImage:'',footerImage:''"))
 root.innerHTML=R.html({type:'voucher',number:'OJM27-VA0101',displayDate:'01/01/2027',currency:'LAK',paymentMethod:'Cash',party:'Ryan',reference:'Personal account',rows:[{description:'Office supplies',reference:'1',amount:'150000'},{description:'Transport',reference:'1',amount:'50000'}]});
 fs.writeFileSync('/tmp/modern549.html','<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#ddd;color:#21382d;font:10pt Arial;line-height:1.15}.page{width:210mm;height:297mm;background:white;position:relative;padding:12mm 14mm;}table{border-collapse:collapse;margin:8pt 0}th{background:#e1eee2;color:#174f3d}footer{position:absolute;bottom:12mm;left:14mm;right:14mm}</style><div class="page">'+root.innerHTML+'<footer>'+R.paymentFooter549+'</footer></div>');
 console.log('PASS modern forms, credit semantics, editable date and amount, automatic totals, protected sequence, row expansion, signatures and footer.');
+// Editing the party mirrors only the correct signature while preserving manual
+// overrides, including an intentionally blank signature and reopened drafts.
+for(const [type,key,roleKey] of [['receipt','releaser','release-role'],['voucher','receiver','receive-role'],['invoice','receiver','receive-role']]){
+ const meta={kind:'E',documentType:type,currency:'LAK',paymentMethod:'Bank transfer'};
+ root.innerHTML=R.html({type,number:'sample',date:'2026-12-29'});
+ const party=root.querySelector('[data-voucher-date14299]').parentElement.parentElement.firstElementChild.querySelector('span');
+ const signature=root.querySelector('[data-receipt-field245="'+key+'"]');
+ const other=root.querySelector('[data-receipt-field245="'+(key==='receiver'?'releaser':'receiver')+'"]');
+ const role=root.querySelector('[data-receipt-field245="'+roleKey+'"]');
+ const defaultRole=role.textContent;
+ const editParty=value=>{party.textContent=value;R.syncPartyName565(root,meta,party.firstChild||party);R.syncFields(root,meta,0);};
+ other.textContent='Independent signatory';
+ editParty('Santos Cabbigat');assert.equal(signature.textContent,'Santos Cabbigat');assert.equal(other.textContent,'Independent signatory');
+ editParty('Santos Cabbigat Jr.');assert.equal(signature.textContent,'Santos Cabbigat Jr.');
+ editParty('');assert.equal(signature.textContent,'');
+ editParty('Santos Cabbigat');assert.equal(signature.textContent,'Santos Cabbigat');
+ role.textContent='Verified by';role.setAttribute('data-payment-role-custom560','1');R.syncFields(root,meta,0);
+ assert.equal(signature.textContent,'');assert.equal(other.textContent,'Independent signatory');
+ role.textContent=defaultRole;role.removeAttribute('data-payment-role-custom560');R.syncFields(root,meta,0);
+ assert.equal(signature.textContent,'Santos Cabbigat');
+ signature.textContent='Different person';R.syncPartyName565(root,meta,signature.firstChild);
+ editParty('Other counterparty');assert.equal(signature.textContent,'Different person');
+ signature.textContent='';R.syncPartyName565(root,meta,signature);
+ editParty('Another counterparty');assert.equal(signature.textContent,'');
+ const restored=w.document.createElement('div');restored.innerHTML=R.restoreDocument552(R.packDocument552(root.innerHTML),'sample');
+ const restoredSig=restored.querySelector('[data-receipt-field245="'+key+'"]');
+ const restoredParty=restored.querySelector('[data-voucher-date14299]').parentElement.parentElement.firstElementChild.querySelector('span');
+ restoredParty.textContent='Reopened edit';R.syncPartyName565(restored,meta,restoredParty);
+ assert.equal(restoredSig.dataset.paymentPartyName565,'manual');assert.equal(restoredSig.textContent,'');
+ // Older saved name without metadata is never overwritten.
+ restoredSig.removeAttribute('data-payment-party-name565');restoredSig.textContent='Previously saved name';
+ R.syncPartyName565(restored,meta,restoredParty);assert.equal(restoredSig.textContent,'Previously saved name');
+}
+assert(source.includes("'data-payment-party-name565'"));
+assert(source.includes('Receipt245.syncPartyName565(root,model.voucher14299,n)'));
+console.log('PASS payment counterparty autofill, live edits, manual overrides, role changes and saved data.');

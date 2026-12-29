@@ -1,1 +1,1 @@
-{"version": "143.564", "changes": ["Payment receipt, voucher and invoice: preserve both decimal digits on fractional LAK amounts, spell the decimal before Lao kip, and align the complete wrapping amount in words on the first baseline with its label. Works on reopening saved forms."]}
+{"version": "143.565", "changes": ["Payment documents: automatically copy the header counterparty to the corresponding signature name. Keep manual name edits and custom signatory roles independent."]}

@@ -89,6 +89,29 @@ function syncMoney(root,meta,amount){
  const doc=root.ownerDocument,anchor=doc.getSelection()?.anchorNode,active=(anchor?.nodeType===1?anchor:anchor?.parentElement)?.closest('td');
  root.querySelectorAll('table[data-voucher-table14298] tbody tr').forEach(row=>{const cell=row.cells[2],raw=cell?.textContent.trim().replace(/,/g,'');if(!raw||cell===active&&doc.hasFocus()||!/^\d+(?:\.\d{1,2})?$/.test(raw))return;const value=fmt(Number(raw),currency);if(cell.textContent!==value)cell.textContent=value;});
 }
+// Mirror only the counterparty's corresponding signature name. A manually
+// edited name (even an intentionally empty one) is independent of the header.
+// Persist the mode with the editable document, not in a shared global state.
+function syncPartyName565(root,meta,editedNode){
+ if(!root||meta?.kind==='H')return;
+ const type=meta?.documentType||root.querySelector('table[data-payment-modern549][data-voucher-table14298]')?.dataset.voucherTable14298.slice(8);
+ const spec={receipt:['Received from','releaser','release-role','Paid by'],voucher:['Pay to','receiver','receive-role','Received by'],invoice:['Bill to','receiver','receive-role','Acknowledged by']}[type];
+ if(!spec)return;
+ const [caption,key,roleKey,defaultRole]=spec;
+ const field=[...root.querySelectorAll('[data-payment-modern549] > p')].find(p=>p.querySelector(':scope > strong')?.textContent.trim()===caption)?.querySelector(':scope > span');
+ const pair=root.querySelector('[data-payment-modern549][data-receipt-field245="signatures"]');
+ const name=pair?.querySelector('[data-receipt-field245="'+key+'"]'),role=pair?.querySelector('[data-receipt-field245="'+roleKey+'"]');
+ if(!field||!name||!role)return;
+ const edited=editedNode?.nodeType===1?editedNode:editedNode?.parentElement;
+ if(edited&&name.contains(edited)){name.dataset.paymentPartyName565='manual';return;}
+ if(edited&&field.contains(edited)&&!name.dataset.paymentPartyName565&&!name.textContent.trim())name.dataset.paymentPartyName565='auto';
+ if(name.dataset.paymentPartyName565!=='auto')return;
+ // A verifier/approver is not automatically the payer/payee. Credit forms
+ // acknowledge a recipient rather than assert a cash payment.
+ const expected=type==='voucher'&&meta.paymentMethod==='Credit'?'Acknowledged by':defaultRole;
+ const value=role.textContent.trim()===expected?field.textContent.trim():'';
+ if(name.textContent!==value){name.textContent=value;if(!value)name.append(root.ownerDocument.createElement('br'));}
+}
 function syncFields(root,meta,amount){
  layoutAmountWords564(root);
  syncMoney(root,meta,amount);
@@ -119,6 +142,7 @@ function syncFields(root,meta,amount){
   const name=receive?(type==='invoice'||credit?'Acknowledged by':'Received by'):(type==='invoice'?'Issued by':credit?'Authorized by':compact||type==='receipt'?'Paid by':'Released by');
   const text=name+(compact?'':' (name and signature)');if(label.textContent!==text)label.textContent=text;
  }
+ syncPartyName565(root,meta);
  const hasAmount=[...root.querySelectorAll('table[data-voucher-table14298] tbody tr')].some(r=>r.cells[2]?.textContent.trim());
  root.querySelectorAll('[data-receipt-field245="words"]').forEach(n=>{const value=!hasAmount?'':amount===null?'—':amountWords(amount,meta.currency||'');if(n.textContent!==value)n.textContent=value;});
  root.querySelectorAll('[data-receipt-choice249]').forEach(n=>{const [field,value]=n.dataset.receiptChoice249.split(':');const checked=meta[field]===value;const html=choiceMark(checked)+' '+(value==='Bank transfer'?'Bank':value);if(n.dataset.checked250!==String(checked)){n.innerHTML=html;n.dataset.checked250=String(checked);}});
@@ -304,5 +328,5 @@ function restoreDocument552(html,number){
  t.content.querySelectorAll('[data-voucher-number14299]').forEach(n=>n.textContent=number);
  return t.innerHTML;
 }
-window.Receipt245={packDocument552,restoreDocument552,upgradeHeader551,paymentFooter549,upgradeLayout,amountWords,groupAmount,formatAmount,choices,syncFields,html,total,fmt,esc,frameHTML,expandForm,savedPage,delivery,release,pdf,base64,script};
+window.Receipt245={syncPartyName565,packDocument552,restoreDocument552,upgradeHeader551,paymentFooter549,upgradeLayout,amountWords,groupAmount,formatAmount,choices,syncFields,html,total,fmt,esc,frameHTML,expandForm,savedPage,delivery,release,pdf,base64,script};
 })();
