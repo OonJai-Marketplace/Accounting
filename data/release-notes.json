@@ -1,6 +1,6 @@
 {
-  "version": "143.555",
+  "version": "143.556",
   "changes": [
-    "HR attendance shows distance from Oon Jai Marketplace, GPS accuracy and a map link. HR administrators can review offsite clock-ins and requested arrival corrections."
+    "Google authorization and automatic accounting archive synchronization status are visible in Account & Handover."
   ]
 }

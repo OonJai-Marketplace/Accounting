@@ -1,5 +1,5 @@
 {
-  "release": "143.555",
+  "release": "143.556",
   "comparisonBaseline": "v143.16 / 14d724e15c057bbd4e63324754f89959ea48a784",
   "files": [
     {
@@ -89,12 +89,12 @@
     },
     {
       "path": "desktop-sw14242.js",
-      "sha256": "befa7594a87f2f781e4fb17c9a929477f2da7788f43e8f72d94f0033a3288d6b",
+      "sha256": "39ff51c9a42a3103a3a9238817ee06ffe280c4bf77471d02113173d5d5d22d41",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
       "path": "desktop.html",
-      "sha256": "b7312374e7b1167890f15ae20d5d242088172519211b3c03b69ddf0563530a5e",
+      "sha256": "ee81d5d24e92b0979271c91e90cc78f69e2073924234df863e0237ded0ce669a",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -119,12 +119,12 @@
     },
     {
       "path": "phone-sw.js",
-      "sha256": "c2c012b254bb00668781954a86d4b3fbff1bce4a66c79f87ef3c0269c2fd031f",
+      "sha256": "8ae359dfb94747306b3e7bbae4fd35abc6bf05d0dbec5cc608ad2bcf843fd72d",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
       "path": "phone.html",
-      "sha256": "1d8f2c86d04bb5d152d74cef547147051218cb9861b470f7183c2f40c0490908",
+      "sha256": "2f2451d7233a9dfa6e0e047cd59e35edd89a99793f59e85a67b7ab4f93b174e6",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1108,7 +1108,7 @@
     },
     {
       "path": "scripts/local-events14310.js",
-      "sha256": "6c8f83b4bf23bbd9b99cdbf09709abb43a57434876442406576b91ece4784213",
+      "sha256": "cbbe85a789dee68b918179f5c1375b75508ba21d6779a2584f5d28e055ed88c8",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1198,7 +1198,7 @@
     },
     {
       "path": "scripts/offline14239.js",
-      "sha256": "5b42e146923215fee7e664f9e6fe171f6827677ca309368918826624dbdf6e38",
+      "sha256": "33d38c5ec498c7b5073e7be2ff3093c5e04e2ce8eea84c846b6569a771cd0974",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1323,7 +1323,7 @@
     },
     {
       "path": "scripts/phone-runtime14242.js",
-      "sha256": "88736c0d7637535e78bf02ab618859f6b488a5558e7cb7c1d4792b4d9262a0d5",
+      "sha256": "0e060fffd8bc0edf7ef37aca9c77c558aee8129a605e0c5e924a5b0cb6a5a647",
       "effect": "The component may differ from the tested release; reload and investigate this file."
     },
     {
@@ -1718,7 +1718,7 @@
     },
     {
       "path": "scripts/update14390.js",
-      "sha256": "004139ea7a43c4bf40b15aae4beec7e4e5a69425ab4d4a4626938017f9bd53c6",
+      "sha256": "c65db4e58ff95acd63d92056e2fd1ba98378c0647905cb65604f7c4f0c9ad012",
       "effect": "Reload the current release and investigate mixed or changed files."
     },
     {
@@ -2881,7 +2881,7 @@
     },
     {
       "path": "update.html",
-      "sha256": "1d5de61f9cdb653b947b9681272def7edc8dc33c0445af6bd52564b5a3cf9b9f",
+      "sha256": "59a934681c399e742b7d48e3278564c386c59bac80af6571a6fd8143dce003ba",
       "effect": "Reload the current release and investigate mixed or changed files."
     }
   ],

@@ -1,6 +1,6 @@
 /* Static application files only. Each release has an isolated cache.
    Never overwrite old version caches: open tabs may still require those bytes. */
-const VERSION='143.555',CACHE='ojm-desktop-shell-'+VERSION;
+const VERSION='143.556',CACHE='ojm-desktop-shell-'+VERSION;
 const FILES=[
  "scripts/desktop-status-dock.js?v=143.543",
  "docs/protocols/index.html?v=143.413",
@@ -90,12 +90,12 @@ const FILES=[
  "scripts/feedback-viewport14295.js?v=143.20",
  "scripts/module-dock14269.js?v=143.20",
  "scripts/desktop14245-2.js?v=143.492",
- "scripts/desktop14245-3.js?v=143.555",
+ "scripts/desktop14245-3.js?v=143.556",
  "scripts/desktop14245-4.js?v=143.554",
  "scripts/desktop14245-5.js?v=143.538",
  "scripts/desktop14245-6.js?v=143.552",
- "scripts/local-events14310.js?v=143.375",
- "scripts/offline14239.js?v=143.555",
+ "scripts/local-events14310.js?v=143.556",
+ "scripts/offline14239.js?v=143.556",
  "docs/UPDATE-v143.18.md",
  "docs/UPDATE-v143.19.md",
  "scripts/company-accounts14319.js?v=143.327",
@@ -230,7 +230,7 @@ const FILES=[
  "scripts/settings-groups14332.js?v=143.547",
  "styles/settings-groups14332.css?v=143.375",
  "styles/statutory14332.css?v=143.154",
- "scripts/phone-runtime14242.js?v=143.555",
+ "scripts/phone-runtime14242.js?v=143.556",
  "scripts/local-first14333.js?v=143.553",
  "scripts/session-cache14333.js?v=143.543",
  "scripts/year-window14333.js?v=143.543",
@@ -269,7 +269,7 @@ const FILES=[
  "scripts/workspace-consistency14343.js?v=143.475",
  "styles/workspace-consistency14343.css?v=143.543",
  "docs/UPDATE-v143.43.md",
- "phone-sw.js?v=143.555",
+ "phone-sw.js?v=143.556",
  "scripts/personal-journal1437.js?v=143.546",
  "docs/UPDATE-v143.44.md",
  "docs/UPDATE-v143.45.md",
