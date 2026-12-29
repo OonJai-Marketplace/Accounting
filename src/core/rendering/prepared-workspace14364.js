@@ -10,7 +10,7 @@ function groups(id){if(id==='dashboard')return ['journal','payroll','review','re
 function signature(id){const keys=groups(id),out=[actor(),client(),window.workspaceRequest138?.target||'',...keys.map(k=>versions[k])];
  if(keys.includes('reference'))out.push(AccountingStore.accounts,AccountingStore.subAccounts,CurrencyStore.currencies);
  if(keys.includes('journal'))out.push(JournalModule.entries,PeriodReview.periods,window.preparedViews14340?.revision?.());
- if(keys.includes('payroll'))out.push(Work82.employees,Work82.leaves,Work82.runs,Work82.reports,JSON.stringify(window.hrCalendar14306?.config()?.employeeOrder143154||[]));
+ if(keys.includes('payroll'))out.push(Work82.employees,Work82.leaves,Work82.runs,Work82.reports,window.hrCalendar14306?.state.settings,window.hrCalendar14306?.state.rows,JSON.stringify(window.hrCalendar14306?.config()?.employeeOrder143154||[]));
  if(['payroll-entries','payroll-deductions','hr-attendance'].includes(id))out.push(Work82.run,Work82.employee,Work82.runRecord?.id,Work82.run?.month,Work82.run?.status);
  if(id==='payroll-overview')out.push(Work82.run?.status==='finalized'?Work82.run:JSON.stringify(Work82.run),typeof appLocalDate==='function'?appLocalDate().slice(0,7):'');
  if(keys.includes('review'))out.push(typeof reviewStaffJournals==='undefined'?null:reviewStaffJournals,typeof liveProfiles==='undefined'?null:liveProfiles,typeof activeSubUserId==='undefined'?'':activeSubUserId,DemoAccess.submissions);
@@ -42,18 +42,15 @@ function renderer(id){
  if(id==='sub-accounts')return ()=>renderSubAccountsTable();
  if(id==='transactions-recurring')return ()=>{window.renderSchedules14364?.();window.renderRecurringWarnings?.()};
  if(id.startsWith('tax-'))return ()=>window.taxReports102?.render();
- if(id==='hr-calendar')return ()=>window.hrCalendar14306?.render();
  if(id.startsWith('hr-'))return ()=>window.renderHr99?.();
  if(id.startsWith('payroll-')||['transactions-budget14313','report-subusers82','report-financing82','report-payroll'].includes(id))return ()=>window.renderWork82?.();
  if(id.startsWith('report-')&&typeof reportNames79!=='undefined'&&reportNames79[id.replace(/^report-(open-)?/,'')])return ()=>renderReports79();
  if(id==='report-reconciliation')return ()=>window.workspace14337?.summary();
- if(id==='local-events')return ()=>window.localEvents14364?.render();
  return null;
 }
 async function build(initial=true,all=initial&&!window.startup14257?.restoring&&!window.startup14257?.onDemand?.()){if(pendingBuild){if(initial&&!all){const who=actor(),db=client();return pendingBuild.then(()=>actor()===who&&client()===db?build(initial,all):undefined);}return pendingBuild;}const who=actor(),db=client();if(!who)return;if(owner!==who||ownerClient!==db){prepared.clear();shelves.clear();owner=who;ownerClient=db}
  pendingBuild=Promise.resolve().then(async()=>{building=true;const reportKind=typeof Reports79==='undefined'?null:Reports79.kind;
  try{
-  if(initial&&current()==='local-events'&&liveProfile?.role==='admin'&&allowed('local-events'))await window.localEvents14364?.load();
   if(actor()!==who||client()!==db)throw Error('Account changed while preparing screens.');
   if(all&&allowed('report-bs'))window.prepareReportDefaults14364?.();
   const initialView=current();

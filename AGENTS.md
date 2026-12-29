@@ -887,3 +887,16 @@ Google Sheets connection, administrator handover, saved account and connection
 status to Settings → Accounting → Google Drive and Sheets. Preserve existing
 company credentials, receipt destinations, news review and calendar data,
 permissions and explicit authentication. Do not create a duplicate integration.
+
+2026-12-29 calendar consolidation: the floating Company Calendar is the only
+calendar workspace; News opens as a dedicated window from the notification bell.
+Remove the News and Events main navigation, retaining Settings → Accounting →
+Google Drive and Sheets for its integration. Fixed annual holidays repeat from
+an explicit effective year; movable annual holidays have no attendance effect
+until year-specific dates are confirmed. Existing public holidays can be adjusted
+for a year or adopted as annual rules without duplicates; earlier saved events,
+approved leave and finalized/correction payroll snapshots remain intact.
+Annual rules, dates, employee scope and holiday pay use the same shared HR
+calendar settings and day calculation, with version-checked online saves.
+Invalidate prepared HR/payroll views when the calendar changes; no new polling,
+database tables, automatic news approval or rewrite of accounting records.

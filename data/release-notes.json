@@ -1,6 +1,7 @@
 {
-  "version": "143.558",
+  "version": "143.559",
   "changes": [
-    "Settings: News and Events Google Sheets connection, administrator handover and status now live under Accounting \u2192 Google Drive and Sheets. News and Calendar stay in News and Events."
+    "Calendar: annual fixed or movable company holidays, year-specific confirmed dates, individual employee settings and one-time holidays use the shared HR and payroll calendar.",
+    "Navigation: full Calendar in the floating calendar shortcut; News in the notification bell. Removed the News and Events sidebar, keeping its Google Sheets connection in Accounting Settings."
   ]
 }

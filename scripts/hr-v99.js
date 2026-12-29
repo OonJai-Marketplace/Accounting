@@ -94,7 +94,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  let hr=document.getElementById('nav-module-hr');if(!hr){hr=document.createElement('div');hr.id='nav-module-hr';hr.className='nav-category';hr.dataset.module='hr';
  hr.innerHTML='<div class="nav-header" onclick="activateCategory(this, \'payroll-employees\')">Human Resources <span class="arrow">▼</span></div><div class="nav-links"></div>';nav.before(hr)}
  const links=hr.querySelector('.nav-links'),employees=nav.querySelector('[onclick*="payroll-employees"]');if(employees){employees.textContent='Employee';if(!links.querySelector('[onclick*="payroll-employees"]'))links.append(employees);else employees.remove()}
- for(const [id,label] of [['hr-attendance','Attendance'],['hr-leave','Leave'],['hr-assessments','Assessment'],['hr-contracts','Contract Documents'],['hr-calendar','Calendar']]){
+ for(const [id,label] of [['hr-attendance','Attendance'],['hr-leave','Leave'],['hr-assessments','Assessment'],['hr-contracts','Contract Documents']]){
  if(!links.querySelector(`[onclick*="${id}"]`)){const b=document.createElement('button');b.type='button';b.className='tab-btn';b.textContent=label;b.setAttribute('onclick',`switchTab('${id}')`);links.append(b)}
  if(!document.getElementById(id)){const section=document.createElement('div');section.id=id;section.dataset.module='hr';section.className='tab-content';document.getElementById('payroll-overview').parentElement.append(section)}
  }nav.before(hr);window.applyGranularPermissionAccess?.();

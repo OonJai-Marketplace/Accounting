@@ -9,7 +9,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
    reads++;return r.fulfill({json:record});
  });
  await page.route('**/rest/v1/rpc/accounting_auto_archive_status',r=>r.fulfill({json:{authorized:true,google_token_current:true,google_email:'news@example.org',enabled:true}}));
- assert.equal(await page.locator('#nav-module-local-events button').count(),2);
+ assert.equal(await page.locator('#nav-module-local-events button').count(),0);
  assert.equal(await page.locator('#local-events-account').count(),0);
  await page.evaluate(()=>{switchTab('settings-accounting');settingsStack143176.open('google')});
  const host=page.locator('#googleSheets143129 #newsSheetsSettings143558');
@@ -24,7 +24,7 @@ const assert=require('node:assert/strict'),create=require('./phase0-browser-fixt
  await page.evaluate(()=>settingsStack143176.open('accounting'));await host.waitFor({state:'hidden'});
  await page.evaluate(()=>settingsStack143176.open('google'));await host.waitFor({state:'visible'});
  assert.equal(await host.locator('[name=chatgptAccountEmail]').inputValue(),'next@example.org');
- await page.evaluate(()=>switchTab('local-events'));await host.waitFor({state:'hidden'});
+ await page.evaluate(()=>switchTab('dashboard'));await host.waitFor({state:'hidden'});
  await page.evaluate(()=>switchTab('local-events-account'));await host.waitFor({state:'visible'});
  assert.equal(await page.locator('#newsSheetsSettings143558').count(),1);
  console.log('PASS relocated configuration, original receipt settings preserved, shared email save, connection display, navigation and legacy redirect');
