@@ -179,7 +179,13 @@
     });
   }
   function confirmDialog(title,text,label='Continue',input=false){return phoneDialog14370(()=>{$('dialogBody').innerHTML='<h2>'+esc(title)+'</h2><p>'+esc(text)+'</p>'+(input?'<label>Reason<textarea id="dialogReason" required></textarea></label>':'');$('dialogButtons').innerHTML='<button class="btn" value="cancel">Cancel</button><button class="btn primary" value="yes">'+esc(label)+'</button>';},()=>input?$('dialogReason').value.trim():true);}
-  function chooseReportTypes14294(types,month){return phoneDialog14370(()=>{$('dialogBody').innerHTML='<h2>Submit for review</h2><p>'+esc(month)+'</p>'+submissionReconciliation14345.types(types,'phoneReportTypes14346');$('dialogButtons').innerHTML='<button class="btn" value="cancel">Cancel</button><button class="btn primary" value="yes" disabled>Submit</button>';const submit=$('dialogButtons').querySelector('[value=yes]');submissionReconciliation14345.bindTypes($('dialogBody'));$('dialogBody').onchange=()=>{submit.disabled=!$('dialogBody').querySelector('input:checked')};},()=>{const chosen=[...$('dialogBody').querySelectorAll('input:checked')].map(n=>n.value);return chosen.length?chosen:false});}
+  function chooseReportTypes14294(types,batches){return phoneDialog14370(()=>{
+    const options=batches.map(j=>'<option value="'+esc(j.id)+'">'+esc(String(j.period_start).slice(0,7))+' · '+j.lineCount+' saved lines</option>').join('');
+    $('dialogBody').innerHTML='<h2>Submit for review</h2><label>Reporting period<select id="phoneSubmitPeriod143570">'+options+'</select></label>'+submissionReconciliation14345.types(types,'phoneReportTypes14346');
+    $('dialogButtons').innerHTML='<button class="btn" value="cancel">Cancel</button><button class="btn primary" value="yes" disabled>Submit</button>';
+    const submit=$('dialogButtons').querySelector('[value=yes]');submissionReconciliation14345.bindTypes($('dialogBody'));
+    $('dialogBody').onchange=()=>{submit.disabled=!$('dialogBody').querySelector('input:checked')};
+  },()=>{const chosen=[...$('dialogBody').querySelectorAll('input:checked')].map(n=>n.value),id=$('phoneSubmitPeriod143570').value;return chosen.length&&batches.some(j=>j.id===id)?{id,types:chosen}:false});}
 
   async function openReceipt245(){
     if(!isAdmin()||S.saving||S.submitting)return;

@@ -203,7 +203,33 @@ function ready(){card=$('journalEntry98');if(!card||!window.entry1430)return;anc
  const post=window.submitJournalEntry;window.submitJournalEntry=function(...args){return scope?save():post.apply(this,args)};
  const clear=window.clearJournalEntry;window.clearJournalEntry=function(...args){if(!scope)return clear.apply(this,args);restore({mode:entry1430.mode,date:$('jeTransDate').value,rows:[],single:[],memo:''});remember();label()};
  const openReview=window.openWorkspaceReview;window.openWorkspaceReview=function(id,mode,...args){if(desktop()&&mode!=='history'&&$('personalWorkspace1437')?.dataset.owner===String(id))return show(String(id),'review');if(desktop()&&mode==='history'&&$('personalWorkspace1437')?.dataset.owner===String(id))return show(String(id),'history');return openReview.call(this,id,mode,...args)};
- const submit=window.submitWorkspaceForReview;window.submitWorkspaceForReview=function(id,...args){const actor=liveProfile?.id,client=ojmDb,current=()=>actor===liveProfile?.id&&client===ojmDb;if(window.offline14239?.pendingOwner(id))return showCenterStatus('Sync all pending entries for this user before submitting for review.',true);const d=scope===id?capture():readDraft(id);if(d&&(d.memo?.trim()||d.rows?.some(r=>r.account||r.dr||Object.values(r.credits||{}).some(Boolean))))return showCenterStatus('Post or reset your unfinished personal entry before submitting.',true);return (async()=>{try{const s=state(id),batches=journals(id).filter(j=>j.lines?.length&&(s.correction?j.status==='returned'&&j.id===s.correction:j.status==='draft'));if(await Reports14253.submit(batches)){if(!current())return;s.correction=null;await loadStaffJournalsForReview();if(current())showCenterStatus('Submitted for review.')}}catch(e){if(current())showCenterStatus(e.message,true)}})()};
+ const submissions=new Set();
+ window.submitWorkspaceForReview=async function(id){
+   const actor=liveProfile?.id,client=ojmDb,current=()=>actor===liveProfile?.id&&client===ojmDb;
+   if(!actor||!client)return;
+   const action=id===actor?'sub-users-workspace':'user-entry-review';
+   if(!access113.can(action,'edit'))return showCenterStatus('Submission is not enabled for this workspace.',true);
+   const token=key(id);if(submissions.has(token))return;
+   const hasUnfinished=()=>{const d=scope===id?capture():readDraft(id);return d&&(d.memo?.trim()||d.rows?.some(r=>r.account||r.dr||Object.values(r.credits||{}).some(Boolean))||d.single?.some(r=>Number(String(r.amount||'').replaceAll(',',''))>0))};
+   const blocked=()=>window.offline14239?.pendingOwner(id)||busy||hasUnfinished();
+   if(blocked())return showCenterStatus('Post or reset unfinished entries and sync pending entries before submitting.',true);
+   const s=state(id),correction=s.correction;submissions.add(token);
+   try{
+     // Submission is an explicit online action. Use the authorized complete
+     // report inbox, not the potentially stale startup/period display snapshot.
+     const read=()=>client.rpc('review_inbox14229');
+     const result=await (window.offline14239?.freshReads?offline14239.freshReads(read):read());
+     if(!current()||s.correction!==correction)return;
+     if(result.error)throw Error(result.error.message);
+     if(!Array.isArray(result.data))throw Error('The complete report data could not be read. Refresh and retry.');
+     if(blocked())return showCenterStatus('Post or reset unfinished entries and sync pending entries before submitting.',true);
+     const batches=result.data.filter(j=>String(j.owner_id)===String(id)&&(correction?j.status==='returned'&&j.id===correction:j.status==='draft'))
+       .map(j=>({...j,lines:(j.lines||[]).filter(l=>!l.voided_at&&l.status!=='voided'&&!l.journal_entry_id)}))
+       .filter(j=>j.lines.length).sort((a,b)=>String(b.period_start).localeCompare(String(a.period_start)));
+     if(!batches.length)return showCenterStatus('There are no unsubmitted saved entries ready for review.');
+     if(await Reports14253.submit(batches)){if(!current())return;s.correction=null;await loadStaffJournalsForReview();if(current())showCenterStatus('Submitted for review.')}
+   }catch(e){if(current())showCenterStatus(e.message,true)}finally{submissions.delete(token)}
+ };
  const logout=window.logoutDemoUser;window.logoutDemoUser=function(...args){detach();return logout.apply(this,args)};
  for(const type of ['input','change'])card.addEventListener(type,()=>{if(scope&&!restoring){card._requestKey1437='pj-'+crypto.randomUUID();remember();label()}});
  window.addEventListener('staff-retried14234',e=>{const d=e.detail;if(d.actor!==liveProfile?.id)return;const k=key(d.owner),saved=drafts.get(k);if(saved?.requestKey===d.key){drafts.delete(k);if(scope===d.owner&&card._requestKey1437===d.key){restore(null);remember();label()}}});
