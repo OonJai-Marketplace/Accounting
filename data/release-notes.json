@@ -1,6 +1,7 @@
 {
-  "version": "143.570",
+  "version": "143.571",
   "changes": [
-    "Sub-user submissions now select from saved open reports across periods, independent of the history filter; desktop checks fresh authorized reports. Reconciliation, ownership, pending-entry checks and duplicate protection are retained."
+    "Petty cash liquidation now includes the previous closing balance and main-journal funding, plus unposted report movements only. Existing approved snapshots and journals are preserved.",
+    "Includes the bulk submission correction from 143.570."
   ]
 }
