@@ -1,6 +1,6 @@
 {
-  "version": "143.566",
+  "version": "143.567",
   "changes": [
-    "HR: separate active and inactive employees, and open the employee-maintained personal profile from each employee record. Unjai Hub supports Lao and English personal, emergency and salary payment details."
+    "HR: employees can save multiple salary bank accounts with separate currencies and payment QR images in Unjai Hub; Accounting HR displays every account. Existing salary payment details are preserved."
   ]
 }

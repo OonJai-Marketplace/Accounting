@@ -18,7 +18,7 @@ async function body(req:Request){
   if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')||!req.body)throw Error();
   const reader=req.body.getReader(),decoder=new TextDecoder();let n=0,s='';
   for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;
-    if(n>500000){await reader.cancel();throw Error();}s+=decoder.decode(value,{stream:true});}
+    if(n>1450000){await reader.cancel();throw Error();}s+=decoder.decode(value,{stream:true});}
   const b=JSON.parse(s+decoder.decode());if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;
 }
 Deno.serve(async req=>{
