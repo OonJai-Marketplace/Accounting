@@ -286,3 +286,17 @@ body #hr-contracts .hr-employee-select14306{display:block;max-width:360px;margin
 .leave-balance489 [data-history]>div{display:grid;gap:3px;padding:6px 0;overflow-wrap:anywhere}
 .leave-balance489 [role=alert]:empty{display:none}
 @media(max-width:380px){.leave-balance489 .leave-entry489{grid-template-columns:1fr}}
+
+/* Employee-submitted record, shown alongside the company-managed employment form. */
+.hr-submitted-profile143568{padding:14px;border:1px solid #bfd3c5;border-radius:8px;margin-bottom:16px;background:#fff}
+.hr-profile-heading143568{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.hr-profile-heading143568 h4,.hr-submitted-profile143568 h4{margin:0 0 8px;font-size:14px}
+.hr-profile-status143568{color:#526b5a;font-size:12px;margin:0 0 12px}
+.hr-profile-grid143568{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.hr-profile-grid143568>section{min-width:0}
+.hr-submitted-profile143568 dl{margin:0 0 10px}
+.hr-profile-bank143568{border:1px solid #d1dfd5;border-radius:6px;padding:12px}
+.hr-profile-photo143568{width:80px;height:80px;object-fit:cover;border-radius:50%;margin:0 0 12px}
+.hr-profile-qr143568{display:block;max-width:min(100%,240px);height:auto}
+a.hr-profile-name143568{background:none;border:0;padding:0;color:inherit;text-align:left;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+@media(max-width:650px){.hr-profile-grid143568{grid-template-columns:1fr}.hr-submitted-profile143568{padding:10px}}

@@ -1,1 +1,1 @@
-{"version": "143.567", "changes": ["HR: employees can save multiple salary bank accounts with separate currencies and payment QR images in Unjai Hub; Accounting HR displays every account. Existing salary payment details are preserved."]}
+{"version": "143.568", "changes": ["HR: employee-submitted profiles are visible directly in employee records and from employee names. Fresh personal, emergency and salary bank details can be refreshed without changing company payroll records."]}
