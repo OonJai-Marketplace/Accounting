@@ -18,7 +18,7 @@ async function body(req:Request){
   if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json')||!req.body)throw Error();
   const reader=req.body.getReader(),decoder=new TextDecoder();let n=0,s='';
   for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;
-    if(n>16384){await reader.cancel();throw Error();}s+=decoder.decode(value,{stream:true});}
+    if(n>500000){await reader.cancel();throw Error();}s+=decoder.decode(value,{stream:true});}
   const b=JSON.parse(s+decoder.decode());if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;
 }
 Deno.serve(async req=>{
@@ -38,6 +38,14 @@ Deno.serve(async req=>{
       return send(200,await submitClock(db,req,await digest(bearer)));
     }
     let b;try{b=await body(req);}catch{return send(400,{error:'Invalid request.'});}
+    if(b.action!=='profileSave'&&JSON.stringify(b).length>16384)return send(400,{error:'Invalid request.'});
+    if(['profile','profileSave'].includes(b.action)){
+      if(!hr)return send(401,{error:'Sign in to HR.'});
+      if(b.action==='profileSave'&&(!Number.isSafeInteger(b.revision)||b.revision<0||!b.data||typeof b.data!=='object'||Array.isArray(b.data)))return send(400,{error:'Invalid profile.'});
+      const result=await db.rpc('employee_hr_personal_profile',{p_digest:await digest(bearer),p_action:b.action==='profile'?'read':'save',p_data:b.data??{},p_revision:b.revision??0});
+      if(result.error)return send(result.error.message==='Profile changed. Refresh before saving.'?409:400,{error:result.error.code==='P0001'?result.error.message:'Check the profile details.'});
+      return result.data?send(200,result.data):send(401,{error:'Sign in to HR.'});
+    }
     if(b.action==='locationClock'){
       if(!hr)return send(401,{error:'Sign in to HR.'});
       if(!validId(b.data?.submission))return send(400,{error:'Invalid submission.'});
@@ -87,7 +95,10 @@ Deno.serve(async req=>{
         probationary:result.data.employee.data.employmentStatus==='probationary',today:result.data.today,history:result.data.history});
       if(b.action==='dashboard'){
         const clock=await clockRpc(db,await digest(bearer),'today',{});
-        return send(200,{...result.data,clock,serverNow:new Date().toISOString()});
+        const personal=await db.rpc('employee_hr_personal_profile',{p_digest:await digest(bearer),p_action:'read'});
+        if(personal.error)throw personal.error;
+        if(!personal.data)return send(401,{error:'Sign in to HR.'});
+        return send(200,{...result.data,clock,serverNow:new Date().toISOString(),profilePhoto:personal.data.data.photo,profileName:personal.data.data.nameEnglish,profileComplete:personal.data.revision>0});
       }
       if(b.action==='attendance'){
         const clocks=await clockRpc(db,await digest(bearer),'month',fields);
@@ -97,12 +108,18 @@ Deno.serve(async req=>{
       }
       return send(200,result.data);
     }
-    if(!['list','save','history','clockPhoto'].includes(b.action))return send(400,{error:'Unknown operation.'});
+    if(!['list','save','history','clockPhoto','adminProfile'].includes(b.action))return send(400,{error:'Unknown operation.'});
     if(!bearer||hr)return send(403,{error:'Active Accounting administrator required.'});
     let actor;try{actor=await administrator(req);}catch{return send(403,{error:'Active Accounting administrator required.'});}
     const claims=JSON.parse(atob(bearer.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
     if(!uuid(claims.session_id))return send(403,{error:'Sign in again.'});
     if(b.action==='clockPhoto')return send(200,await signedClockPhoto(db,actor.user.id,claims.session_id,b.eventId));
+    if(b.action==='adminProfile'){
+      if(!uuid(b.id))return send(400,{error:'Choose an employee.'});
+      const result=await db.rpc('employee_hr_admin_profile',{p_actor:actor.user.id,p_sid:claims.session_id,p_employee:b.id});
+      if(result.error)return send(403,{error:'Active Accounting administrator required.'});
+      return result.data?send(200,result.data):send(404,{error:'Employee not found.'});
+    }
     const data:Record<string,unknown>={};
     if(b.action!=='list'){if(!uuid(b.id))return send(400,{error:'Choose an employee.'});data.id=b.id;}
     if(b.action==='save'){

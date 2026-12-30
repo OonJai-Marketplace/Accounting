@@ -927,3 +927,11 @@ Bill to → Acknowledged by; credit voucher → Acknowledged by). Keep the name
 editable; a manual edit including clearing disables autofill for that name.
 Do not fill a verifier or approver, and do not overwrite existing saved names.
 Preserve roles, numbering, journal records and the approved layout.
+
+2026-12-30: employee directory clearly separates active and inactive employees.
+Unjai Hub employees maintain their own bilingual personal profile, birthday-derived
+age, contact and emergency details, private profile photo and salary bank/QR details.
+HR opens the shared profile on demand using the existing employee ID and admin
+session. Keep employee-entered information separate from the HR login email,
+employment status, payroll calculations, salary and finalized records; no polling.
+New employees still require HR account creation before portal sign-in.

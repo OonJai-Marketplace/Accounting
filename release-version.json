@@ -1,1 +1,1 @@
-{"version": "143.565", "changes": ["Payment documents: automatically copy the header counterparty to the corresponding signature name. Keep manual name edits and custom signatory roles independent."]}
+{"version": "143.566", "changes": ["HR: separate active and inactive employees, and open the employee-maintained personal profile from each employee record. Unjai Hub supports Lao and English personal, emergency and salary payment details."]}
