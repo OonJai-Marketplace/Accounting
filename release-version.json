@@ -1,1 +1,1 @@
-{"version": "143.568", "changes": ["HR: employee-submitted profiles are visible directly in employee records and from employee names. Fresh personal, emergency and salary bank details can be refreshed without changing company payroll records."]}
+{"version": "143.569", "changes": ["Document editor: reference numbers are grouped into payment receipts, invoices and payment vouchers, with independent group pagination. Released ten unused December voucher reservations so issuance begins at VA1201; issued records and receipt/invoice sequences are unchanged."]}

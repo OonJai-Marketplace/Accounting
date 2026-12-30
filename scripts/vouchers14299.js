@@ -182,7 +182,8 @@ const offline=()=>navigator.onLine===false||window.deviceVault14334?.offline===t
 const numbering=paymentNumberStore401({rpc,guard:guard14370,actor:()=>liveProfile.id,today,offline});
 async function load(){const actor=liveProfile?.id,client=ojmDb;if(state.loading&&state.loadActor===actor&&state.loadClient===client)return state.loading;if(!admin()){state.ready=false;state.rows=[];state.sequences=[];state.settings=null;state.actor=null;state.client=null;state.error='Sign in with an active administrator account to use vouchers.';render();return false}state.loadActor=actor;state.loadClient=client;const check=guard14370();const task=(async()=>{try{const page=async(table,orders)=>{const read=async()=>{const rows=[];for(let offset=0;;offset+=500){check();let q=client.from(table).select('*');for(const [key,ascending]of orders)q=q.order(key,{ascending});const r=await q.range(offset,offset+499);check();if(r.error)throw r.error;if(!Array.isArray(r.data))throw Error('The complete dataset could not be read.');rows.push(...r.data);if(r.data.length<500)return rows}};const rows=window.offline14239?await offline14239.snapshot('vouchers-complete14370:'+table,read):await read();check();return rows};const [s,rows,sequences]=await Promise.all([client.from('voucher_settings14299').select('*').eq('id',1).single(),page('vouchers14299',[['created_at',false],['id',true]]),page('voucher_sequences14299',[['year_no',true],['kind',true]])]);check();if(s.error)throw s.error;if(!s.data)throw Error('Voucher settings are unavailable.');const prior=new Map((state.actor===actor&&state.client===client?state.rows:[]).map(v=>[v.id,v]));state.settings=s.data;state.rows=rows.map(v=>prior.get(v.id)?.version>v.version?prior.get(v.id):v);state.sequences=sequences;state.ready=true;state.error='';state.actor=actor;state.client=client;status('');render();window.preparedViews14340?.documentsChanged?.();window.refreshNotices1443?.();return true}catch(e){if(actor!==liveProfile?.id||client!==ojmDb)return false;state.ready=false;state.rows=[];state.error='Voucher database check failed: '+(e.message||e);status(state.error,true);return false}})();state.loading=task;try{return await task}finally{if(state.loading===task)state.loading=null}}
 async function ensureReady(){if(state.ready&&state.actor===liveProfile?.id&&state.client===ojmDb)return true;status('Checking the voucher database…');if(await load())return true;status(state.error||'The voucher database is unavailable. Refresh and try again.',true);return false}
-const register={page:0,owner:null,client:null};
+const register={pages:{},owner:null,client:null};
+const referenceGroups=[['receipt','Payment receipts'],['invoice','Invoices'],['voucher','Payment vouchers']];
 const pageSize=25;
 async function openStored552(v){
  const check=guard14370();check();status('Loading document details…');
@@ -204,7 +205,7 @@ function render(){
  const year=$('documentYear'),type=$('documentType');
  const owner=admin()?liveProfile.id:null,client=typeof ojmDb==='undefined'?null:ojmDb;
  if(register.owner!==owner||register.client!==client){
-  register.owner=owner;register.client=client;register.page=0;
+  register.owner=owner;register.client=client;register.pages={};
   year.replaceChildren(new Option(today().slice(0,4),today().slice(0,4)));type.value='';
  }
  const rows=owner&&state.actor===owner&&state.client===client?state.rows.filter(v=>['issued','linked'].includes(v.status)):[];
@@ -212,14 +213,22 @@ function render(){
  const years=[...new Set([currentYear,selectedYear,...rows.map(v=>v.voucher_date?.slice(0,4))].filter(Boolean))].sort().reverse();
  year.replaceChildren(new Option('All years',''),...years.map(y=>new Option(y,y)));year.value=selectedYear;
  const filtered=rows.filter(v=>(!year.value||year.value===v.voucher_date?.slice(0,4))&&(!type.value||type.value===(v.data?.documentType||'voucher')));
- const pages=Math.ceil(filtered.length/pageSize);
- register.page=Math.min(register.page,Math.max(0,pages-1));
- const start=register.page*pageSize;
- body.replaceChildren(...filtered.slice(start,start+pageSize).map(storedRow));
- if(!filtered.length)body.innerHTML='<tr><td colspan="4">'+(rows.length?'No documents match these filters.':'No documents issued yet.')+'</td></tr>';
- $('documentPageCount').textContent=filtered.length?`${start+1}–${Math.min(start+pageSize,filtered.length)} of ${filtered.length} documents`:'0 documents';
- $('documentPrev').disabled=!register.page;$('documentNext').disabled=register.page+1>=pages;
- $('documentPages').hidden=pages<2;
+ body.replaceChildren();
+ for(const [key,label] of referenceGroups){
+  if(type.value&&type.value!==key)continue;
+  const group=filtered.filter(v=>(v.data?.documentType||'voucher')===key),pages=Math.ceil(group.length/pageSize);
+  const page=register.pages[key]=Math.min(register.pages[key]||0,Math.max(0,pages-1)),start=page*pageSize;
+  const header=document.createElement('tr');header.className='document-type-group143569';header.dataset.documentGroup=key;
+  const heading=document.createElement('th');heading.colSpan=4;heading.scope='rowgroup';heading.textContent=label+' · '+group.length;header.append(heading);body.append(header);
+  if(group.length)body.append(...group.slice(start,start+pageSize).map(storedRow));
+  else{const row=document.createElement('tr');row.innerHTML='<td colspan="4">No '+esc(label.toLowerCase())+' for the selected year.</td>';body.append(row);}
+  if(pages>1){
+   const nav=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=4;nav.className='document-group-pages143569';
+   const controls=document.createElement('div');controls.className='document-pagination';const count=document.createElement('span');count.textContent=(start+1)+'–'+Math.min(start+pageSize,group.length)+' of '+group.length;controls.append(count);
+   const buttons=document.createElement('span');for(const [caption,delta,disabled] of [['Previous',-1,page===0],['Next',1,page+1>=pages]]){const b=document.createElement('button');b.type='button';b.className='je-btn je-btn-secondary';b.textContent=caption;b.disabled=disabled;b.setAttribute('aria-label',caption+' '+label.toLowerCase());b.onclick=()=>{register.pages[key]=page+delta;render();};buttons.append(b);}controls.append(buttons);cell.append(controls);nav.append(cell);body.append(nav);
+  }
+ }
+ $('documentPageCount').textContent=filtered.length+' document'+(filtered.length===1?'':'s');
 
 }
 function voucherHTML(number,date,unit='Restaurant',currency='',rows=7,heading='PAYMENT VOUCHER'){
@@ -306,13 +315,12 @@ function install(){const settings=$('settings-accounting');if(!settings)return;
  const panel=document.createElement('section');panel.id='documentReferences547';panel.className='document-references547';panel.hidden=true;panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','Document reference numbers');
  panel.innerHTML=`<div class="je-card"><div class="je-card-header"><div><h3 class="je-title">Reference numbers</h3><p class="je-subtitle">Select a reference number to open its saved document.</p></div><button id="closeReferences547" class="je-btn je-btn-secondary" type="button">Close</button></div>
  <div class="document-filterbar"><label>Year<select id="documentYear"></select></label>
- <label>Document<select id="documentType"><option value="">All documents</option><option value="invoice">Invoices</option><option value="voucher">Vouchers</option><option value="receipt">Receipts</option></select></label>
+ <label>Document<select id="documentType"><option value="">All documents</option><option value="receipt">Payment receipts</option><option value="invoice">Invoices</option><option value="voucher">Payment vouchers</option></select></label>
  <button id="paymentSync401" class="je-btn je-btn-secondary" type="button">Sync</button></div><p id="voucherStatus14299" role="status"></p><div class="table-container"><table class="je-table"><thead><tr><th>Reference number</th><th>Type</th><th>Date</th><th>Status</th></tr></thead><tbody id="voucherRows14299"></tbody></table></div>
- <div class="document-pagination"><span id="documentPageCount" aria-live="polite"></span><span id="documentPages" hidden><button id="documentPrev" class="je-btn je-btn-secondary" type="button">Previous</button> <button id="documentNext" class="je-btn je-btn-secondary" type="button">Next</button></span></div></div>`;document.body.append(panel);
- panel.querySelector('.document-filterbar').onchange=()=>{register.page=0;render();};
+ <div class="document-pagination"><span id="documentPageCount" aria-live="polite"></span></div></div>`;document.body.append(panel);
+ panel.querySelector('.document-filterbar').onchange=()=>{register.pages={};render();};
  $('closeReferences547').onclick=closeReferences;
  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeReferences();}});
- $('documentPrev').onclick=()=>{register.page--;render();};$('documentNext').onclick=()=>{register.page++;render();};
  const sync=$('paymentSync401');sync.onclick=async()=>{sync.disabled=true;try{await syncDeviceDocuments();}catch(e){status(e.message,true)}finally{sync.disabled=false}};
  window.addEventListener('page113',()=>{if(!admin()||!$('document-editor105')?.classList.contains('active'))closeReferences();});
  const gate=$('loginGate');if(gate)new MutationObserver(()=>{if(!gate.classList.contains('is-authenticated'))closeReferences()}).observe(gate,{attributes:true,attributeFilter:['class']});

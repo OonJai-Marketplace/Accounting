@@ -44,3 +44,7 @@
 #documentReferences547>.je-card{max-width:1000px;width:100%;max-height:90dvh;overflow:auto;background:#fff;border-radius:8px}
 #documentReferences547 .je-card-header{display:flex;justify-content:space-between;align-items:center;padding:12px}
 #documentReferences547 .table-container{margin:0 12px}
+
+#documentReferences547 .document-type-group143569 th{color:#154c36;background:#e5efe7;text-align:left;font-weight:700;padding:10px 12px;border-top:2px solid #aecbb5}
+#documentReferences547 .document-group-pages143569 .document-pagination{margin:3px 4px}
+#documentReferences547 .document-group-pages143569 button+button{margin-inline-start:6px}
